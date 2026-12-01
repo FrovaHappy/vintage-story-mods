@@ -25,7 +25,8 @@ public readonly record struct ItemIdentity(
     int ItemId,
     string ItemClass,
     string? Code = null,
-    string? DisplayName = null)
+    string? DisplayName = null,
+    string? AttributesBase64 = null)
 {
     public bool IsValid => ItemId > 0 && !string.IsNullOrWhiteSpace(ItemClass);
 

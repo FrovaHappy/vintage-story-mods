@@ -2,6 +2,31 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "Vintage Story - All Mods Dev",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "Dev: deploy all mods",
+      "postDebugTask": "Dev: restore all mods",
+      "program": "${env:APPDATA}\\Vintagestory\\Vintagestory.exe",
+      "cwd": "${env:APPDATA}\\Vintagestory",
+      "args": [],
+      "env": {
+        "SERAPHQOL_DEV_MODE": "1"
+      },
+      "console": "internalConsole",
+      "justMyCode": false,
+      "stopAtEntry": false,
+      "symbolOptions": {
+        "searchPaths": [
+          "${workspaceFolder}\\mods\\seraph-qol\\bin\\Debug\\net10.0",
+          "${workspaceFolder}\\mods\\comerciantes\\bin\\Debug\\net10.0",
+          "${env:APPDATA}\\VintagestoryData\\Mods\\seraphqol-dev",
+          "${env:APPDATA}\\VintagestoryData\\Mods\\tradersoverhaul-dev"
+        ],
+        "searchMicrosoftSymbolServer": false
+      }
+    },
+    {
       "name": "Vintage Story - SeraphQoL Dev",
       "type": "coreclr",
       "request": "launch",
@@ -20,6 +45,27 @@
         "searchPaths": [
           "${workspaceFolder}\\mods\\seraph-qol\\bin\\Debug\\net10.0",
           "${env:APPDATA}\\VintagestoryData\\Mods\\seraphqol-dev"
+        ],
+        "searchMicrosoftSymbolServer": false
+      }
+    },
+    {
+      "name": "Vintage Story - TradersOverhaul Dev",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "Dev: deploy TradersOverhaul",
+      "postDebugTask": "Dev: restore TradersOverhaul",
+      "program": "${env:APPDATA}\\Vintagestory\\Vintagestory.exe",
+      "cwd": "${env:APPDATA}\\Vintagestory",
+      "args": [],
+      "env": {},
+      "console": "internalConsole",
+      "justMyCode": false,
+      "stopAtEntry": false,
+      "symbolOptions": {
+        "searchPaths": [
+          "${workspaceFolder}\\mods\\comerciantes\\bin\\Debug\\net10.0",
+          "${env:APPDATA}\\VintagestoryData\\Mods\\tradersoverhaul-dev"
         ],
         "searchMicrosoftSymbolServer": false
       }

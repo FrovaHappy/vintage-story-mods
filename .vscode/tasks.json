@@ -2,6 +2,44 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "Dev: deploy all mods",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\scripts\\mod-dev.ps1",
+        "-Action",
+        "Deploy"
+      ],
+      "problemMatcher": "$msCompile",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Dev: restore all mods",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\scripts\\mod-dev.ps1",
+        "-Action",
+        "Restore"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
       "label": "Dev: deploy SeraphQoL",
       "type": "process",
       "command": "pwsh",
@@ -10,9 +48,11 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}\\scripts\\seraphqol-dev.ps1",
+        "${workspaceFolder}\\scripts\\mod-dev.ps1",
         "-Action",
-        "Deploy"
+        "Deploy",
+        "-Mods",
+        "seraphqol"
       ],
       "problemMatcher": "$msCompile",
       "presentation": {
@@ -29,9 +69,53 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}\\scripts\\seraphqol-dev.ps1",
+        "${workspaceFolder}\\scripts\\mod-dev.ps1",
         "-Action",
-        "Restore"
+        "Restore",
+        "-Mods",
+        "seraphqol"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Dev: deploy TradersOverhaul",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\scripts\\mod-dev.ps1",
+        "-Action",
+        "Deploy",
+        "-Mods",
+        "tradersoverhaul"
+      ],
+      "problemMatcher": "$msCompile",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Dev: restore TradersOverhaul",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\scripts\\mod-dev.ps1",
+        "-Action",
+        "Restore",
+        "-Mods",
+        "tradersoverhaul"
       ],
       "problemMatcher": [],
       "presentation": {

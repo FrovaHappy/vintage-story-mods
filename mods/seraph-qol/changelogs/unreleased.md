@@ -14,4 +14,4 @@
 - **Backpack capacity synchronization (`BackpackAssetsService`)**: Share original slot counts across client and server instances so the 2x preset cannot double-apply and create ghost slots.
 - **Inventory cursor false positives (`ItemActivityReconciler`)**: Neutralized false pickup and drop notifications when lifting, moving, splitting, or swapping items inside player inventory.
 - **HUD notification rendering (`ItemActivityOverlayRenderer`)**: Transitioned overlay to an `IRenderer` (`EnumRenderStage.Ortho`) with premultiplied alpha texture caching to ensure continuous rendering independent of `GuiDialog` open lifecycle.
-- **Variant item names in activity history (`ItemIdentity`)**: Lanterns and other attribute-based variants now keep their real display name and remain distinct instead of collapsing into a generic item name.
+- **Variant item names and icons in activity history (`ItemIdentity`, `ItemStackResolver`)**: Lanterns and other attribute-based variants now preserve non-transient stack attributes so their real display name and icon render instead of collapsing into a generic block/item.

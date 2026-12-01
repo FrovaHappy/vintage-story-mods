@@ -50,4 +50,23 @@ public class ItemActivityItemMetadataCacheTests
         Assert.Equal(0, cache.IdentityCount);
         Assert.Equal(0, cache.DisplayNameCount);
     }
+
+    [Fact]
+    public void CacheIdentity_DistinguishesDifferentAttributesForSameCode()
+    {
+        var cache = new ItemActivityItemMetadataCache();
+        var lanternCode = new AssetLocation("game", "lantern-large-up");
+        var tinBronze = new ItemIdentity(501, "block", lanternCode.ToShortString(), AttributesBase64: "attr-tinbronze");
+        var copper = new ItemIdentity(501, "block", lanternCode.ToShortString(), AttributesBase64: "attr-copper");
+
+        cache.CacheIdentity(tinBronze, lanternCode);
+        cache.CacheIdentity(copper, lanternCode);
+
+        Assert.True(cache.TryGetIdentity(501, "block", lanternCode, out ItemIdentity cachedTinBronze, "attr-tinbronze"));
+        Assert.True(cache.TryGetIdentity(501, "block", lanternCode, out ItemIdentity cachedCopper, "attr-copper"));
+        Assert.Equal(tinBronze, cachedTinBronze);
+        Assert.Equal(copper, cachedCopper);
+        Assert.NotEqual(cachedTinBronze, cachedCopper);
+        Assert.False(cache.TryGetIdentity(501, "block", lanternCode, out _, null));
+    }
 }

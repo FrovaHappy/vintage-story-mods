@@ -247,7 +247,12 @@ public sealed class ItemActivityCardRenderer : IDisposable
             return cached;
         }
 
-        ItemStack? stack = ItemStackResolver.Resolve(_capi.World, item.ItemClass, item.ItemId, item.Code);
+        ItemStack? stack = ItemStackResolver.Resolve(
+            _capi.World,
+            item.ItemClass,
+            item.ItemId,
+            item.Code,
+            item.AttributesBase64);
         _stackCache[key] = stack;
         return stack;
     }
@@ -266,7 +271,9 @@ public sealed class ItemActivityCardRenderer : IDisposable
 
     private static string BuildIconKey(ItemIdentity item)
     {
-        return $"{item.ItemClass}:{item.ItemId}:{item.Code}";
+        return string.IsNullOrEmpty(item.AttributesBase64)
+            ? $"{item.ItemClass}:{item.ItemId}:{item.Code}"
+            : $"{item.ItemClass}:{item.ItemId}:{item.Code}:{item.AttributesBase64}";
     }
 
     private static CairoFont CreateFont(double[] color)

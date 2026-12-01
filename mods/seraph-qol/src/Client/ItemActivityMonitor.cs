@@ -448,12 +448,17 @@ public sealed class ItemActivityMonitor
     {
         string itemClass = stack.Class == EnumItemClass.Item ? "item" : "block";
         AssetLocation? code = stack.Collectible?.Code;
-        if (_metadata.TryGetIdentity(stack.Id, itemClass, code, out ItemIdentity identity))
+        string? attributesBase64 = ItemStackResolver.SerializeIdentityAttributes(stack.Attributes);
+        if (_metadata.TryGetIdentity(stack.Id, itemClass, code, out ItemIdentity identity, attributesBase64))
         {
             return identity;
         }
 
-        identity = new ItemIdentity(stack.Id, itemClass, code?.ToShortString());
+        identity = new ItemIdentity(
+            stack.Id,
+            itemClass,
+            code?.ToShortString(),
+            AttributesBase64: attributesBase64);
         _metadata.CacheIdentity(identity, code);
         return identity;
     }
@@ -469,7 +474,8 @@ public sealed class ItemActivityMonitor
                     delta.Item.ItemClass,
                     delta.Item.ItemId,
                     delta.Item.Code,
-                    delta.Item.Code);
+                    delta.Item.Code,
+                    delta.Item.AttributesBase64);
                 _metadata.CacheDisplayName(delta.Item, displayName);
             }
 

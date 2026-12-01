@@ -1,4 +1,5 @@
 using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 
 namespace Modules.Utils.Inventory;
 
@@ -7,12 +8,62 @@ namespace Modules.Utils.Inventory;
 /// </summary>
 public static class ItemStackResolver
 {
-    public static ItemStack? Resolve(IWorldAccessor? world, string? itemClass, int itemId, string? code)
+    private static readonly HashSet<string> TransientAttributeKeys = new(StringComparer.Ordinal)
+    {
+        "durability",
+        "temperature",
+        "transitionstate"
+    };
+
+    public static string? SerializeIdentityAttributes(ITreeAttribute? attributes)
+    {
+        if (attributes == null || attributes.Count == 0)
+        {
+            return null;
+        }
+
+        List<KeyValuePair<string, IAttribute>>? entries = null;
+        foreach (KeyValuePair<string, IAttribute> entry in attributes)
+        {
+            if (TransientAttributeKeys.Contains(entry.Key) || entry.Value == null)
+            {
+                continue;
+            }
+
+            entries ??= new List<KeyValuePair<string, IAttribute>>();
+            entries.Add(entry);
+        }
+
+        if (entries == null || entries.Count == 0)
+        {
+            return null;
+        }
+
+        entries.Sort((a, b) => StringComparer.Ordinal.Compare(a.Key, b.Key));
+        var filtered = new TreeAttribute();
+        foreach (KeyValuePair<string, IAttribute> entry in entries)
+        {
+            filtered.SetAttribute(entry.Key, entry.Value.Clone());
+        }
+
+        return filtered.Count == 0 ? null : Convert.ToBase64String(filtered.ToBytes());
+    }
+
+    public static ItemStack? Resolve(
+        IWorldAccessor? world,
+        string? itemClass,
+        int itemId,
+        string? code,
+        string? attributesBase64 = null)
     {
         if (world == null) return null;
 
         CollectibleObject? collectible = ResolveCollectible(world, itemClass, itemId, code);
-        return collectible == null ? null : new ItemStack(collectible);
+        if (collectible == null) return null;
+
+        var stack = new ItemStack(collectible);
+        ApplySerializedAttributes(stack, attributesBase64);
+        return stack;
     }
 
     public static string ResolveDisplayName(
@@ -20,13 +71,36 @@ public static class ItemStackResolver
         string? itemClass,
         int itemId,
         string? code,
-        string? fallback = null)
+        string? fallback = null,
+        string? attributesBase64 = null)
     {
-        ItemStack? stack = Resolve(world, itemClass, itemId, code);
+        ItemStack? stack = Resolve(world, itemClass, itemId, code, attributesBase64);
         return stack?.GetName()
             ?? fallback
             ?? code
             ?? $"{itemClass}:{itemId}";
+    }
+
+    private static void ApplySerializedAttributes(ItemStack stack, string? attributesBase64)
+    {
+        if (string.IsNullOrWhiteSpace(attributesBase64))
+        {
+            return;
+        }
+
+        try
+        {
+            byte[] bytes = Convert.FromBase64String(attributesBase64);
+            var attributes = new TreeAttribute();
+            attributes.FromBytes(bytes);
+            stack.Attributes = attributes;
+        }
+        catch (FormatException)
+        {
+        }
+        catch (ArgumentException)
+        {
+        }
     }
 
     private static CollectibleObject? ResolveCollectible(

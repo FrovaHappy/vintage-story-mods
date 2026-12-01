@@ -2,7 +2,11 @@ using Vintagestory.API.Common;
 
 namespace SeraphQoL.Inventory;
 
-public readonly record struct ItemActivityItemKey(int ItemId, string ItemClass, AssetLocation? Code);
+public readonly record struct ItemActivityItemKey(
+    int ItemId,
+    string ItemClass,
+    AssetLocation? Code,
+    string? AttributesBase64 = null);
 
 /// <summary>
 /// Cache of item identities and display names used by the activity monitor.
@@ -16,17 +20,22 @@ public sealed class ItemActivityItemMetadataCache
     public int IdentityCount => _identities.Count;
     public int DisplayNameCount => _displayNames.Count;
 
-    public bool TryGetIdentity(int itemId, string itemClass, AssetLocation? code, out ItemIdentity identity)
+    public bool TryGetIdentity(
+        int itemId,
+        string itemClass,
+        AssetLocation? code,
+        out ItemIdentity identity,
+        string? attributesBase64 = null)
     {
         return _identities.TryGetValue(
-            new ItemActivityItemKey(itemId, itemClass ?? string.Empty, code),
+            new ItemActivityItemKey(itemId, itemClass ?? string.Empty, code, attributesBase64),
             out identity);
     }
 
     public void CacheIdentity(ItemIdentity identity, AssetLocation? code)
     {
         if (!identity.IsValid) return;
-        _identities[new ItemActivityItemKey(identity.ItemId, identity.ItemClass, code)] = identity;
+        _identities[new ItemActivityItemKey(identity.ItemId, identity.ItemClass, code, identity.AttributesBase64)] = identity;
     }
 
     public bool TryGetDisplayName(ItemIdentity item, out string displayName)
