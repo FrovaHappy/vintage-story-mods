@@ -1,0 +1,65 @@
+[
+  {
+    "label": "Vintage Story - All Mods Dev",
+    "adapter": "netcoredbg",
+    "request": "launch",
+    "build": "Dev: deploy all mods",
+    "program": "${ZED_WORKTREE_ROOT}/.zed/.runtime/game/Vintagestory.dll",
+    "cwd": "${ZED_WORKTREE_ROOT}/.zed/.runtime/game",
+    "args": [],
+    "env": {
+      "SERAPHQOL_DEV_MODE": "1"
+    },
+    "justMyCode": false,
+    "stopAtEntry": false,
+    "symbolOptions": {
+      "searchPaths": [
+        "${ZED_WORKTREE_ROOT}/mods/seraph-qol/bin/Debug/net10.0",
+        "${ZED_WORKTREE_ROOT}/mods/comerciantes/bin/Debug/net10.0",
+        "${ZED_WORKTREE_ROOT}/.zed/.runtime/mods/seraphqol-dev",
+        "${ZED_WORKTREE_ROOT}/.zed/.runtime/mods/tradersoverhaul-dev"
+      ],
+      "searchMicrosoftSymbolServer": false
+    }
+  },
+  {
+    "label": "Vintage Story - SeraphQoL Dev",
+    "adapter": "netcoredbg",
+    "request": "launch",
+    "build": "Dev: deploy SeraphQoL",
+    "program": "${ZED_WORKTREE_ROOT}/.zed/.runtime/game/Vintagestory.dll",
+    "cwd": "${ZED_WORKTREE_ROOT}/.zed/.runtime/game",
+    "args": [],
+    "env": {
+      "SERAPHQOL_DEV_MODE": "1"
+    },
+    "justMyCode": false,
+    "stopAtEntry": false,
+    "symbolOptions": {
+      "searchPaths": [
+        "${ZED_WORKTREE_ROOT}/mods/seraph-qol/bin/Debug/net10.0",
+        "${ZED_WORKTREE_ROOT}/.zed/.runtime/mods/seraphqol-dev"
+      ],
+      "searchMicrosoftSymbolServer": false
+    }
+  },
+  {
+    "label": "Vintage Story - TradersOverhaul Dev",
+    "adapter": "netcoredbg",
+    "request": "launch",
+    "build": "Dev: deploy TradersOverhaul",
+    "program": "${ZED_WORKTREE_ROOT}/.zed/.runtime/game/Vintagestory.dll",
+    "cwd": "${ZED_WORKTREE_ROOT}/.zed/.runtime/game",
+    "args": [],
+    "env": {},
+    "justMyCode": false,
+    "stopAtEntry": false,
+    "symbolOptions": {
+      "searchPaths": [
+        "${ZED_WORKTREE_ROOT}/mods/comerciantes/bin/Debug/net10.0",
+        "${ZED_WORKTREE_ROOT}/.zed/.runtime/mods/tradersoverhaul-dev"
+      ],
+      "searchMicrosoftSymbolServer": false
+    }
+  }
+]
