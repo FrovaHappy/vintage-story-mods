@@ -75,6 +75,24 @@ public sealed class BackpackCapacityTests
     }
 
     [Fact]
+    public void AssetsService_SharesCapturedBaseCapacityAcrossClientAndServerInstances()
+    {
+        const string code = "test:shared-backpack-baseline";
+        var serverService = new BackpackAssetsService();
+        var clientService = new BackpackAssetsService();
+        var calculator = new BackpackCapacityCalculator();
+        EffectiveServerPolicy policy = PolicyFor(BackpackPreset.BiggerBackpacks2x);
+
+        int baseSlots = serverService.GetBaseQuantitySlots(code, 6);
+        int serverTarget = calculator.CalculateTargetSlots(MakeBag(code, baseSlots), policy);
+        int clientBaseSlots = clientService.GetBaseQuantitySlots(code, serverTarget);
+
+        Assert.Equal(12, serverTarget);
+        Assert.Equal(6, clientBaseSlots);
+        Assert.Equal(12, calculator.CalculateTargetSlots(MakeBag(code, clientBaseSlots), policy));
+    }
+
+    [Fact]
     public void Calculator_BiggerBackpacks2x_DoublesVanillaSaddlebagsAndModdedBagsAndExcludesGlider()
     {
         var calculator = new BackpackCapacityCalculator();

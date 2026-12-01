@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Newtonsoft.Json.Linq;
 using SeraphQoL.Config;
 using Vintagestory.API.Client;
@@ -15,8 +16,9 @@ namespace SeraphQoL.Backpacks;
 /// </summary>
 public sealed class BackpackAssetsService
 {
+    private static readonly ConcurrentDictionary<string, int> BaseQuantitySlots = new(StringComparer.OrdinalIgnoreCase);
+
     private readonly BackpackCapacityCalculator _calculator = new();
-    private readonly Dictionary<string, int> _baseQuantitySlots = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<ItemStack>> _pendingDropsByPlayerUid = new(StringComparer.Ordinal);
 
     public void ApplyToCollectibles(ICoreAPI api, EffectiveServerPolicy policy)
@@ -41,11 +43,7 @@ public sealed class BackpackAssetsService
             }
 
             int currentSlots = Math.Max(1, quantityVal.Value<int>());
-            if (!_baseQuantitySlots.TryGetValue(code, out int baseSlots))
-            {
-                baseSlots = currentSlots;
-                _baseQuantitySlots[code] = baseSlots;
-            }
+            int baseSlots = GetBaseQuantitySlots(code, currentSlots);
 
             BackpackCollectibleDescriptor descriptor = BuildDescriptor(collectible, code, baseSlots, backpackObj);
             int targetSlots = _calculator.CalculateTargetSlots(descriptor, policy);
@@ -65,6 +63,9 @@ public sealed class BackpackAssetsService
                 updatedCount);
         }
     }
+
+    internal int GetBaseQuantitySlots(string code, int currentSlots) =>
+        BaseQuantitySlots.GetOrAdd(code, Math.Max(1, currentSlots));
 
     public static void ReloadOnlinePlayerBackpacks(ICoreAPI api)
     {
