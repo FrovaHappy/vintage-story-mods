@@ -1,0 +1,64 @@
+<Project>
+  <!--
+    Seleccion de componentes de UI por codigo fuente.
+    El mod consumidor define <UiComponents> ANTES de importar este archivo.
+    Componentes:
+      Theme, RichText, DialogBase, DynamicElements, IconButton,
+      ComposerLayout, ComposerText, ComposerSlotGrid, ComposerDynamic, ComposerIconButton
+    Las dependencias transitivas no se agregan automaticamente; el compilador las exige.
+  -->
+  <PropertyGroup>
+    <_UiComponents>;$(UiComponents);</_UiComponents>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Theme\SystemUITheme.cs"
+             Condition="$(_UiComponents.Contains(';Theme;'))">
+      <Link>UI\Theme\SystemUITheme.cs</Link>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Components\UiRichTextBuilder.cs"
+             Condition="$(_UiComponents.Contains(';RichText;'))">
+      <Link>UI\Components\UiRichTextBuilder.cs</Link>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Components\UiDialogBase.cs"
+             Condition="$(_UiComponents.Contains(';DialogBase;'))">
+      <Link>UI\Components\UiDialogBase.cs</Link>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Components\UiPassiveDynamicElement.cs"
+             Condition="$(_UiComponents.Contains(';DynamicElements;'))">
+      <Link>UI\Components\UiPassiveDynamicElement.cs</Link>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Components\UiDynamicPanelElement.cs"
+             Condition="$(_UiComponents.Contains(';DynamicElements;'))">
+      <Link>UI\Components\UiDynamicPanelElement.cs</Link>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Components\UiDynamicDividerElement.cs"
+             Condition="$(_UiComponents.Contains(';DynamicElements;'))">
+      <Link>UI\Components\UiDynamicDividerElement.cs</Link>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Components\UiIconTextButton.cs"
+             Condition="$(_UiComponents.Contains(';IconButton;'))">
+      <Link>UI\Components\UiIconTextButton.cs</Link>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Components\UiComposerExtensions.Layout.cs"
+             Condition="$(_UiComponents.Contains(';ComposerLayout;'))">
+      <Link>UI\Components\UiComposerExtensions.Layout.cs</Link>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Components\UiComposerExtensions.Text.cs"
+             Condition="$(_UiComponents.Contains(';ComposerText;'))">
+      <Link>UI\Components\UiComposerExtensions.Text.cs</Link>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Components\UiComposerExtensions.SlotGrid.cs"
+             Condition="$(_UiComponents.Contains(';ComposerSlotGrid;'))">
+      <Link>UI\Components\UiComposerExtensions.SlotGrid.cs</Link>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Components\UiComposerExtensions.Dynamic.cs"
+             Condition="$(_UiComponents.Contains(';ComposerDynamic;'))">
+      <Link>UI\Components\UiComposerExtensions.Dynamic.cs</Link>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Components\UiComposerExtensions.IconButton.cs"
+             Condition="$(_UiComponents.Contains(';ComposerIconButton;'))">
+      <Link>UI\Components\UiComposerExtensions.IconButton.cs</Link>
+    </Compile>
+  </ItemGroup>
+</Project>

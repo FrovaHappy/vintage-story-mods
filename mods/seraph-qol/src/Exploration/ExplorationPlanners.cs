@@ -57,8 +57,12 @@ public static class GroundItemHighlightPlanner
 
             float ratio = (float)(candidate.Distance / maxRadius);
             float alpha = Math.Clamp(1.0f - (0.58f * ratio), 0.40f, 1.0f);
-            string baseName = string.IsNullOrWhiteSpace(candidate.DisplayName) ? candidate.ItemCode : candidate.DisplayName;
-            string label = candidate.StackSize > 1 ? $"{baseName} x{candidate.StackSize}" : baseName;
+            string label = string.Empty;
+            if (showLabels)
+            {
+                string baseName = string.IsNullOrWhiteSpace(candidate.DisplayName) ? candidate.ItemCode : candidate.DisplayName;
+                label = candidate.StackSize > 1 ? $"{baseName} x{candidate.StackSize}" : baseName;
+            }
 
             var indicator = new GroundItemIndicator(
                 candidate.EntityId,

@@ -1,0 +1,148 @@
+using System.Globalization;
+
+namespace Modules.Utils.Config;
+
+/// <summary>
+/// Parses loosely typed ConfigLib values into strongly typed settings.
+/// </summary>
+public static class ConfigValueParser
+{
+    public static bool TryBool(object? raw, out bool result)
+    {
+        switch (raw)
+        {
+            case null:
+                result = false;
+                return false;
+            case bool value:
+                result = value;
+                return true;
+            case int value:
+                result = value != 0;
+                return true;
+            case long value:
+                result = value != 0;
+                return true;
+            case double value:
+                result = Math.Abs(value) > 0.001;
+                return true;
+            case float value:
+                result = Math.Abs(value) > 0.001f;
+                return true;
+            case decimal value:
+                result = Math.Abs(value) > 0.001m;
+                return true;
+        }
+
+        string text = raw.ToString() ?? string.Empty;
+        if (bool.TryParse(text, out result)) return true;
+        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double numeric))
+        {
+            result = Math.Abs(numeric) > 0.001;
+            return true;
+        }
+
+        return false;
+    }
+
+    public static bool TryBool(object? raw, Action<bool> assign)
+    {
+        if (!TryBool(raw, out bool result)) return false;
+        assign(result);
+        return true;
+    }
+
+    public static bool TryDouble(object? raw, out double result)
+    {
+        switch (raw)
+        {
+            case null:
+                result = 0;
+                return false;
+            case double value:
+                result = value;
+                return true;
+            case float value:
+                result = value;
+                return true;
+            case decimal value:
+                result = (double)value;
+                return true;
+            case int value:
+                result = value;
+                return true;
+            case long value:
+                result = value;
+                return true;
+        }
+
+        return double.TryParse(raw.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out result);
+    }
+
+    public static bool TryDouble(object? raw, Action<double> assign)
+    {
+        if (!TryDouble(raw, out double result)) return false;
+        assign(result);
+        return true;
+    }
+
+    public static bool TryInt(object? raw, out int result)
+    {
+        switch (raw)
+        {
+            case null:
+                result = 0;
+                return false;
+            case int value:
+                result = value;
+                return true;
+            case long value:
+                result = (int)value;
+                return true;
+            case double value:
+                result = (int)Math.Round(value);
+                return true;
+            case float value:
+                result = (int)Math.Round(value);
+                return true;
+            case decimal value:
+                result = (int)Math.Round(value);
+                return true;
+        }
+
+        string text = raw.ToString() ?? string.Empty;
+        if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out result)) return true;
+        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double numeric))
+        {
+            result = (int)Math.Round(numeric);
+            return true;
+        }
+
+        return false;
+    }
+
+    public static bool TryInt(object? raw, Action<int> assign)
+    {
+        if (!TryInt(raw, out int result)) return false;
+        assign(result);
+        return true;
+    }
+
+    public static bool TryEnum<TEnum>(object? raw, out TEnum parsed) where TEnum : struct, Enum
+    {
+        if (raw == null)
+        {
+            parsed = default;
+            return false;
+        }
+
+        return Enum.TryParse(raw.ToString(), true, out parsed);
+    }
+
+    public static bool TryEnum<TEnum>(object? raw, Action<TEnum> assign) where TEnum : struct, Enum
+    {
+        if (!TryEnum(raw, out TEnum parsed)) return false;
+        assign(parsed);
+        return true;
+    }
+}

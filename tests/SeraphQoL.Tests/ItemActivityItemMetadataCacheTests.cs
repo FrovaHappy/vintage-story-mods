@@ -1,0 +1,53 @@
+using SeraphQoL.Inventory;
+using Vintagestory.API.Common;
+using Xunit;
+
+namespace SeraphQoL.Tests;
+
+public class ItemActivityItemMetadataCacheTests
+{
+    [Fact]
+    public void CacheIdentity_IsKeyedByItemClassAndCode()
+    {
+        var cache = new ItemActivityItemMetadataCache();
+        var flintCode = new AssetLocation("game", "flint");
+        var flint = new ItemIdentity(101, "item", flintCode.ToShortString());
+        cache.CacheIdentity(flint, flintCode);
+
+        Assert.True(cache.TryGetIdentity(101, "item", flintCode, out ItemIdentity cached));
+        Assert.Equal(flint, cached);
+        Assert.False(cache.TryGetIdentity(101, "block", flintCode, out _));
+        Assert.False(cache.TryGetIdentity(101, "item", new AssetLocation("game", "stick"), out _));
+    }
+
+    [Fact]
+    public void DisplayNames_AreNotCachedUntilExplicitlyResolved()
+    {
+        var cache = new ItemActivityItemMetadataCache();
+        var code = new AssetLocation("game", "flint");
+        var flint = new ItemIdentity(101, "item", code.ToShortString());
+        cache.CacheIdentity(flint, code);
+
+        Assert.Equal(0, cache.DisplayNameCount);
+        Assert.False(cache.TryGetDisplayName(flint, out _));
+
+        cache.CacheDisplayName(flint, "Flint");
+        Assert.True(cache.TryGetDisplayName(flint, out string displayName));
+        Assert.Equal("Flint", displayName);
+    }
+
+    [Fact]
+    public void Clear_DropsAllCachedMetadata()
+    {
+        var cache = new ItemActivityItemMetadataCache();
+        var code = new AssetLocation("game", "flint");
+        var flint = new ItemIdentity(101, "item", code.ToShortString());
+        cache.CacheIdentity(flint, code);
+        cache.CacheDisplayName(flint, "Flint");
+
+        cache.Clear();
+
+        Assert.Equal(0, cache.IdentityCount);
+        Assert.Equal(0, cache.DisplayNameCount);
+    }
+}

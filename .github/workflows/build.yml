@@ -3,17 +3,6 @@ name: Build and Release
 on:
   workflow_dispatch:
     inputs:
-      seraphui:
-        description: 'Versión a publicar para Seraph UI (seraphui)'
-        required: true
-        type: choice
-        options:
-          - none
-          - major
-          - minor
-          - fix
-          - dev
-        default: 'none'
       tradersoverhaul:
         description: 'Versión a publicar para Traders Overhaul (tradersoverhaul)'
         required: true
@@ -58,9 +47,6 @@ jobs:
         id: select
         run: |
           SELECTED=()
-          if [ "${{ github.event.inputs.seraphui }}" != "none" ]; then
-            SELECTED+=("seraphui")
-          fi
           if [ "${{ github.event.inputs.tradersoverhaul }}" != "none" ]; then
             SELECTED+=("tradersoverhaul")
           fi
@@ -151,7 +137,6 @@ jobs:
           set -euo pipefail
           MANIFEST="/tmp/release-manifest.json"
           node scripts/bump-mods.mjs \
-            --mod "seraphui=${{ github.event.inputs.seraphui }}" \
             --mod "tradersoverhaul=${{ github.event.inputs.tradersoverhaul }}" \
             --mod "seraphqol=${{ github.event.inputs.seraphqol }}" \
             --manifest "$MANIFEST"

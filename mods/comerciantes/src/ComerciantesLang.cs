@@ -1,4 +1,4 @@
-using Vintagestory.API.Config;
+using Modules.Utils.Localization;
 
 namespace Comerciantes;
 
@@ -9,14 +9,8 @@ public static class ComerciantesLang
 {
     public const string Domain = "tradersoverhaul";
 
-    private static bool IsLangInitialized =>
-        !string.IsNullOrEmpty(Lang.CurrentLocale)
-        && Lang.AvailableLanguages.ContainsKey(Lang.CurrentLocale);
-
     public static string Get(string key, params object[] args) =>
-        IsLangInitialized
-            ? Lang.Get($"{Domain}:{key}", args)
-            : key;
+        ModLang.Get(Domain, key, args);
 
     public static string GetArchetypeName(string? archetype)
     {
@@ -25,8 +19,8 @@ public static class ComerciantesLang
             return Get("trader-default-name");
         }
 
-        string fullKey = $"{Domain}:archetype-{archetype.Trim().ToLowerInvariant()}";
-        return IsLangInitialized && Lang.HasTranslation(fullKey) ? Lang.Get(fullKey) : archetype;
+        string key = $"archetype-{archetype.Trim().ToLowerInvariant()}";
+        return ModLang.GetOrFallback(Domain, key, archetype);
     }
 
     public static string GetEconomyModeName(string? modeCodeOrLabel)
@@ -36,7 +30,7 @@ public static class ComerciantesLang
             return Get("mode-balanced");
         }
 
-        string fullKey = $"{Domain}:mode-{modeCodeOrLabel.Trim().ToLowerInvariant()}";
-        return IsLangInitialized && Lang.HasTranslation(fullKey) ? Lang.Get(fullKey) : modeCodeOrLabel;
+        string key = $"mode-{modeCodeOrLabel.Trim().ToLowerInvariant()}";
+        return ModLang.GetOrFallback(Domain, key, modeCodeOrLabel);
     }
 }

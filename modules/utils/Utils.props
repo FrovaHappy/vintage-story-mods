@@ -1,0 +1,38 @@
+<Project>
+  <!--
+    Seleccion de utilidades compartidas por codigo fuente.
+    El mod consumidor define <UtilsComponents> ANTES de importar este archivo.
+    Componentes:
+      Debug
+      Config
+      Localization
+      Inventory
+      Compatibility
+  -->
+  <PropertyGroup>
+    <_UtilsComponents>;$(UtilsComponents);</_UtilsComponents>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Debug\ModDebug.cs"
+             Condition="$(_UtilsComponents.Contains(';Debug;'))">
+      <Link>Utils\Debug\ModDebug.cs</Link>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Config\ConfigValueParser.cs"
+             Condition="$(_UtilsComponents.Contains(';Config;'))">
+      <Link>Utils\Config\ConfigValueParser.cs</Link>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Localization\ModLang.cs"
+             Condition="$(_UtilsComponents.Contains(';Localization;'))">
+      <Link>Utils\Localization\ModLang.cs</Link>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Inventory\ItemStackResolver.cs"
+             Condition="$(_UtilsComponents.Contains(';Inventory;'))">
+      <Link>Utils\Inventory\ItemStackResolver.cs</Link>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Compatibility\LegacyModGuard.cs"
+             Condition="$(_UtilsComponents.Contains(';Compatibility;'))">
+      <Link>Utils\Compatibility\LegacyModGuard.cs</Link>
+    </Compile>
+  </ItemGroup>
+</Project>

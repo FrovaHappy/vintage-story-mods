@@ -15,14 +15,20 @@ vintage-story-mods/
 │   └── mod-publisher-guide.md      # Buenas prácticas de publicación y datos por mod
 ├── odd/
 │   └── tasks/                      # Seguimiento persistente de tareas sustanciales
+├── modules/
+│   ├── ui/                          # Sistema UI compartido (compile-time, sin DLL)
+│   │   ├── UI.props                 # Incluye componentes concretos por mod
+│   │   ├── UI.csproj
+│   │   └── src/
+│   │       ├── Theme/SystemUITheme.cs
+│   │       └── Components/...
+│   └── utils/
+│       ├── Utils.props
+│       ├── Utils.csproj
+│       └── src/Debug/ModDebug.cs
 ├── scripts/
 │   └── package-mods.ps1            # Compilación, empaquetado (.zip) y despliegue aislado
 ├── mods/
-│   ├── system-ui/                  # Seraph UI (seraphui)
-│   │   ├── SystemUI.csproj
-│   │   ├── modinfo.json
-│   │   ├── publisher/              # description.html, metadata.md, images/, screenshots/
-│   │   └── src/
 │   ├── comerciantes/               # Traders Overhaul (tradersoverhaul)
 │   │   ├── Comerciantes.csproj
 │   │   ├── modinfo.json
@@ -48,9 +54,13 @@ vintage-story-mods/
 
 | Mod | `modid` | Lado | Publicación | Descripción |
 | :--- | :--- | :--- | :--- | :--- |
-| **Seraph UI** | `seraphui` | `Universal` | [`publisher/`](mods/system-ui/publisher/metadata.md) | Librería de componentes de interfaz gráfica (`UiDialogBase`, `SystemUITheme`) reutilizable para Vintage Story. |
 | **Traders Overhaul** | `tradersoverhaul` | `Universal` | [`publisher/`](mods/comerciantes/publisher/metadata.md) / [`balance.md`](mods/comerciantes/balance.md) | Rediseño integral de la economía de comerciantes, afinidades, demanda diaria, saturación y directorio global. |
 | **Seraph QoL** | `seraphqol` | `Universal` | [`publisher/`](mods/seraph-qol/publisher/metadata.md) | Suite modular de UX/QoL (inventario, calculadora de aleaciones, menús radiales, indicadores de slots/fauna, refill, rastreo y rebalanceo de fauna). |
+
+### Módulos compartidos
+
+- **`modules/ui`** — Sistema de componentes de interfaz (`SystemUITheme`, `UiDialogBase`, `UiComposerExtensions`, etc.). Se compila por componente dentro de cada mod: ningún mod enlaza DLL ni dependencia de runtime.
+- **`modules/utils`** — Utilidades compartidas (`ModDebug` en esta etapa). Expansión futura: parsing de config, i18n, matchers de patrones y helpers de UI.
 
 ---
 
@@ -67,3 +77,8 @@ vintage-story-mods/
    ```
 4. **Herramientas de Inspección recomendadas**:
    - [ILSpy](https://github.com/icsharpcode/ILSpy) o [JetBrains dotPeek](https://www.jetbrains.com/decompiler/) para analizar `VintagestoryAPI.dll`, `VintagestoryLib.dll` y `VSEssentials.dll`.
+5. **Depuración en juego de SeraphQoL**:
+   - En VS Code, ejecutar `Vintage Story - SeraphQoL Dev` desde `Run and Debug`. Compila en `Debug`, despliega el mod como carpeta con símbolos y habilita diagnósticos sin eco al chat.
+   - Al terminar la sesión de depuración, `postDebugTask` restaura el ZIP de SeraphQoL que estaba instalado. Si el juego sigue abierto, cerrarlo y ejecutar la tarea `Dev: restore SeraphQoL`.
+   - Los tiempos y bytes asignados en búsqueda, construcción de candidatos, planificación y render de objetos del suelo se registran en `%APPDATA%\VintagestoryData\Logs\client-main.log` bajo `GroundItem/Perf`.
+   - Para reproducir los microtirones, anotar el frametime y comparar el mismo combate/loot con `EnableGroundItemHighlight` activado y desactivado.

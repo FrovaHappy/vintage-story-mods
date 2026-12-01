@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Cairo;
+using Modules.Utils;
 using SeraphQoL.Config;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -19,10 +21,22 @@ public sealed class GroundItemHighlightRenderer : IRenderer
     private readonly SeraphQoLModSystem _modSystem;
     private LoadedTexture _markerTexture;
     private readonly Dictionary<string, LoadedTexture> _labelTextures = new(StringComparer.Ordinal);
+    private readonly LinkedList<string> _labelLru = new();
     private readonly List<GroundItemIndicator> _cachedIndicators = new();
     private readonly GroundHighlightVisibilityState _visibilityState = new();
 
     private long _lastScanMs;
+    private long _lastScanPerfLogMs;
+    private long _renderWindowStartedMs;
+    private int _renderWindowFrameCount;
+    private int _renderWindowMaxIndicators;
+    private int _renderWindowProjected;
+    private int _renderWindowDrawn;
+    private int _renderWindowLabels;
+    private long _renderWindowAllocatedBytes;
+    private long _renderWindowMaxAllocatedBytes;
+    private double _renderWindowTotalMs;
+    private double _renderWindowMaxMs;
 
     public GroundItemHighlightRenderer(ICoreClientAPI capi, SeraphQoLModSystem modSystem)
     {
@@ -38,6 +52,17 @@ public sealed class GroundItemHighlightRenderer : IRenderer
     {
         _visibilityState.Reset();
         _cachedIndicators.Clear();
+        ClearLabelCache();
+        _renderWindowStartedMs = 0;
+        _renderWindowFrameCount = 0;
+        _renderWindowMaxIndicators = 0;
+        _renderWindowProjected = 0;
+        _renderWindowDrawn = 0;
+        _renderWindowLabels = 0;
+        _renderWindowAllocatedBytes = 0;
+        _renderWindowMaxAllocatedBytes = 0;
+        _renderWindowTotalMs = 0.0;
+        _renderWindowMaxMs = 0.0;
     }
 
     public void OnRenderFrame(float deltaTime, EnumRenderStage stage)
@@ -61,7 +86,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
         if (nowMs - _lastScanMs >= 100)
         {
             _lastScanMs = nowMs;
-            RefreshCandidates(cfg);
+            RefreshCandidates(cfg, nowMs);
         }
 
         if (_cachedIndicators.Count == 0) return;
@@ -76,8 +101,14 @@ public sealed class GroundItemHighlightRenderer : IRenderer
         if (projMat == null || viewMat == null || fw <= 0 || fh <= 0) return;
 
         float markerSize = (float)GuiElement.scaled(18.0);
+        long renderStarted = Stopwatch.GetTimestamp();
+        long allocatedBefore = ModDebug.Enabled ? GC.GetAllocatedBytesForCurrentThread() : 0;
+        int projectedCount = 0;
+        int drawnCount = 0;
+        int drawnLabels = 0;
         foreach (GroundItemIndicator ind in _cachedIndicators)
         {
+            projectedCount++;
             Vec3d projected = MatrixToolsd.Project(
                 new Vec3d(ind.WorldX, ind.WorldY, ind.WorldZ),
                 projMat,
@@ -100,6 +131,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
                 markerSize,
                 50f,
                 new Vec4f(0.92f, 0.72f, 0.48f, ind.Alpha));
+            drawnCount++;
 
             if (ind.ShowLabel)
             {
@@ -116,31 +148,56 @@ public sealed class GroundItemHighlightRenderer : IRenderer
                         labelTex.Height,
                         51f,
                         new Vec4f(1f, 1f, 1f, ind.Alpha));
+                    drawnLabels++;
                 }
             }
         }
+
+        long allocatedBytes = ModDebug.Enabled
+            ? GC.GetAllocatedBytesForCurrentThread() - allocatedBefore
+            : 0;
+        LogRenderPerformance(nowMs, renderStarted, projectedCount, drawnCount, drawnLabels, allocatedBytes);
     }
 
-    private void RefreshCandidates(SeraphQoLClientConfig cfg)
+    private void RefreshCandidates(SeraphQoLClientConfig cfg, long nowMs)
     {
+        long started = Stopwatch.GetTimestamp();
+        long allocatedBefore = ModDebug.Enabled ? GC.GetAllocatedBytesForCurrentThread() : 0;
         _cachedIndicators.Clear();
+
         EntityPlayer? playerEntity = _capi.World?.Player?.Entity;
         if (playerEntity == null || _capi.World == null) return;
 
         int radius = Math.Clamp(cfg.GroundItemHighlightRadius, SeraphQoLClientConfig.MinGroundHighlightRadius, SeraphQoLClientConfig.MaxGroundHighlightRadius);
         Vec3d origin = playerEntity.Pos.XYZ;
+        long queryStarted = Stopwatch.GetTimestamp();
         Entity[] nearby = _capi.World.GetEntitiesAround(origin, radius, radius, e => e is EntityItem);
-        if (nearby == null || nearby.Length == 0) return;
+        double queryMs = Stopwatch.GetElapsedTime(queryStarted).TotalMilliseconds;
+        if (nearby == null || nearby.Length == 0)
+        {
+            long allocatedBytes = ModDebug.Enabled
+                ? GC.GetAllocatedBytesForCurrentThread() - allocatedBefore
+                : 0;
+            LogScanPerformance(nowMs, started, queryMs, 0.0, 0.0, 0, 0, false, allocatedBytes);
+            return;
+        }
 
+        bool showLabels = cfg.ShowGroundItemNamesOnSneak && (playerEntity.Controls.Sneak || _visibilityState.IsVisible(cfg.EnableGroundItemHighlight, false, false, _capi.World.ElapsedMilliseconds, cfg.GroundItemHighlightDurationSeconds));
+        long candidateStarted = Stopwatch.GetTimestamp();
         var candidates = new List<GroundItemCandidate>(nearby.Length);
+
         foreach (Entity entity in nearby)
         {
             if (entity is not EntityItem itemEntity || itemEntity.Itemstack?.Collectible?.Code == null) continue;
+
+            string itemCode = showLabels ? itemEntity.Itemstack.Collectible.Code.ToString() : string.Empty;
+            string displayName = showLabels ? itemEntity.Itemstack.GetName() : string.Empty;
+
             double dist = origin.DistanceTo(itemEntity.Pos.XYZ);
             candidates.Add(new GroundItemCandidate(
                 itemEntity.EntityId,
-                itemEntity.Itemstack.Collectible.Code.ToString(),
-                itemEntity.Itemstack.GetName(),
+                itemCode,
+                displayName,
                 itemEntity.Itemstack.StackSize,
                 dist,
                 itemEntity.Pos.X,
@@ -148,8 +205,107 @@ public sealed class GroundItemHighlightRenderer : IRenderer
                 itemEntity.Pos.Z));
         }
 
-        bool showLabels = cfg.ShowGroundItemNamesOnSneak && (playerEntity.Controls.Sneak || _visibilityState.IsVisible(cfg.EnableGroundItemHighlight, false, false, _capi.World.ElapsedMilliseconds, cfg.GroundItemHighlightDurationSeconds));
+        double candidateMs = Stopwatch.GetElapsedTime(candidateStarted).TotalMilliseconds;
+        long plannerStarted = Stopwatch.GetTimestamp();
         _cachedIndicators.AddRange(GroundItemHighlightPlanner.BuildIndicators(candidates, radius, showLabels));
+        double plannerMs = Stopwatch.GetElapsedTime(plannerStarted).TotalMilliseconds;
+
+        LogScanPerformance(
+            nowMs,
+            started,
+            queryMs,
+            candidateMs,
+            plannerMs,
+            nearby.Length,
+            candidates.Count,
+            showLabels,
+            ModDebug.Enabled ? GC.GetAllocatedBytesForCurrentThread() - allocatedBefore : 0);
+    }
+
+    private void LogScanPerformance(
+        long nowMs,
+        long started,
+        double queryMs,
+        double candidateMs,
+        double plannerMs,
+        int entityCount,
+        int candidateCount,
+        bool showLabels,
+        long allocatedBytes)
+    {
+        double totalMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        if (!ModDebug.Enabled) return;
+
+        long minimumIntervalMs = totalMs >= 2.0 ? 1000 : 5000;
+        if (nowMs - _lastScanPerfLogMs < minimumIntervalMs) return;
+
+        _lastScanPerfLogMs = nowMs;
+        ModDebug.Log(
+            "GroundItem/Perf",
+            "stage=scan total={0:0.00}ms alloc={1}B query={2:0.00}ms candidates={3:0.00}ms planner={4:0.00}ms entities={5} candidatesCount={6} indicators={7} labels={8}",
+            totalMs,
+            allocatedBytes,
+            queryMs,
+            candidateMs,
+            plannerMs,
+            entityCount,
+            candidateCount,
+            _cachedIndicators.Count,
+            showLabels);
+    }
+
+    private void LogRenderPerformance(
+        long nowMs,
+        long started,
+        int projectedCount,
+        int drawnCount,
+        int drawnLabels,
+        long allocatedBytes)
+    {
+        double elapsedMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        if (!ModDebug.Enabled) return;
+
+        if (_renderWindowStartedMs == 0)
+        {
+            _renderWindowStartedMs = nowMs;
+        }
+
+        _renderWindowFrameCount++;
+        _renderWindowMaxIndicators = Math.Max(_renderWindowMaxIndicators, _cachedIndicators.Count);
+        _renderWindowProjected += projectedCount;
+        _renderWindowDrawn += drawnCount;
+        _renderWindowLabels += drawnLabels;
+        _renderWindowAllocatedBytes += allocatedBytes;
+        _renderWindowMaxAllocatedBytes = Math.Max(_renderWindowMaxAllocatedBytes, allocatedBytes);
+        _renderWindowTotalMs += elapsedMs;
+        _renderWindowMaxMs = Math.Max(_renderWindowMaxMs, elapsedMs);
+
+        if (nowMs - _renderWindowStartedMs < 1000) return;
+
+        ModDebug.Log(
+            "GroundItem/Perf",
+            "stage=render window={0}ms frames={1} avg={2:0.00}ms max={3:0.00}ms avgAlloc={4}B maxAlloc={5}B avgIndicators={6:0.0} maxIndicators={7} avgDrawn={8:0.0} avgLabels={9:0.0}",
+            nowMs - _renderWindowStartedMs,
+            _renderWindowFrameCount,
+            _renderWindowTotalMs / _renderWindowFrameCount,
+            _renderWindowMaxMs,
+            _renderWindowAllocatedBytes / _renderWindowFrameCount,
+            _renderWindowMaxAllocatedBytes,
+            (double)_renderWindowProjected / _renderWindowFrameCount,
+            _renderWindowMaxIndicators,
+            (double)_renderWindowDrawn / _renderWindowFrameCount,
+            (double)_renderWindowLabels / _renderWindowFrameCount);
+
+        _renderWindowStartedMs = nowMs;
+        _renderWindowFrameCount = 0;
+        _renderWindowMaxIndicators = 0;
+        _renderWindowProjected = 0;
+        _renderWindowDrawn = 0;
+        _renderWindowLabels = 0;
+        _renderWindowAllocatedBytes = 0;
+        _renderWindowMaxAllocatedBytes = 0;
+        _renderWindowTotalMs = 0.0;
+        _renderWindowMaxMs = 0.0;
     }
 
     private void EnsureMarkerTexture()
@@ -183,16 +339,20 @@ public sealed class GroundItemHighlightRenderer : IRenderer
     {
         if (_labelTextures.TryGetValue(text, out LoadedTexture? existing))
         {
+            _labelLru.Remove(text);
+            _labelLru.AddLast(text);
             return existing;
         }
 
-        if (_labelTextures.Count >= MaxLabelCacheEntries)
+        if (_labelTextures.Count >= MaxLabelCacheEntries && _labelLru.First != null)
         {
-            foreach (LoadedTexture tex in _labelTextures.Values)
+            string oldest = _labelLru.First.Value;
+            _labelLru.RemoveFirst();
+            if (_labelTextures.TryGetValue(oldest, out LoadedTexture? tex))
             {
+                _labelTextures.Remove(oldest);
                 tex.Dispose();
             }
-            _labelTextures.Clear();
         }
 
         var font = CairoFont.WhiteSmallText().WithWeight(FontWeight.Bold);
@@ -205,16 +365,24 @@ public sealed class GroundItemHighlightRenderer : IRenderer
             Padding = 4
         });
         _labelTextures[text] = created;
+        _labelLru.AddLast(text);
+
         return created;
     }
 
-    public void Dispose()
+    public void ClearLabelCache()
     {
-        _markerTexture.Dispose();
         foreach (LoadedTexture tex in _labelTextures.Values)
         {
             tex.Dispose();
         }
         _labelTextures.Clear();
+        _labelLru.Clear();
+    }
+
+    public void Dispose()
+    {
+        _markerTexture.Dispose();
+        ClearLabelCache();
     }
 }

@@ -82,6 +82,20 @@ public sealed class SeraphQoLConfigTests
         Assert.True(cfg.HighlightMissingHandbookIngredients);
         Assert.True(cfg.HandbookSearchNearbyContainers);
         Assert.Equal(6, cfg.HandbookSearchRadius);
+
+        // Phase 5: Item Activity & Pickup/Drop History defaults
+        Assert.True(cfg.ItemActivityNotifierEnabled);
+        Assert.True(cfg.ItemActivityTrackDrops);
+        Assert.True(cfg.ItemActivityTrackContainers);
+        Assert.Equal(3000, cfg.ItemActivityDisplayDurationMs);
+        Assert.Equal(50, cfg.ItemActivityHistoryCapacity);
+        Assert.Equal(OverlayAnchor.BottomRight, cfg.ItemActivityOverlayAnchor);
+        Assert.True(cfg.ItemActivityShowTotalInPossession);
+        Assert.Equal(0, cfg.ItemActivityOverlayOffsetX);
+        Assert.Equal(0, cfg.ItemActivityOverlayOffsetY);
+        Assert.Equal(10, cfg.ItemActivityMaxVisibleEntries);
+        Assert.Equal(100, cfg.ItemActivityScanIntervalMs);
+        Assert.False(cfg.EnableDebugLogging);
     }
 
     [Fact]
@@ -100,7 +114,14 @@ public sealed class SeraphQoLConfigTests
             AnimalIndicatorRange = 999,
             AnimalIndicatorOpacity = 5.0,
             AnimalIndicatorScale = 0.05,
-            HealthBarLingerSeconds = 99.0
+            HealthBarLingerSeconds = 99.0,
+            ItemActivityDisplayDurationMs = 50000,
+            ItemActivityHistoryCapacity = 1,
+            ItemActivityOverlayOffsetX = 5000,
+            ItemActivityOverlayOffsetY = -5000,
+            ItemActivityMaxVisibleEntries = 99,
+            ItemActivityScanIntervalMs = 9999,
+            ItemActivityTrackContainers = false
         };
 
         cfg.Normalize();
@@ -120,6 +141,16 @@ public sealed class SeraphQoLConfigTests
         Assert.Equal(SeraphQoLClientConfig.MaxAnimalIndicatorOpacity, cfg.AnimalIndicatorOpacity);
         Assert.Equal(SeraphQoLClientConfig.MinAnimalIndicatorScale, cfg.AnimalIndicatorScale);
         Assert.Equal(SeraphQoLClientConfig.MaxHealthBarLingerSeconds, cfg.HealthBarLingerSeconds, 3);
+        Assert.Equal(SeraphQoLClientConfig.MaxActivityDisplayDurationMs, cfg.ItemActivityDisplayDurationMs);
+        Assert.Equal(SeraphQoLClientConfig.MinActivityHistoryCapacity, cfg.ItemActivityHistoryCapacity);
+        Assert.Equal(SeraphQoLClientConfig.MaxActivityOverlayOffset, cfg.ItemActivityOverlayOffsetX);
+        Assert.Equal(SeraphQoLClientConfig.MinActivityOverlayOffset, cfg.ItemActivityOverlayOffsetY);
+        Assert.Equal(SeraphQoLClientConfig.MaxActivityMaxVisibleEntries, cfg.ItemActivityMaxVisibleEntries);
+        Assert.Equal(SeraphQoLClientConfig.MaxActivityScanIntervalMs, cfg.ItemActivityScanIntervalMs);
+        Assert.True(cfg.ItemActivityTrackContainers);
+        cfg.ItemActivityScanIntervalMs = 1;
+        cfg.Normalize();
+        Assert.Equal(SeraphQoLClientConfig.MinActivityScanIntervalMs, cfg.ItemActivityScanIntervalMs);
     }
 
     [Fact]
@@ -193,6 +224,42 @@ public sealed class SeraphQoLConfigTests
 
         Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.HealthBarLingerSeconds), new DoubleAttribute(4.0)));
         Assert.Equal(4.0, cfg.HealthBarLingerSeconds, 3);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityNotifierEnabled), new BoolAttribute(false)));
+        Assert.False(cfg.ItemActivityNotifierEnabled);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityTrackDrops), new BoolAttribute(false)));
+        Assert.False(cfg.ItemActivityTrackDrops);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityTrackContainers), new BoolAttribute(false)));
+        Assert.True(cfg.ItemActivityTrackContainers);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityDisplayDurationMs), new IntAttribute(4500)));
+        Assert.Equal(4500, cfg.ItemActivityDisplayDurationMs);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityHistoryCapacity), new IntAttribute(80)));
+        Assert.Equal(80, cfg.ItemActivityHistoryCapacity);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityOverlayAnchor), new StringAttribute("TopLeft")));
+        Assert.Equal(OverlayAnchor.TopLeft, cfg.ItemActivityOverlayAnchor);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityShowTotalInPossession), new BoolAttribute(false)));
+        Assert.False(cfg.ItemActivityShowTotalInPossession);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityOverlayOffsetX), new IntAttribute(48)));
+        Assert.Equal(48, cfg.ItemActivityOverlayOffsetX);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityOverlayOffsetY), new IntAttribute(-32)));
+        Assert.Equal(-32, cfg.ItemActivityOverlayOffsetY);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityMaxVisibleEntries), new IntAttribute(6)));
+        Assert.Equal(6, cfg.ItemActivityMaxVisibleEntries);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityScanIntervalMs), new IntAttribute(150)));
+        Assert.Equal(150, cfg.ItemActivityScanIntervalMs);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.EnableDebugLogging), new BoolAttribute(true)));
+        Assert.True(cfg.EnableDebugLogging);
 
         Assert.False(cfg.ApplySetting("UnknownKey", new BoolAttribute(true)));
     }

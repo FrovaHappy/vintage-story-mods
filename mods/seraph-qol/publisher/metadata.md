@@ -12,13 +12,20 @@
 - **Versión de Vintage Story:** `1.22.0`
 - **Categoría sugerida:** Quality of Life / Utility
 - **Tags sugeridos:** `QoL`, `Inventory`, `Radial Menu`, `Fauna`, `ConfigLib`
-- **Dependencias obligatorias:** `game` (`1.22.0`), `survival` (`1.22.0`), `seraphui` (`0.1.0`)
+- **Dependencias obligatorias:** `game` (`1.22.0`), `survival` (`1.22.0`)
 - **Idiomas soportados:** `en`, `es-es`, `es-419`, `ru`
 - **Canales de configuración:** `ModConfig/seraphqol.json` (cliente), `ModConfig/seraphqol-server.json` (servidor) y **ConfigLib**
 
 ## Resumen corto (ModDB Tagline)
 >
-> Modular Quality-of-Life suite for Vintage Story: inventory sorting & protection, improved handbook recipes, configurable stack sizes, expandable backpacks & saddlebags, alloy calculator, radial menus, slot & livestock badges, entity health bars, hotbar refill, tracking, and fauna rebalance.
+> Modular Quality-of-Life suite for Vintage Story: inventory sorting & protection, item activity & pickup/drop notifier with history, improved handbook recipes, configurable stack sizes, expandable backpacks & saddlebags, alloy calculator, radial menus, slot & livestock badges, entity health bars, hotbar refill, tracking, and fauna rebalance.
+
+## Item Activity Behavior and Diagnostics
+
+- The master switch disables or resumes Item Activity monitoring, history, and the HUD overlay together.
+- Container transfers are tracked automatically whenever Item Activity is enabled; there is no separate container toggle. Older saved `ItemActivityTrackContainers` values are normalized to enabled.
+- The HUD defaults to 10 visible cards and supports all four screen corners plus X/Y offsets through ConfigLib.
+- When debug logging is enabled (or `SERAPHQOL_DEV_MODE=1`), diagnostics are written to `client-main.log` without echoing repeated scan/render details to chat. Scan summaries use `tick`, `dirty`, `scanned`, `totalSlots`, `fullScan`, `container`, `elapsed`, and `deltas`; item deltas include `event`, signed quantity, item code, possession total, source, slot scope, and merge state. Overlay summaries report queue/visible counts and texture-cache hits, misses, evictions, and size. Slow scans use `PERF` records and scans over 4 ms use `WARN` records.
 
 ## Estado de Media y Templates
 
@@ -32,7 +39,6 @@
 
 ## URLs y Placeholders pendientes antes de publicar
 
-- **Dependencia Seraph UI (ModDB):** `https://mods.vintagestory.at/seraphui`
 - **URL ModDB asignada:** `TBD`
 - **Repositorio / Source URL:** `TBD`
 

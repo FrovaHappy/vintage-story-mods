@@ -12,14 +12,16 @@
     <VintageStoryDir Condition="'$(VintageStoryDir)' == ''">$(AppData)\Vintagestory</VintageStoryDir>
   </PropertyGroup>
 
-  <ItemGroup>
-    <InternalsVisibleTo Include="SeraphQoL.Tests" />
-  </ItemGroup>
+  <PropertyGroup>
+    <UiComponents>Theme;RichText;DialogBase;ComposerLayout</UiComponents>
+    <UtilsComponents>Debug;Config;Localization;Inventory;Compatibility</UtilsComponents>
+  </PropertyGroup>
+
+  <Import Project="..\..\modules\ui\UI.props" />
+  <Import Project="..\..\modules\utils\Utils.props" />
 
   <ItemGroup>
-    <ProjectReference Include="..\system-ui\SystemUI.csproj">
-      <Private>false</Private>
-    </ProjectReference>
+    <InternalsVisibleTo Include="SeraphQoL.Tests" />
   </ItemGroup>
 
   <ItemGroup>

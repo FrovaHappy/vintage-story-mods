@@ -27,10 +27,10 @@ $vsDataMods = Join-Path $vsDataDir "Mods"
 $clientSettingsPath = Join-Path $vsDataDir "clientsettings.json"
 $backupPath = Join-Path $vsDataDir "clientsettings.disabledMods.backup.json"
 $distDir = Join-Path $repoRoot "dist"
-$ownModIds = @("seraphui", "tradersoverhaul", "seraphqol", "systemui", "comerciantes")
+$ownModIds = @("tradersoverhaul", "seraphqol", "systemui", "comerciantes")
 $isolationKeepActiveModIds = $ownModIds + @("configlib", "vsimgui")
-$ownZipNames = @("seraphui.zip", "tradersoverhaul.zip", "seraphqol.zip")
-$legacyZipNames = @("systemui.zip", "comerciantes.zip")
+$ownZipNames = @("tradersoverhaul.zip", "seraphqol.zip")
+$legacyZipNames = @("seraphui.zip", "systemui.zip", "comerciantes.zip")
 
 function Test-GameRunning {
     return $null -ne (Get-Process -Name "Vintagestory" -ErrorAction SilentlyContinue)
@@ -141,7 +141,6 @@ function Update-DisabledMods([scriptblock]$transform) {
 
 function Invoke-BuildAndPackage([bool]$deployToUserMods, [string]$config, [string[]]$selectedMods) {
     $allMods = @(
-        @{ Name = "seraphui"; OutDir = [System.IO.Path]::Combine($repoRoot, "mods", "system-ui", "bin", $config, "net10.0") },
         @{ Name = "tradersoverhaul"; OutDir = [System.IO.Path]::Combine($repoRoot, "mods", "comerciantes", "bin", $config, "net10.0") },
         @{ Name = "seraphqol"; OutDir = [System.IO.Path]::Combine($repoRoot, "mods", "seraph-qol", "bin", $config, "net10.0") }
     )
@@ -233,7 +232,7 @@ function Invoke-IsolateMods {
     }
 
     $isolatedCount = ($installed | Where-Object { $isolationKeepActiveModIds -notcontains $_.ModId }).Count
-    Write-Host "Aislamiento activo: $isolatedCount mods de terceros desactivados temporalmente; habilitados solo seraphui, tradersoverhaul, seraphqol, configlib y vsimgui (mas vanilla)." -ForegroundColor Green
+    Write-Host "Aislamiento activo: $isolatedCount mods de terceros desactivados temporalmente; habilitados solo tradersoverhaul, seraphqol, configlib y vsimgui (mas vanilla)." -ForegroundColor Green
 }
 
 function Invoke-CleanDist {
@@ -295,14 +294,12 @@ function Show-CliMenu {
     $optBuild = $true
     $optDeploy = $true
     $optIsolate = $true
-    $optRelease = ($Configuration -eq "Release")
     $optCleanDist = $false
-    $selectedIndex = 4 # Apunta directo a "Aplicar configuracion seleccionada"
+    $selectedIndex = 3 # Apunta directo a "Aplicar configuracion seleccionada"
+    $configName = "Release"
 
     while ($true) {
-        $configName = if ($optRelease) { "Release" } else { "Debug" }
         $gameRunning = Test-GameRunning
-        $sysUiDeployed = Test-Path (Join-Path $vsDataMods "seraphui.zip")
         $comDeployed = Test-Path (Join-Path $vsDataMods "tradersoverhaul.zip")
         $qolDeployed = Test-Path (Join-Path $vsDataMods "seraphqol.zip")
         $hasBackup = Test-Path $backupPath
@@ -311,7 +308,6 @@ function Show-CliMenu {
             @{ Kind = "Toggle"; Key = "Build";     Label = "Compilar solucion y empaquetar en dist\";                    Value = $optBuild },
             @{ Kind = "Toggle"; Key = "Deploy";    Label = "Desplegar .zip en VintagestoryData\Mods";                   Value = $optDeploy },
             @{ Kind = "Toggle"; Key = "Isolate";   Label = "Aislar mods (desactivar terceros, mantener ConfigLib/ImGui)"; Value = $optIsolate },
-            @{ Kind = "Toggle"; Key = "Release";   Label = "Modo Release (desactivado = Debug con logs en juego)";        Value = $optRelease },
             @{ Kind = "Action"; Key = "Apply";     Label = "Ejecutar configuracion seleccionada" },
             @{ Kind = "Toggle"; Key = "CleanDist"; Label = "Tambien limpiar dist\ al eliminar mods";                    Value = $optCleanDist },
             @{ Kind = "Action"; Key = "Remove";    Label = "Eliminar mods compilados de VintagestoryData\Mods" },
@@ -325,7 +321,7 @@ function Show-CliMenu {
         Write-Host "      Vintage Story Mods - Gestor Interactivo por Teclado        " -ForegroundColor White
         Write-Host "=================================================================" -ForegroundColor DarkCyan
         Write-Host ("  Juego     : {0}" -f $(if ($gameRunning) { "EN EJECUCION (cierra antes de cambiar settings)" } else { "Cerrado" })) -ForegroundColor $(if ($gameRunning) { "Red" } else { "Green" })
-        Write-Host ("  Mods      : seraphui={0} | tradersoverhaul={1} | seraphqol={2}" -f $(if ($sysUiDeployed) { "SI" } else { "NO" }), $(if ($comDeployed) { "SI" } else { "NO" }), $(if ($qolDeployed) { "SI" } else { "NO" }))
+        Write-Host ("  Mods      : tradersoverhaul={0} | seraphqol={1}" -f $(if ($comDeployed) { "SI" } else { "NO" }), $(if ($qolDeployed) { "SI" } else { "NO" }))
         Write-Host ("  Respaldo  : {0}" -f $(if ($hasBackup) { "ACTIVO (mods aislados)" } else { "Ninguno" })) -ForegroundColor $(if ($hasBackup) { "Yellow" } else { "DarkGray" })
         Write-Host "-----------------------------------------------------------------" -ForegroundColor DarkCyan
         Write-Host "  CONFIGURACION Y ACCIONES:" -ForegroundColor Gray
@@ -347,7 +343,7 @@ function Show-CliMenu {
                 Write-Host $line -ForegroundColor $color
             }
 
-            if ($i -eq 4) {
+            if ($i -eq 3) {
                 Write-Host "  ---------------------------------------------------------------" -ForegroundColor DarkGray
             }
         }
@@ -372,7 +368,6 @@ function Show-CliMenu {
                         "Build"     { $optBuild = -not $optBuild }
                         "Deploy"    { $optDeploy = -not $optDeploy }
                         "Isolate"   { $optIsolate = -not $optIsolate }
-                        "Release"   { $optRelease = -not $optRelease }
                         "CleanDist" { $optCleanDist = -not $optCleanDist }
                     }
                 } else {
@@ -385,14 +380,13 @@ function Show-CliMenu {
                         "Build"     { $optBuild = -not $optBuild }
                         "Deploy"    { $optDeploy = -not $optDeploy }
                         "Isolate"   { $optIsolate = -not $optIsolate }
-                        "Release"   { $optRelease = -not $optRelease }
                         "CleanDist" { $optCleanDist = -not $optCleanDist }
                     }
                 }
             }
             "Enter" {
                 if ($current.Kind -eq "Toggle") {
-                    $selectedIndex = 4
+                    $selectedIndex = 3
                     continue
                 }
 

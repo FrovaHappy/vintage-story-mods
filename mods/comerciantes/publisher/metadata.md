@@ -11,7 +11,7 @@
 - **Versión de Vintage Story:** `1.22.0`
 - **Categoría sugerida:** Economy / Gameplay
 - **Tags sugeridos:** `Traders`, `Economy`, `QoL`, `UI`, `ConfigLib`
-- **Dependencias obligatorias:** `game` (`1.22.0`), `survival` (`1.22.0`), `seraphui` (`0.1.0`)
+- **Dependencias obligatorias:** `game` (`1.22.0`), `survival` (`1.22.0`)
 - **Idiomas soportados:** `en`, `es-es`, `es-419`, `ru`
 - **Canales de configuración:** `ModConfig/tradersoverhaul.json` (incluyendo `ItemValueOverrides` para precios base y wildcards por ítem) + **ConfigLib** (apertura de directorio vía atajo `K` o botón en la ventana de comercio)
 
@@ -28,7 +28,6 @@
 - [x] `publisher/screenshots/` (4 capturas añadidas: ventana de comercio, tasación detallada, directorio global y ConfigLib)
 
 ## URLs y Placeholders pendientes antes de publicar
-- **Dependencia Seraph UI (ModDB):** `https://mods.vintagestory.at/seraphui`
 - **URL ModDB asignada:** `TBD`
 - **Repositorio / Source URL:** `TBD`
 

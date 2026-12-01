@@ -54,15 +54,6 @@
       "weight": 0.3
     },
     {
-      "code": "EnableDebugLogging",
-      "name": "EnableDebugLogging",
-      "ingui": "tradersoverhaul:config-enable-debug-logging",
-      "comment": "tradersoverhaul:config-enable-debug-logging-comment",
-      "type": "boolean",
-      "default": false,
-      "weight": 0.4
-    },
-    {
       "type": "separator",
       "title": "tradersoverhaul:config-section-saturation",
       "weight": 1.0
@@ -239,6 +230,20 @@
         "step": 1.0
       },
       "weight": 2.5
+    },
+    {
+      "type": "separator",
+      "title": "tradersoverhaul:config-section-debug",
+      "weight": 9.0
+    },
+    {
+      "code": "EnableDebugLogging",
+      "name": "EnableDebugLogging",
+      "ingui": "tradersoverhaul:config-enable-debug-logging",
+      "comment": "tradersoverhaul:config-enable-debug-logging-comment",
+      "type": "boolean",
+      "default": false,
+      "weight": 9.1
     }
   ]
 }

@@ -9,11 +9,16 @@ Este documento define el flujo de trabajo y los principios obligatorios para dis
 - **Lenguaje / Runtime**: C# (`.NET 10.0`, `Nullable` habilitado) sobre la API de Vintage Story (`VintagestoryAPI`, `VSEssentials`, `VSSurvivalMod`, `0Harmony`, `protobuf-net`, `Newtonsoft.Json`, `cairo-sharp`).
 - **Idioma en código**: todos los identificadores en código (clases, métodos, propiedades, campos, parámetros, variables locales, constantes, claves JSON/config) deben escribirse **siempre en inglés**.
 - **Proyectos activos**:
-  - `mods/system-ui` (`seraphui`): librería visual reutilizable (`Universal`, inicialización UI en cliente) basada en `UiDialogBase`, `UiRichTextBuilder`, `UiComposerExtensions` y `SystemUITheme`.
   - `mods/comerciantes` (`tradersoverhaul`): motor económico, sincronización cliente/servidor, parches Harmony e integración con ConfigLib e i18n (`en`, `es-es`, `es-419`, `ru`).
   - `mods/seraph-qol` (`seraphqol`): suite modular de calidad de vida (inventario, menús radiales, calculadora de aleaciones, indicadores visuales, hotbar refill, rastreo de proyectiles y rebalanceo de fauna) con integración ConfigLib e i18n (`en`, `es-es`, `es-419`, `ru`).
+- **Módulos compartidos (`modules/`)**:
+  - `modules/ui`: componentes visuales reutilizables (`UiDialogBase`, `UiRichTextBuilder`, `UiComposerExtensions`, `SystemUITheme`) integrados por código fuente en cada mod que los use.
+  - `modules/utils`: utilidades transversales (`ModDebug`, `ConfigValueParser`, `ModLang`, `ItemStackResolver`, `LegacyModGuard`) integradas por código fuente, no como dependencia externa.
+  - Regla: todo código compartido por más de un mod vive en `modules/`; los mods lo incluyen con `<Compile Include>`/`Link`, nunca con `ProjectReference` ni DLL externa.
+  - **`seraphui` legado:** si `seraphui` sigue instalado, cada mod debe emitir un warning de consola indicando que ya no es requerido y que debe eliminarse. No borrar archivos ni carpetas automáticamente.
 - **Suites de pruebas (`xUnit`)**:
   - `tests/SystemUI.Tests`
+  - `tests/Utils.Tests`
   - `tests/Comerciantes.Tests`
   - `tests/SeraphQoL.Tests`
 - **Configuración y Publicación de mods**:
@@ -42,12 +47,15 @@ El proceso de desarrollo crece de forma **proporcional y orgánica** según la c
 1. **Fase 1 — Explore (Exploración en Solo Lectura)**:
    - **Lectura primero**: analizar código existente, dependencias, paquetes ProtoBuf, claves `lang` y pruebas antes de mutar cualquier archivo.
    - **Preguntas dirigidas**: preguntar al usuario **únicamente** cuando exista una decisión de producto o técnica genuinamente ambigua que no pueda deducirse del código.
+   - **Detección de duplicación**: si durante la exploración encontrás una función, helper o lógica que ya existe o que se repetiría en otro mod, **preguntá antes de implementarla** si debe extraerse a `modules/` y consumirse de forma global.
    - **Task Sizing**: si el cambio es pequeño/local, pasar directo a ejecución; si es sustancial/multi-módulo, crear o actualizar `odd/tasks/{feature-slug}.md` con alcance, decisiones y checklist.
 2. **Fase 2 — Plan (Planificación Proporcional)**:
    - Definir una secuencia concreta y pragmática basada en hallazgos reales del repositorio (archivos afectados, contratos de red/config y cobertura de pruebas), evitando especificaciones especulativas extensas.
    - **Continuidad (Durable Resume)**: si ya existe `odd/tasks/{feature-slug}.md`, reconciliar el estado del repositorio con su checklist para retomar exactamente donde quedó la sesión previa.
+   - **Reutilización primero**: antes de planificar código nuevo, verificar si ya existe en `modules/` o en otro mod; si es reusable, proponer su extracción a `modules/` y confirmar con el usuario.
 3. **Fase 3 — Implement (Implementación Incremental y TDD)**:
    - Ejecutar en bloques manejables (~400 líneas modificadas como referencia máxima por bloque lógico), actualizando `odd/tasks/{feature-slug}.md` cuando aplique.
+   - **Marcado inmediato del ODD**: cada vez que se complete un punto del checklist en `odd/tasks/{feature-slug}.md`, marcarlo `[x]` en ese mismo momento; no esperar al cierre de la tarea ni a la fase de verificación.
    - Aplicar **TDD por defecto (`RED → GREEN → REFACTOR`)** en toda lógica de dominio, cálculo, planificación o configuración testeable. Si aplica una excepción (por ejemplo, renderizado OpenGL/Cairo o interoperabilidad directa con APIs visuales del juego), dejar constancia explícita y validar mediante compilación y verificación funcional.
    - **Documentación en template al añadir features**: toda nueva feature (o cambio/retiro visible para el jugador) debe quedar documentada en `mods/<mod>/publisher/description.html` y `mods/<mod>/publisher/metadata.md` (y en `publisher/screenshots/` si modifica la UI), conforme a [`docs/mod-publisher-guide.md`](docs/mod-publisher-guide.md).
 4. **Fase 4 — Verify (Verificación y Cierre)**:
@@ -87,10 +95,16 @@ Breve descripción del problema y del resultado esperado.
 ### Aislamiento del Dominio vs. Infraestructura
 - **Comportamiento junto al estado**: evitar modelos anémicos y lógica de negocio dispersa en `ModSystem`, `GuiDialog` o parches `[HarmonyPatch]`. Cada objeto de dominio encapsula sus propias invariantes y reglas (p. ej., `ComerciantesConfig`, `PriceCalculator`, `InventorySortPlanner`, `FaunaBalanceCalculator`, `AlloyCalculatorLogic`).
 - **Aislamiento de infraestructura**: separar el núcleo puro del dominio de las dependencias del motor del juego (`ICoreAPI`, `ICoreServerAPI`, `ICoreClientAPI`, `GuiComposer`, `Harmony`). Cuando un componente necesite datos de configuración o assets, debe aceptar modelos de datos puros o abstracciones además de su cargador desde `IAssetManager` (p. ej., `ItemValuationRegistry.ApplyExplicitConfig`, `TraderAffinityMatrix.Load`).
-- **Contratos claros y composición**: nombrar clases, métodos y paquetes `[ProtoContract]` según el dominio del mod; componer UI mediante `SeraphUI` (`UiDialogBase`, `UiRichTextBuilder`, `UiComposerExtensions`) sin acoplar estado global del mod consumidor.
+- **Contratos claros y composición**: nombrar clases, métodos y paquetes `[ProtoContract]` según el dominio del mod; componer UI mediante `modules/ui` (`UiDialogBase`, `UiRichTextBuilder`, `UiComposerExtensions`) sin acoplar estado global del mod consumidor.
+
+### Módulos Compartidos (`modules/`) y DRY
+- **Fuente única de verdad**: todo código que se repita o que vaya a ser consumido por más de un mod debe vivir en `modules/` (`modules/ui` para UI, `modules/utils` para utilidades transversales, o un nuevo `modules/<name>` si el dominio lo justifica). No duplicar helpers entre `mods/`.
+- **Preguntar antes de duplicar**: si detectás una función, helper, parser, formatter o lógica repetida (o candidata a repetirse), **detené la implementación y preguntá al usuario** si prefiere extraerla a `modules/` y usarla globalmente. No crear una copia local sin confirmación.
+- **Integración por código fuente**: los mods consumen `modules/` con `<Compile Include>` + `<Link>` (selección por componente cuando aplique), no con `ProjectReference` ni DLL externa.
+- **Análisis final obligatorio**: al cerrar una tarea sustancial, revisar el diff y el proyecto en busca de duplicación; si aparece código compartible, proponer su migración a `modules/` antes de dar la tarea por terminada.
 
 ### Principios SOLID
-- **S — Single Responsibility**: cada clase tiene una única razón de cambio. Los `ModSystem` (`ComerciantesModSystem`, `SeraphQoLModSystem`, `SystemUIModSystem`) solo orquestan ciclo de vida, eventos, red y ConfigLib; los parches Harmony (`TraderDialogPatch`, `SeraphQoLClientPatches`) delegan inmediatamente en servicios o en su `ModSystem`.
+- **S — Single Responsibility**: cada clase tiene una única razón de cambio. Los `ModSystem` (`ComerciantesModSystem`, `SeraphQoLModSystem`) solo orquestan ciclo de vida, eventos, red y ConfigLib; los parches Harmony (`TraderDialogPatch`, `SeraphQoLClientPatches`) delegan inmediatamente en servicios o en su `ModSystem`.
 - **O — Open/Closed**: extender mediante datos, tablas, mapeos o composición antes que cadenas crecientes de `if/else` o `switch` (p. ej., reglas en JSON bajo `assets/<modid>/config/`, idiomas en `assets/<modid>/lang/*.json`, extensiones sobre `GuiComposer`).
 - **L — Liskov Substitution**: toda subclase (`UiDialogBase : GuiDialog`, `DisplayOnlyItemSlot : ItemSlot`, `SellOfferItemSlot : ItemSlotSurvival`, `StockOverlaySlotGrid : GuiElementItemSlotGrid`) y doble de prueba (`TestItem : Item`, `TestBlock : Block`) debe respetar precondiciones, postcondiciones e invariantes del tipo base.
 - **I — Interface Segregation**: preferir contratos pequeños (`Func<EffectiveServerPolicy>`, `ITraderClientGateway`, registros de solo lectura) en lugar de pasar `ICoreServerAPI` o el `ModSystem` completo a componentes que solo necesitan un subconjunto de datos.
@@ -127,7 +141,7 @@ El repositorio debe mantenerse libre de código, assets o configuraciones sin us
 
 ## 6. Registro de Cambios por Mod (Changelog / Release Notes)
 
-El registro de cambios de cada mod (`mods/system-ui`, `mods/comerciantes`, `mods/seraph-qol`) sigue **[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)** y **Semantic Versioning (`MAJOR.MINOR.PATCH`)**, alineado con la propiedad `version` de su `modinfo.json` y su ficha en `mods/<mod>/publisher/metadata.md`.
+El registro de cambios de cada mod (`mods/comerciantes`, `mods/seraph-qol`) sigue **[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)** y **Semantic Versioning (`MAJOR.MINOR.PATCH`)**, alineado con la propiedad `version` de su `modinfo.json` y su ficha en `mods/<mod>/publisher/metadata.md`.
 
 ### Estructura Modular por Mod (*Zero Monolithic Changelog*)
 - No mantener un changelog global en la raíz del repositorio ni un único `CHANGELOG.md` monolítico infinito.
@@ -154,7 +168,7 @@ Clasificar cada entrada en `mods/<mod>/changelogs/unreleased.md` bajo la secció
 
 ### Flujo durante el Desarrollo
 1. Al concluir una feature, mejora visible, cambio de balance/configuración o fix relevante en un mod, verificar `mods/<mod>/changelogs/unreleased.md` y añadir una viñeta concisa en la categoría correspondiente.
-2. Si un cambio toca varios mods (p. ej. `system-ui` y `seraph-qol`), registrar la entrada correspondiente en el `changelogs/unreleased.md` de cada mod afectado.
+2. Si un cambio toca varios mods (p. ej. `seraph-qol` y `comerciantes`), registrar la entrada correspondiente en el `changelogs/unreleased.md` de cada mod afectado.
 3. Mantener cada `unreleased.md` limpio eliminando secciones que queden vacías.
 4. En **Fase 4 (`Verify`)**, comprobar que `mods/<mod>/changelogs/unreleased.md` acompañe a las actualizaciones de `mods/<mod>/publisher/description.html` y `metadata.md` cuando el cambio sea visible para el jugador.
 
@@ -169,4 +183,5 @@ Clasificar cada entrada en `mods/<mod>/changelogs/unreleased.md` bajo la secció
 5. **Localización**: si hubo textos visibles para el jugador, ¿están en `en`, `es-es`, `es-419` y `ru` y validados por `LocalizationTests`?
 6. **Publicación y Templates (`publisher/`)**: si se añadió o modificó una feature visible para el jugador, ¿se actualizó `mods/<mod>/publisher/description.html` y `metadata.md` según [`docs/mod-publisher-guide.md`](docs/mod-publisher-guide.md), y el mod conserva `modicon.png` + `iconPath` en `modinfo.json`?
 7. **Changelog (`mods/<mod>/changelogs/unreleased.md`)**: si hubo cambios funcionales, de UI, balance, configuración o fixes relevantes, ¿quedaron registrados de forma concisa y **en inglés** en el `unreleased.md` de cada mod afectado?
-8. **Verificación**: ¿pasan `dotnet test VintageStoryMods.sln --no-restore -m:1` y `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly` sin errores ni advertencias?
+8. **Reutilización (`modules/`)**: ¿se revisó el proyecto en busca de funciones/lógica duplicada y, si existe código compartible, se preguntó al usuario si debe extraerse a `modules/` y usarse globalmente?
+9. **Verificación**: ¿pasan `dotnet test VintageStoryMods.sln --no-restore -m:1` y `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly` sin errores ni advertencias?

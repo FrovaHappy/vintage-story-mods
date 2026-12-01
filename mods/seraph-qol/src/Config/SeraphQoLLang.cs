@@ -1,4 +1,4 @@
-using Vintagestory.API.Config;
+using Modules.Utils.Localization;
 
 namespace SeraphQoL.Config;
 
@@ -9,19 +9,12 @@ public static class SeraphQoLLang
 {
     public const string Domain = "seraphqol";
 
-    private static bool IsLangInitialized =>
-        !string.IsNullOrEmpty(Lang.CurrentLocale)
-        && Lang.AvailableLanguages.ContainsKey(Lang.CurrentLocale);
-
     public static string Get(string key, params object[] args) =>
-        IsLangInitialized
-            ? Lang.Get($"{Domain}:{key}", args)
-            : key;
+        ModLang.Get(Domain, key, args);
 
     public static string GetSortOrderName(SortOrder order)
     {
         string key = $"sort-order-{order.ToString().ToLowerInvariant()}";
-        string fullKey = $"{Domain}:{key}";
-        return IsLangInitialized && Lang.HasTranslation(fullKey) ? Lang.Get(fullKey) : order.ToString();
+        return ModLang.GetOrFallback(Domain, key, order.ToString());
     }
 }

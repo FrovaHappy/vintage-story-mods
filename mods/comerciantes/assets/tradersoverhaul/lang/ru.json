@@ -102,6 +102,7 @@
   "config-enable-instant-trade-comment": "Позволяет торговать удалённо с известными торговцами прямо из глобального справочника",
   "config-show-valuation-tooltip": "Показывать оценку в инвентаре",
   "config-show-valuation-tooltip-comment": "Показывает ориентировочную базовую стоимость во всплывающей подсказке в обычном инвентаре",
+  "config-section-debug": "Отладка и диагностика",
   "config-enable-debug-logging": "Отладочные логи в игре",
   "config-enable-debug-logging-comment": "Выводит расчёты оценки, насыщения и ротации в чат и лог игры",
 

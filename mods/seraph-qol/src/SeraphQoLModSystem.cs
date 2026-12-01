@@ -1,9 +1,13 @@
 using System.Reflection;
 using HarmonyLib;
+using Modules.Utils;
+using Modules.Utils.Compatibility;
+using Modules.Utils.Config;
 using Newtonsoft.Json.Linq;
 using SeraphQoL.Alloy;
 using SeraphQoL.Backpacks;
 using SeraphQoL.Client;
+using SeraphQoL.Common;
 using SeraphQoL.Config;
 using SeraphQoL.Exploration;
 using SeraphQoL.Fauna;
@@ -62,6 +66,10 @@ public sealed class SeraphQoLModSystem : ModSystem
     private InventoryButtonsComposer? _buttonsComposer;
     private GuiDialogRadialToolMode? _radialToolModeDialog;
     private HandbookRecipeService? _handbookRecipeService;
+    private ItemActivityTracker? _itemActivityTracker;
+    private ItemActivityMonitor? _itemActivityMonitor;
+    private ItemActivityOverlayRenderer? _itemActivityOverlay;
+    private GuiDialogItemActivityHistory? _itemActivityHistoryDialog;
     private long _clientTickListenerId;
     private int _clientTickCounter;
     private bool _suppressConfigLibEvents;
@@ -74,10 +82,12 @@ public sealed class SeraphQoLModSystem : ModSystem
     public FavoritesManager Favorites { get; } = new();
     public LockedSlotsService LockedSlots { get; } = new();
     public HandbookRecipeService? HandbookService => _handbookRecipeService;
+    public ItemActivityTracker? ItemActivityTracker => _itemActivityTracker;
 
     public override void Start(ICoreAPI api)
     {
         _isClient = api.Side == EnumAppSide.Client;
+        LegacyModGuard.WarnIfLegacySeraphUiInstalled(api, "SeraphQoL");
         if (_isClient)
         {
             ClientConfig = api.LoadModConfig<SeraphQoLClientConfig>(ClientConfigFile) ?? new SeraphQoLClientConfig();
@@ -206,6 +216,26 @@ public sealed class SeraphQoLModSystem : ModSystem
         _animalSexRenderer = new AnimalSexIndicatorRenderer(api, this);
         api.Event.RegisterRenderer(_animalSexRenderer, EnumRenderStage.Opaque, "seraphqol-animal-sex");
 
+        _itemActivityTracker = new ItemActivityTracker(ClientConfig.ItemActivityHistoryCapacity);
+        _itemActivityMonitor = new ItemActivityMonitor(api, ClientConfig, _itemActivityTracker);
+        _itemActivityOverlay = new ItemActivityOverlayRenderer(api, ClientConfig, _itemActivityTracker);
+        api.Event.RegisterRenderer(_itemActivityOverlay, EnumRenderStage.Ortho, "seraphqol-item-activity-overlay");
+        _itemActivityHistoryDialog = new GuiDialogItemActivityHistory(api, ClientConfig, _itemActivityTracker);
+
+        bool devMode = string.Equals(
+            Environment.GetEnvironmentVariable("SERAPHQOL_DEV_MODE"),
+            "1",
+            StringComparison.Ordinal);
+        ModDebug.InitializeClient(
+            api,
+            "SeraphQoL",
+            ClientConfig.EnableDebugLogging || devMode,
+            echoToChat: !devMode);
+        if (devMode)
+        {
+            api.Logger.Notification("[SeraphQoL:Dev] Development diagnostics enabled; debug output is written to the client log, not chat.");
+        }
+
         _clientChannel = api.Network.RegisterChannel(ChannelName)
             .RegisterMessageType<ServerPolicySyncPacket>()
             .RegisterMessageType<SortInventoryPacket>()
@@ -242,6 +272,10 @@ public sealed class SeraphQoLModSystem : ModSystem
         {
             LockedSlotsService.SyncAllLocksToServer(api, ClientConfig);
             _hotbarRefillMonitor?.Reset();
+            if (ClientConfig.ItemActivityNotifierEnabled)
+            {
+                _itemActivityMonitor?.Initialize();
+            }
         };
         api.Event.LeaveWorld += () =>
         {
@@ -255,11 +289,17 @@ public sealed class SeraphQoLModSystem : ModSystem
             _animalSexRenderer?.Reset();
             _groundHighlightRenderer?.Reset();
             _projectileTrackerClient?.ClearAll();
+            _itemActivityMonitor?.Reset();
+            _itemActivityOverlay?.Reset();
+            _itemActivityTracker?.Clear();
+            _itemActivityHistoryDialog?.Reset();
+            _itemActivityHistoryDialog?.TryClose();
         };
 
         _clientTickListenerId = api.Event.RegisterGameTickListener(_ =>
         {
             _hotbarRefillMonitor?.Tick();
+            _itemActivityMonitor?.Tick();
             if (++_clientTickCounter >= 20)
             {
                 _clientTickCounter = 0;
@@ -776,12 +816,46 @@ public sealed class SeraphQoLModSystem : ModSystem
 
         api.Input.RegisterHotKey("seraphqol.quickswap", SeraphQoLLang.Get("hotkey-quick-swap"), GlKeys.F, HotkeyType.InventoryHotkeys, altPressed: true);
         api.Input.SetHotKeyHandler("seraphqol.quickswap", _ => _radialQuickSwapDialog?.ToggleRadial() ?? false);
+
+        api.Input.RegisterHotKey("seraphqol.itemhistory", SeraphQoLLang.Get("hotkey-item-activity-history"), GlKeys.H, HotkeyType.GUIOrOtherControls, ctrlPressed: true);
+        api.Input.SetHotKeyHandler("seraphqol.itemhistory", _ =>
+        {
+            if (ClientConfig.ItemActivityNotifierEnabled)
+            {
+                _itemActivityHistoryDialog?.Toggle();
+            }
+            return true;
+        });
     }
 
     private void RegisterConfigLib(ICoreClientAPI api)
     {
         api.Event.RegisterEventBusListener(OnClientConfigLibSettingChanged, 0.5, "configlib:seraphqol:setting-changed");
         api.Event.RegisterEventBusListener(OnClientConfigLibSaved, 0.5, "configlib:seraphqol:config-saved");
+    }
+
+    private void ApplyItemActivityMasterSwitch(bool enabled)
+    {
+        if (enabled)
+        {
+            _itemActivityTracker?.Clear();
+            _itemActivityOverlay?.Reset();
+            _itemActivityHistoryDialog?.Reset();
+            if (_capi?.World?.Player != null)
+            {
+                _itemActivityMonitor?.Initialize();
+            }
+            ModDebug.Log("ItemActivity", "Master switch enabled: monitoring resumed.", echoToChat: false);
+        }
+        else
+        {
+            _itemActivityMonitor?.Reset();
+            _itemActivityTracker?.Clear();
+            _itemActivityOverlay?.Reset();
+            _itemActivityHistoryDialog?.Reset();
+            _itemActivityHistoryDialog?.TryClose();
+            ModDebug.Log("ItemActivity", "Master switch disabled: activity monitoring stopped.", echoToChat: false);
+        }
     }
 
     private void RegisterServerConfigLib(ICoreServerAPI api)
@@ -884,6 +958,10 @@ public sealed class SeraphQoLModSystem : ModSystem
         if (ClientConfig.ApplySetting(setting, val))
         {
             SaveClientConfig();
+            if (string.Equals(setting, nameof(SeraphQoLClientConfig.EnableDebugLogging), StringComparison.Ordinal))
+            {
+                ModDebug.Enabled = ClientConfig.EnableDebugLogging;
+            }
             if (string.Equals(setting, nameof(SeraphQoLClientConfig.AlloySearchNearbyContainers), StringComparison.Ordinal)
                 || string.Equals(setting, nameof(SeraphQoLClientConfig.AlloySearchRadius), StringComparison.Ordinal))
             {
@@ -891,17 +969,22 @@ public sealed class SeraphQoLModSystem : ModSystem
             }
             RefreshResourceParticles();
             ReloadOpenInventoryDialogs();
+
+            if (string.Equals(setting, nameof(SeraphQoLClientConfig.ItemActivityNotifierEnabled), StringComparison.Ordinal))
+            {
+                ApplyItemActivityMasterSwitch(ClientConfig.ItemActivityNotifierEnabled);
+            }
         }
     }
 
     private void OnClientConfigLibSaved(string eventName, ref EnumHandling handling, IAttribute data)
-    {
-        if (_suppressConfigLibEvents || _capi == null) return;
+    {        if (_suppressConfigLibEvents || _capi == null) return;
         SeraphQoLClientConfig? loaded = _capi.LoadModConfig<SeraphQoLClientConfig>(ClientConfigFile);
         if (loaded != null)
         {
             loaded.Normalize();
             ClientConfig = loaded;
+            ApplyItemActivityMasterSwitch(ClientConfig.ItemActivityNotifierEnabled);
         }
         RefreshResourceParticles();
         ReloadOpenInventoryDialogs();
@@ -1281,6 +1364,14 @@ public sealed class SeraphQoLModSystem : ModSystem
         _animalSexRenderer?.Dispose();
         _buttonsComposer?.Dispose();
         _handbookRecipeService?.Dispose();
+        _itemActivityMonitor?.Dispose();
+        if (_itemActivityOverlay != null)
+        {
+            _capi?.Event?.UnregisterRenderer(_itemActivityOverlay, EnumRenderStage.Ortho);
+            _itemActivityOverlay.Dispose();
+        }
+        _itemActivityHistoryDialog?.Dispose();
+        ModDebug.Reset();
         _harmony?.UnpatchAll(_harmonyId);
         if (_isClient)
         {

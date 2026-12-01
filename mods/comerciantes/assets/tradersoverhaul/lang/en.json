@@ -94,6 +94,7 @@
   "config-enable-instant-trade-comment": "Allows trading remotely with known traders directly from the global directory",
   "config-show-valuation-tooltip": "Show valuation in inventory",
   "config-show-valuation-tooltip-comment": "Shows the estimated base value in the tooltip when hovering in your regular inventory",
+  "config-section-debug": "Debug and Diagnostics",
   "config-enable-debug-logging": "In-game debug logs",
   "config-enable-debug-logging-comment": "Prints valuation, saturation, and rotation calculations to game chat and logs",
   "config-section-saturation": "Anti-Farming Saturation",

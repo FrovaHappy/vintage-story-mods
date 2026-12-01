@@ -1,1 +1,7 @@
 # Unreleased
+
+### Changed
+- **UI dependency removed (`seraphui`)**: The `Seraph UI` library is no longer a runtime dependency. All UI components (`SystemUITheme`, `UiDialogBase`, `UiComposerExtensions`, etc.) are now compiled directly into `Traders Overhaul` from the shared `modules/ui` source module.
+- **Shared debug logging (`ModDebug`)**: `QoLDebug` moved to the shared `modules/utils/src/Debug/ModDebug.cs`, compiled per-mod with independent state; in-game chat broadcast (`#ffb050`) and custom sink support preserved.
+- **Release debug logging (`ComerciantesModSystem`, ConfigLib)**: Debug logging is now controlled exclusively by the ConfigLib "Debug and Diagnostics" option in both Debug and Release builds; the packager no longer toggles a separate Debug build.
+- **Legacy `seraphui` warning (`LegacyModGuard`)**: A console warning now reminds players to remove the obsolete `seraphui` mod when it is still installed.

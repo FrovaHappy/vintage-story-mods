@@ -9,25 +9,13 @@ function createTempRepoFixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "vs-mods-release-"));
   const mods = [
     {
-      dir: "mods/system-ui",
-      modinfo: {
-        type: "code",
-        modid: "seraphui",
-        name: "Seraph UI",
-        version: "0.1.0",
-        dependencies: { game: "1.22.0" }
-      },
-      unreleased: "# Unreleased\n\n### Added\n- **Theme helper (`SystemUITheme`)**: Added accent color tokens.\n",
-      metadata: "# Publisher Metadata\n- **Versión actual:** `0.1.0`\n"
-    },
-    {
       dir: "mods/comerciantes",
       modinfo: {
         type: "code",
         modid: "tradersoverhaul",
         name: "Traders Overhaul",
         version: "0.1.0",
-        dependencies: { game: "1.22.0", survival: "1.22.0", seraphui: "0.1.0" }
+        dependencies: { game: "1.22.0", survival: "1.22.0" }
       },
       unreleased: "# Unreleased\n",
       metadata: "# Publisher Metadata\n- **Versión actual:** `0.1.0`\n"
@@ -39,7 +27,7 @@ function createTempRepoFixture() {
         modid: "seraphqol",
         name: "Seraph QoL",
         version: "0.1.1-dev.1",
-        dependencies: { game: "1.22.0", survival: "1.22.0", seraphui: "0.1.0" }
+        dependencies: { game: "1.22.0", survival: "1.22.0" }
       },
       unreleased: "# Unreleased\n\n### Added\n- **Inventory selector hatching (`InventoryButtonsComposer`)**: Diagonal hatch on inactive slots.\n",
       metadata: "# Publisher Metadata\n- **Versión actual:** `0.1.0`\n"
@@ -118,53 +106,21 @@ test("runReleaseBump updates selected mod, freezes changelog, and keeps fixed zi
   }
 });
 
-test("runReleaseBump propagates seraphui version to dependent mods automatically", () => {
+test("runReleaseBump dev release does not freeze unreleased.md", () => {
   const root = createTempRepoFixture();
   try {
     const manifest = runReleaseBump({
       rootDir: root,
-      selectedMods: ["seraphui"],
-      bumpType: "minor",
-      releaseDate: "2026-11-21"
-    });
-
-    assert.equal(manifest.releases.length, 1);
-    assert.equal(manifest.releases[0].tag, "seraphui-v0.2.0");
-
-    const tradersModinfo = JSON.parse(fs.readFileSync(path.join(root, "mods/comerciantes/modinfo.json"), "utf8"));
-    const qolModinfo = JSON.parse(fs.readFileSync(path.join(root, "mods/seraph-qol/modinfo.json"), "utf8"));
-    assert.equal(tradersModinfo.dependencies.seraphui, "0.2.0");
-    assert.equal(qolModinfo.dependencies.seraphui, "0.2.0");
-    assert.ok(manifest.changedFiles.includes("mods/comerciantes/modinfo.json"));
-    assert.ok(manifest.changedFiles.includes("mods/seraph-qol/modinfo.json"));
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("runReleaseBump dev release does not freeze unreleased.md or leak dev dep to unselected mods", () => {
-  const root = createTempRepoFixture();
-  try {
-    const manifest = runReleaseBump({
-      rootDir: root,
-      selectedMods: ["seraphui", "seraphqol"],
+      selectedMods: ["seraphqol"],
       bumpType: "dev",
       releaseDate: "2026-11-21"
     });
 
-    assert.equal(manifest.releases[0].version, "0.1.1-dev.0");
-    assert.equal(manifest.releases[0].tag, "seraphui-v0.1.1-dev.0");
+    assert.equal(manifest.releases.length, 1);
+    assert.equal(manifest.releases[0].version, "0.1.1-dev.2");
+    assert.equal(manifest.releases[0].tag, "seraphqol-v0.1.1-dev.2");
     assert.equal(manifest.releases[0].isDev, true);
-    assert.equal(manifest.releases[1].version, "0.1.1-dev.2");
-    assert.equal(manifest.releases[1].tag, "seraphqol-v0.1.1-dev.2");
-    assert.equal(manifest.releases[1].isDev, true);
-    assert.equal(manifest.releases[1].notesFile, "mods/seraph-qol/changelogs/unreleased.md");
-
-    // Selected dependent mod gets dev seraphui dep; unselected tradersoverhaul stays at 0.1.0
-    const qolModinfo = JSON.parse(fs.readFileSync(path.join(root, "mods/seraph-qol/modinfo.json"), "utf8"));
-    const tradersModinfo = JSON.parse(fs.readFileSync(path.join(root, "mods/comerciantes/modinfo.json"), "utf8"));
-    assert.equal(qolModinfo.dependencies.seraphui, "0.1.1-dev.0");
-    assert.equal(tradersModinfo.dependencies.seraphui, "0.1.0");
+    assert.equal(manifest.releases[0].notesFile, "mods/seraph-qol/changelogs/unreleased.md");
     assert.equal(fs.existsSync(path.join(root, "mods/seraph-qol/changelogs/v0.1.1-dev.2.md")), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -177,28 +133,19 @@ test("runReleaseBump supports per-mod bump types with none skipped", () => {
     const manifest = runReleaseBump({
       rootDir: root,
       modBumps: {
-        seraphui: "fix",
         tradersoverhaul: "fix",
         seraphqol: "minor"
       },
       releaseDate: "2026-11-22"
     });
 
-    assert.equal(manifest.releases.length, 3);
-    assert.equal(manifest.releases[0].modId, "seraphui");
+    assert.equal(manifest.releases.length, 2);
+    assert.equal(manifest.releases[0].modId, "tradersoverhaul");
     assert.equal(manifest.releases[0].version, "0.1.1");
     assert.equal(manifest.releases[0].isDev, false);
-    assert.equal(manifest.releases[1].modId, "tradersoverhaul");
-    assert.equal(manifest.releases[1].version, "0.1.1");
+    assert.equal(manifest.releases[1].modId, "seraphqol");
+    assert.equal(manifest.releases[1].version, "0.2.0");
     assert.equal(manifest.releases[1].isDev, false);
-    assert.equal(manifest.releases[2].modId, "seraphqol");
-    assert.equal(manifest.releases[2].version, "0.2.0");
-    assert.equal(manifest.releases[2].isDev, false);
-
-    const tradersModinfo = JSON.parse(fs.readFileSync(path.join(root, "mods/comerciantes/modinfo.json"), "utf8"));
-    const qolModinfo = JSON.parse(fs.readFileSync(path.join(root, "mods/seraph-qol/modinfo.json"), "utf8"));
-    assert.equal(tradersModinfo.dependencies.seraphui, "0.1.1");
-    assert.equal(qolModinfo.dependencies.seraphui, "0.1.1");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -211,7 +158,6 @@ test("runReleaseBump isolates mixed dev and stable releases per mod and rejects 
       runReleaseBump({
         rootDir: root,
         modBumps: {
-          seraphui: "none",
           tradersoverhaul: "none",
           seraphqol: "none"
         },
@@ -222,25 +168,18 @@ test("runReleaseBump isolates mixed dev and stable releases per mod and rejects 
     const manifest = runReleaseBump({
       rootDir: root,
       modBumps: {
-        seraphui: "dev",
-        tradersoverhaul: "fix",
+        tradersoverhaul: "dev",
         seraphqol: "none"
       },
       releaseDate: "2026-11-22"
     });
 
-    assert.equal(manifest.releases.length, 2);
-    assert.equal(manifest.releases[0].modId, "seraphui");
+    assert.equal(manifest.releases.length, 1);
+    assert.equal(manifest.releases[0].modId, "tradersoverhaul");
     assert.equal(manifest.releases[0].isDev, true);
     assert.equal(manifest.releases[0].version, "0.1.1-dev.0");
-    assert.equal(manifest.releases[1].modId, "tradersoverhaul");
-    assert.equal(manifest.releases[1].isDev, false);
-    assert.equal(manifest.releases[1].version, "0.1.1");
 
-    // Stable release must not depend on dev seraphui; skipped none mod stays untouched
-    const tradersModinfo = JSON.parse(fs.readFileSync(path.join(root, "mods/comerciantes/modinfo.json"), "utf8"));
     const qolModinfo = JSON.parse(fs.readFileSync(path.join(root, "mods/seraph-qol/modinfo.json"), "utf8"));
-    assert.equal(tradersModinfo.dependencies.seraphui, "0.1.0");
     assert.equal(qolModinfo.version, "0.1.1-dev.1");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

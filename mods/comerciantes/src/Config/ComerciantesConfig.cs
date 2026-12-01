@@ -1,4 +1,4 @@
-using System.Globalization;
+using Modules.Utils.Config;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using Vintagestory.API.Datastructures;
@@ -104,58 +104,58 @@ public sealed class ComerciantesConfig
                 }
                 return false;
             case nameof(ShowValuationInInventoryTooltip):
-                if (TryToBool(raw, out bool showTooltip))
+                if (ConfigValueParser.TryBool(raw, out bool showTooltip))
                 {
                     ShowValuationInInventoryTooltip = showTooltip;
                     return true;
                 }
                 return false;
             case nameof(EnableInstantTrade):
-                if (TryToBool(raw, out bool instantTrade))
+                if (ConfigValueParser.TryBool(raw, out bool instantTrade))
                 {
                     EnableInstantTrade = instantTrade;
                     return true;
                 }
                 return false;
             case nameof(EnableDebugLogging):
-                if (TryToBool(raw, out bool debugLog))
+                if (ConfigValueParser.TryBool(raw, out bool debugLog))
                 {
                     EnableDebugLogging = debugLog;
                     return true;
                 }
                 return false;
             case nameof(SaturationSpilloverRadius):
-                if (TryToDouble(raw, out double radius)) { SaturationSpilloverRadius = radius; return true; }
+                if (ConfigValueParser.TryDouble(raw, out double radius)) { SaturationSpilloverRadius = radius; return true; }
                 return false;
             case nameof(SaturationSpilloverFactor):
-                if (TryToDouble(raw, out double factor)) { SaturationSpilloverFactor = factor; return true; }
+                if (ConfigValueParser.TryDouble(raw, out double factor)) { SaturationSpilloverFactor = factor; return true; }
                 return false;
             case nameof(SaturationMinFloor):
-                if (TryToDouble(raw, out double floor)) { SaturationMinFloor = floor; return true; }
+                if (ConfigValueParser.TryDouble(raw, out double floor)) { SaturationMinFloor = floor; return true; }
                 return false;
             case nameof(SaturationS50):
-                if (TryToDouble(raw, out double s50)) { SaturationS50 = s50; return true; }
+                if (ConfigValueParser.TryDouble(raw, out double s50)) { SaturationS50 = s50; return true; }
                 return false;
             case nameof(SaturationCurvePower):
-                if (TryToDouble(raw, out double power)) { SaturationCurvePower = power; return true; }
+                if (ConfigValueParser.TryDouble(raw, out double power)) { SaturationCurvePower = power; return true; }
                 return false;
             case nameof(SaturationRecoveryPerDay):
-                if (TryToDouble(raw, out double recovery)) { SaturationRecoveryPerDay = recovery; return true; }
+                if (ConfigValueParser.TryDouble(raw, out double recovery)) { SaturationRecoveryPerDay = recovery; return true; }
                 return false;
             case nameof(DailyDemandMinPct):
-                if (TryToDouble(raw, out double minPct)) { DailyDemandMinPct = minPct; return true; }
+                if (ConfigValueParser.TryDouble(raw, out double minPct)) { DailyDemandMinPct = minPct; return true; }
                 return false;
             case nameof(DailyDemandMaxPct):
-                if (TryToDouble(raw, out double maxPct)) { DailyDemandMaxPct = maxPct; return true; }
+                if (ConfigValueParser.TryDouble(raw, out double maxPct)) { DailyDemandMaxPct = maxPct; return true; }
                 return false;
             case nameof(MinDurabilityRatio):
-                if (TryToDouble(raw, out double dur)) { MinDurabilityRatio = dur; return true; }
+                if (ConfigValueParser.TryDouble(raw, out double dur)) { MinDurabilityRatio = dur; return true; }
                 return false;
             case nameof(AntiArbitrageCapFactor):
-                if (TryToDouble(raw, out double cap)) { AntiArbitrageCapFactor = cap; return true; }
+                if (ConfigValueParser.TryDouble(raw, out double cap)) { AntiArbitrageCapFactor = cap; return true; }
                 return false;
             case nameof(MaxPhysicalTradeDistance):
-                if (TryToDouble(raw, out double dist)) { MaxPhysicalTradeDistance = dist; return true; }
+                if (ConfigValueParser.TryDouble(raw, out double dist)) { MaxPhysicalTradeDistance = dist; return true; }
                 return false;
             case nameof(ItemValueOverrides):
                 if (valueAttr is ITreeAttribute treeOverrides)
@@ -164,7 +164,7 @@ public sealed class ComerciantesConfig
                     foreach (var kvp in treeOverrides)
                     {
                         object? valObj = kvp.Value?.GetValue();
-                        if (valObj != null && TryToDouble(valObj, out double val))
+                        if (valObj != null && ConfigValueParser.TryDouble(valObj, out double val))
                         {
                             dict[kvp.Key] = val;
                         }
@@ -191,27 +191,6 @@ public sealed class ComerciantesConfig
                 return false;
             default:
                 return false;
-        }
-    }
-
-    private static bool TryToBool(object raw, out bool result)
-    {
-        if (raw is bool b) { result = b; return true; }
-        if (bool.TryParse(raw.ToString(), out result)) return true;
-        if (TryToDouble(raw, out double num)) { result = Math.Abs(num) > 0.001; return true; }
-        return false;
-    }
-
-    private static bool TryToDouble(object raw, out double result)
-    {
-        switch (raw)
-        {
-            case double d: result = d; return true;
-            case float f: result = f; return true;
-            case int i: result = i; return true;
-            case long l: result = l; return true;
-            default:
-                return double.TryParse(raw.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out result);
         }
     }
 }

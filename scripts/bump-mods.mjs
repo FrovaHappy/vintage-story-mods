@@ -3,11 +3,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const MOD_CATALOG = {
-  seraphui: {
-    modId: "seraphui",
-    name: "Seraph UI",
-    dir: "mods/system-ui"
-  },
   tradersoverhaul: {
     modId: "tradersoverhaul",
     name: "Traders Overhaul",
@@ -20,7 +15,7 @@ export const MOD_CATALOG = {
   }
 };
 
-const MOD_ORDER = ["seraphui", "tradersoverhaul", "seraphqol"];
+const MOD_ORDER = ["tradersoverhaul", "seraphqol"];
 const VALID_BUMPS = new Set(["major", "minor", "fix", "dev"]);
 
 /**
@@ -163,16 +158,14 @@ function resolveModBumpPlan({ modBumps, selectedMods, bumpType }) {
 }
 
 /**
- * Bumps versions per mod, updates seraphui dependencies, freezes per-mod changelogs, and builds the release manifest.
+ * Bumps versions per mod, freezes per-mod changelogs, and builds the release manifest.
  */
 export function runReleaseBump({ rootDir, modBumps, selectedMods, bumpType, releaseDate }) {
-  const { orderedPairs, selectedSet } = resolveModBumpPlan({ modBumps, selectedMods, bumpType });
+  const { orderedPairs } = resolveModBumpPlan({ modBumps, selectedMods, bumpType });
 
   const dateStr = releaseDate || new Date().toISOString().slice(0, 10);
   const changedFiles = new Set();
   const releases = [];
-  let newSeraphUiVersion = null;
-  let seraphUiIsDev = false;
 
   for (const [modId, modBump] of orderedPairs) {
     const isDev = modBump === "dev";
@@ -183,17 +176,6 @@ export function runReleaseBump({ rootDir, modBumps, selectedMods, bumpType, rele
     const tag = `${modId}-v${nextVersion}`;
 
     modinfo.version = nextVersion;
-    if (modId === "seraphui") {
-      newSeraphUiVersion = nextVersion;
-      seraphUiIsDev = isDev;
-    } else if (
-      newSeraphUiVersion &&
-      (!seraphUiIsDev || isDev) &&
-      modinfo.dependencies &&
-      typeof modinfo.dependencies.seraphui === "string"
-    ) {
-      modinfo.dependencies.seraphui = newSeraphUiVersion;
-    }
 
     writeJson(modinfoPath, modinfo);
     changedFiles.add(toPosixRelative(rootDir, modinfoPath));
@@ -247,21 +229,6 @@ export function runReleaseBump({ rootDir, modBumps, selectedMods, bumpType, rele
       zipName: `${spec.modId}.zip`,
       notesFile
     });
-  }
-
-  // Propagate stable seraphui bump to unselected dependent mods too
-  if (newSeraphUiVersion && !seraphUiIsDev) {
-    for (const dependentId of ["tradersoverhaul", "seraphqol"]) {
-      if (selectedSet.has(dependentId)) continue;
-      const depSpec = MOD_CATALOG[dependentId];
-      const depModinfoPath = path.join(rootDir, depSpec.dir, "modinfo.json");
-      const depModinfo = readJson(depModinfoPath);
-      if (depModinfo.dependencies && depModinfo.dependencies.seraphui !== newSeraphUiVersion) {
-        depModinfo.dependencies.seraphui = newSeraphUiVersion;
-        writeJson(depModinfoPath, depModinfo);
-        changedFiles.add(toPosixRelative(rootDir, depModinfoPath));
-      }
-    }
   }
 
   const summaryParts = releases.map(r => `${r.modId} v${r.version}`);

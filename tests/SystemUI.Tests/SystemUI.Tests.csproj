@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\mods\system-ui\SystemUI.csproj" />
+    <ProjectReference Include="..\..\modules\ui\UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

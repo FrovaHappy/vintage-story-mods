@@ -1216,6 +1216,138 @@
       "default": 64,
       "range": { "min": 8, "max": 256, "step": 4 },
       "weight": 13.4
+    },
+    {
+      "type": "separator",
+      "title": "seraphqol:config-section-item-activity",
+      "weight": 14.0
+    },
+    {
+      "code": "ItemActivityNotifierEnabled",
+      "name": "ItemActivityNotifierEnabled",
+      "ingui": "seraphqol:config-item-activity-enabled",
+      "comment": "seraphqol:config-item-activity-enabled-comment",
+      "type": "boolean",
+      "default": true,
+      "clientSide": true,
+      "weight": 14.1
+    },
+    {
+      "code": "ItemActivityTrackDrops",
+      "name": "ItemActivityTrackDrops",
+      "ingui": "seraphqol:config-item-activity-track-drops",
+      "comment": "seraphqol:config-item-activity-track-drops-comment",
+      "type": "boolean",
+      "default": true,
+      "clientSide": true,
+      "weight": 14.2
+    },
+    {
+      "code": "ItemActivityDisplayDurationMs",
+      "name": "ItemActivityDisplayDurationMs",
+      "ingui": "seraphqol:config-item-activity-display-duration",
+      "comment": "seraphqol:config-item-activity-display-duration-comment",
+      "type": "integer",
+      "default": 3000,
+      "range": { "min": 1000, "max": 10000, "step": 500 },
+      "clientSide": true,
+      "weight": 14.4
+    },
+    {
+      "code": "ItemActivityHistoryCapacity",
+      "name": "ItemActivityHistoryCapacity",
+      "ingui": "seraphqol:config-item-activity-history-capacity",
+      "comment": "seraphqol:config-item-activity-history-capacity-comment",
+      "type": "integer",
+      "default": 50,
+      "range": { "min": 10, "max": 200, "step": 10 },
+      "clientSide": true,
+      "weight": 14.5
+    },
+    {
+      "code": "ItemActivityOverlayAnchor",
+      "name": "ItemActivityOverlayAnchor",
+      "ingui": "seraphqol:config-item-activity-overlay-anchor",
+      "comment": "seraphqol:config-item-activity-overlay-anchor-comment",
+      "type": "string",
+      "default": "BottomRight",
+      "values": [
+        "BottomRight",
+        "BottomLeft",
+        "TopRight",
+        "TopLeft"
+      ],
+      "clientSide": true,
+      "weight": 14.6
+    },
+    {
+      "code": "ItemActivityShowTotalInPossession",
+      "name": "ItemActivityShowTotalInPossession",
+      "ingui": "seraphqol:config-item-activity-show-total",
+      "comment": "seraphqol:config-item-activity-show-total-comment",
+      "type": "boolean",
+      "default": true,
+      "clientSide": true,
+      "weight": 14.7
+    },
+    {
+      "code": "ItemActivityOverlayOffsetX",
+      "name": "ItemActivityOverlayOffsetX",
+      "ingui": "seraphqol:config-item-activity-overlay-offset-x",
+      "comment": "seraphqol:config-item-activity-overlay-offset-x-comment",
+      "type": "integer",
+      "default": 0,
+      "range": { "min": -1000, "max": 1000, "step": 2 },
+      "clientSide": true,
+      "weight": 14.8
+    },
+    {
+      "code": "ItemActivityOverlayOffsetY",
+      "name": "ItemActivityOverlayOffsetY",
+      "ingui": "seraphqol:config-item-activity-overlay-offset-y",
+      "comment": "seraphqol:config-item-activity-overlay-offset-y-comment",
+      "type": "integer",
+      "default": 0,
+      "range": { "min": -1000, "max": 1000, "step": 2 },
+      "clientSide": true,
+      "weight": 14.9
+    },
+    {
+      "code": "ItemActivityMaxVisibleEntries",
+      "name": "ItemActivityMaxVisibleEntries",
+      "ingui": "seraphqol:config-item-activity-max-visible",
+      "comment": "seraphqol:config-item-activity-max-visible-comment",
+      "type": "integer",
+      "default": 10,
+      "range": { "min": 1, "max": 20, "step": 1 },
+      "clientSide": true,
+      "weight": 14.95
+    },
+    {
+      "code": "ItemActivityScanIntervalMs",
+      "name": "ItemActivityScanIntervalMs",
+      "ingui": "seraphqol:config-item-activity-scan-interval",
+      "comment": "seraphqol:config-item-activity-scan-interval-comment",
+      "type": "integer",
+      "default": 100,
+      "range": { "min": 50, "max": 500, "step": 10 },
+      "clientSide": true,
+      "weight": 14.96
+    },
+    {
+      "type": "separator",
+      "title": "seraphqol:config-section-debug",
+      "weight": 15.0
+    },
+    {
+      "code": "EnableDebugLogging",
+      "name": "EnableDebugLogging",
+      "ingui": "seraphqol:config-enable-debug-logging",
+      "comment": "seraphqol:config-enable-debug-logging-comment",
+      "type": "boolean",
+      "default": false,
+      "clientSide": true,
+      "weight": 15.1
     }
   ]
 }

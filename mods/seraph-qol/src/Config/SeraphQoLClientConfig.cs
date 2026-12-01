@@ -1,4 +1,4 @@
-using System.Globalization;
+using Modules.Utils.Config;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using Vintagestory.API.Datastructures;
@@ -11,6 +11,14 @@ public enum SortOrder
     Name,
     Code,
     StackCount
+}
+
+public enum OverlayAnchor
+{
+    BottomRight,
+    BottomLeft,
+    TopRight,
+    TopLeft
 }
 
 /// <summary>
@@ -46,6 +54,16 @@ public sealed class SeraphQoLClientConfig
     public const int MaxHealthBarRange = 32;
     public const double MinHealthBarLingerSeconds = 0.0;
     public const double MaxHealthBarLingerSeconds = 30.0;
+    public const int MinActivityDisplayDurationMs = 1000;
+    public const int MaxActivityDisplayDurationMs = 10000;
+    public const int MinActivityHistoryCapacity = 10;
+    public const int MaxActivityHistoryCapacity = 200;
+    public const int MinActivityOverlayOffset = -1000;
+    public const int MaxActivityOverlayOffset = 1000;
+    public const int MinActivityMaxVisibleEntries = 1;
+    public const int MaxActivityMaxVisibleEntries = 20;
+    public const int MinActivityScanIntervalMs = 50;
+    public const int MaxActivityScanIntervalMs = 500;
 
     [JsonConverter(typeof(StringEnumConverter))]
     public SortOrder SortOrder { get; set; } = SortOrder.Category;
@@ -139,6 +157,24 @@ public sealed class SeraphQoLClientConfig
     public bool HandbookSearchNearbyContainers { get; set; } = true;
     public int HandbookSearchRadius { get; set; } = 6;
 
+    // Fase 5: Item Activity & Pickup/Drop History
+    public bool ItemActivityNotifierEnabled { get; set; } = true;
+    public bool ItemActivityTrackDrops { get; set; } = true;
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public bool ItemActivityTrackContainers { get; set; } = true;
+    public int ItemActivityDisplayDurationMs { get; set; } = 3000;
+    public int ItemActivityHistoryCapacity { get; set; } = 50;
+    [JsonConverter(typeof(StringEnumConverter))]
+    public OverlayAnchor ItemActivityOverlayAnchor { get; set; } = OverlayAnchor.BottomRight;
+    public bool ItemActivityShowTotalInPossession { get; set; } = true;
+    public int ItemActivityOverlayOffsetX { get; set; } = 0;
+    public int ItemActivityOverlayOffsetY { get; set; } = 0;
+    public int ItemActivityMaxVisibleEntries { get; set; } = 10;
+    public int ItemActivityScanIntervalMs { get; set; } = 100;
+
+    // Diagnostico y depuracion
+    public bool EnableDebugLogging { get; set; } = false;
+
     public Dictionary<string, HashSet<int>> LockedSlots { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public void Normalize()
@@ -157,6 +193,13 @@ public sealed class SeraphQoLClientConfig
         AnimalIndicatorScale = Math.Clamp(double.IsNaN(AnimalIndicatorScale) ? 1.0 : AnimalIndicatorScale, MinAnimalIndicatorScale, MaxAnimalIndicatorScale);
         HealthBarLingerSeconds = Math.Clamp(double.IsNaN(HealthBarLingerSeconds) ? 2.5 : HealthBarLingerSeconds, MinHealthBarLingerSeconds, MaxHealthBarLingerSeconds);
         HealthBarRange = Math.Clamp(HealthBarRange, MinHealthBarRange, MaxHealthBarRange);
+        ItemActivityDisplayDurationMs = Math.Clamp(ItemActivityDisplayDurationMs, MinActivityDisplayDurationMs, MaxActivityDisplayDurationMs);
+        ItemActivityHistoryCapacity = Math.Clamp(ItemActivityHistoryCapacity, MinActivityHistoryCapacity, MaxActivityHistoryCapacity);
+        ItemActivityOverlayOffsetX = Math.Clamp(ItemActivityOverlayOffsetX, MinActivityOverlayOffset, MaxActivityOverlayOffset);
+        ItemActivityOverlayOffsetY = Math.Clamp(ItemActivityOverlayOffsetY, MinActivityOverlayOffset, MaxActivityOverlayOffset);
+        ItemActivityMaxVisibleEntries = Math.Clamp(ItemActivityMaxVisibleEntries, MinActivityMaxVisibleEntries, MaxActivityMaxVisibleEntries);
+        ItemActivityScanIntervalMs = Math.Clamp(ItemActivityScanIntervalMs, MinActivityScanIntervalMs, MaxActivityScanIntervalMs);
+        ItemActivityTrackContainers = true;
     }
 
     public SortOrder CycleSortOrder(int step = 1)
@@ -374,93 +417,41 @@ public sealed class SeraphQoLClientConfig
             case nameof(HandbookSearchRadius):
                 if (ConfigValueParser.TryInt(raw, v => HandbookSearchRadius = v)) { Normalize(); return true; }
                 return false;
+            case nameof(ItemActivityNotifierEnabled):
+                return ConfigValueParser.TryBool(raw, v => ItemActivityNotifierEnabled = v);
+            case nameof(ItemActivityTrackDrops):
+                return ConfigValueParser.TryBool(raw, v => ItemActivityTrackDrops = v);
+case nameof(ItemActivityTrackContainers):
+                // Forzado a true; se ignora el valor entrante para compatibilidad.
+                ItemActivityTrackContainers = true;
+                return true;
+            case nameof(ItemActivityDisplayDurationMs):
+                if (ConfigValueParser.TryInt(raw, v => ItemActivityDisplayDurationMs = v)) { Normalize(); return true; }
+                return false;
+            case nameof(ItemActivityHistoryCapacity):
+                if (ConfigValueParser.TryInt(raw, v => ItemActivityHistoryCapacity = v)) { Normalize(); return true; }
+                return false;
+            case nameof(ItemActivityOverlayAnchor):
+                if (ConfigValueParser.TryEnum<OverlayAnchor>(raw, out OverlayAnchor anchor)) { ItemActivityOverlayAnchor = anchor; return true; }
+                return false;
+            case nameof(ItemActivityShowTotalInPossession):
+                return ConfigValueParser.TryBool(raw, v => ItemActivityShowTotalInPossession = v);
+            case nameof(ItemActivityOverlayOffsetX):
+                if (ConfigValueParser.TryInt(raw, v => ItemActivityOverlayOffsetX = v)) { Normalize(); return true; }
+                return false;
+            case nameof(ItemActivityOverlayOffsetY):
+                if (ConfigValueParser.TryInt(raw, v => ItemActivityOverlayOffsetY = v)) { Normalize(); return true; }
+                return false;
+            case nameof(ItemActivityMaxVisibleEntries):
+                if (ConfigValueParser.TryInt(raw, v => ItemActivityMaxVisibleEntries = v)) { Normalize(); return true; }
+                return false;
+            case nameof(ItemActivityScanIntervalMs):
+                if (ConfigValueParser.TryInt(raw, v => ItemActivityScanIntervalMs = v)) { Normalize(); return true; }
+                return false;
+            case nameof(EnableDebugLogging):
+                return ConfigValueParser.TryBool(raw, v => EnableDebugLogging = v);
             default:
                 return false;
         }
-    }
-}
-
-internal static class ConfigValueParser
-{
-    public static bool TryBool(object raw, Action<bool> assign)
-    {
-        switch (raw)
-        {
-            case bool b:
-                assign(b);
-                return true;
-            case int i:
-                assign(i != 0);
-                return true;
-            case long l:
-                assign(l != 0);
-                return true;
-            default:
-                if (bool.TryParse(raw.ToString(), out bool parsed))
-                {
-                    assign(parsed);
-                    return true;
-                }
-                return false;
-        }
-    }
-
-    public static bool TryDouble(object raw, Action<double> assign)
-    {
-        switch (raw)
-        {
-            case double d:
-                assign(d);
-                return true;
-            case float f:
-                assign(f);
-                return true;
-            case int i:
-                assign(i);
-                return true;
-            case long l:
-                assign(l);
-                return true;
-            default:
-                if (double.TryParse(raw.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
-                {
-                    assign(parsed);
-                    return true;
-                }
-                return false;
-        }
-    }
-
-    public static bool TryInt(object raw, Action<int> assign)
-    {
-        switch (raw)
-        {
-            case int i:
-                assign(i);
-                return true;
-            case long l:
-                assign((int)l);
-                return true;
-            case double d:
-                assign((int)Math.Round(d));
-                return true;
-            default:
-                if (int.TryParse(raw.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
-                {
-                    assign(parsed);
-                    return true;
-                }
-                return false;
-        }
-    }
-
-    public static bool TryEnum<TEnum>(object raw, out TEnum parsed) where TEnum : struct, Enum =>
-        Enum.TryParse(raw.ToString(), true, out parsed);
-
-    public static bool TryEnum<TEnum>(object raw, Action<TEnum> assign) where TEnum : struct, Enum
-    {
-        if (!TryEnum(raw, out TEnum parsed)) return false;
-        assign(parsed);
-        return true;
     }
 }

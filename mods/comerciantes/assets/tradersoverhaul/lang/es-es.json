@@ -102,6 +102,7 @@
   "config-enable-instant-trade-comment": "Permite comerciar a distancia con comerciantes conocidos directamente desde el directorio global",
   "config-show-valuation-tooltip": "Mostrar valoración en inventario",
   "config-show-valuation-tooltip-comment": "Muestra el valor base estimado en el tooltip al pasar el cursor en tu inventario normal",
+  "config-section-debug": "Depuración y Diagnóstico",
   "config-enable-debug-logging": "Logs de depuración en juego",
   "config-enable-debug-logging-comment": "Muestra cálculos de valoración, saturación y rotación en el chat y log del juego",
 
