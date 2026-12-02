@@ -249,7 +249,7 @@ public sealed class FaunaAssetsService
         }
     }
 
-    private static JsonObject? FindServerBehavior(EntityProperties props, string behaviorCode)
+    internal static JsonObject? FindServerBehavior(EntityProperties props, string behaviorCode)
     {
         if (props.Server?.BehaviorsAsJsonObj == null) return null;
 

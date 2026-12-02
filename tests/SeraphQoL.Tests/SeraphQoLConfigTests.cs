@@ -618,6 +618,100 @@ public sealed class SeraphQoLConfigTests
         Assert.True(hbFillRes.Success);
     }
 
+    [Fact]
+    public void ClientConfig_LootAndBeehiveDefaultsAreSafe()
+    {
+        var cfg = new SeraphQoLClientConfig();
+
+        Assert.True(cfg.EnableBeehiveAlert);
+        Assert.Equal(12, cfg.BeehiveAlertRadius);
+        Assert.Equal(5, cfg.BeehiveAlertVerticalRange);
+        Assert.Equal(20, cfg.BeehiveAlertIconSize);
+        Assert.Equal(14, cfg.BeehiveAlertFontSize);
+        Assert.Equal(3000, cfg.BeehiveAlertCooldownMs);
+        Assert.False(cfg.BeehiveAlertShowDistance);
+    }
+
+    [Fact]
+    public void ClientConfig_ApplySetting_UpdatesBeehiveHudOptions()
+    {
+        var cfg = new SeraphQoLClientConfig();
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.BeehiveAlertShowDistance), new BoolAttribute(true)));
+        Assert.True(cfg.BeehiveAlertShowDistance);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.BeehiveAlertShowDistance), new BoolAttribute(false)));
+        Assert.False(cfg.BeehiveAlertShowDistance);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.BeehiveAlertIconSize), new IntAttribute(999)));
+        Assert.Equal(SeraphQoLClientConfig.MaxBeehiveAlertIconSize, cfg.BeehiveAlertIconSize);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.BeehiveAlertIconSize), new IntAttribute(1)));
+        Assert.Equal(SeraphQoLClientConfig.MinBeehiveAlertIconSize, cfg.BeehiveAlertIconSize);
+    }
+
+    [Fact]
+    public void ServerConfig_AutoLootAndLootProfileDefaultsAreOptIn()
+    {
+        var cfg = new SeraphQoLServerConfig();
+
+        Assert.False(cfg.EnableAutoLoot);
+        Assert.False(cfg.AutoLootRequireSneak);
+        Assert.True(cfg.AutoLootSkipPlayerCorpses);
+        Assert.Equal(6, cfg.AutoLootMaxDistance);
+        Assert.False(cfg.EnableLootProfile);
+        Assert.Equal("betterloot-inspired", cfg.LootProfileId);
+    }
+
+    [Fact]
+    public void ServerConfig_ApplySetting_UpdatesAutoLootAndLootProfile()
+    {
+        var cfg = new SeraphQoLServerConfig();
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.EnableAutoLoot), new BoolAttribute(true)));
+        Assert.True(cfg.EnableAutoLoot);
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.AutoLootRequireSneak), new BoolAttribute(true)));
+        Assert.True(cfg.AutoLootRequireSneak);
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.AutoLootSkipPlayerCorpses), new BoolAttribute(false)));
+        Assert.False(cfg.AutoLootSkipPlayerCorpses);
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.AutoLootMaxDistance), new IntAttribute(99)));
+        Assert.Equal(SeraphQoLServerConfig.MaxAutoLootDistance, cfg.AutoLootMaxDistance);
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.EnableLootProfile), new BoolAttribute(true)));
+        Assert.True(cfg.EnableLootProfile);
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.LootProfileId), new StringAttribute("custom")));
+        Assert.Equal("custom", cfg.LootProfileId);
+    }
+
+    [Fact]
+    public void ServerPolicySync_RoundTripsAutoLootPolicy()
+    {
+        var cfg = new SeraphQoLServerConfig
+        {
+            EnableAutoLoot = true,
+            AutoLootRequireSneak = true,
+            AutoLootSkipPlayerCorpses = false,
+            AutoLootMaxDistance = 9
+        };
+        cfg.AutoLootBlacklist.Add("game:gear-*");
+
+        EffectiveServerPolicy restored = RoundTrip(ServerPolicySyncPacket.FromPolicy(
+            EffectiveServerPolicy.FromServerConfig(cfg))).ToDisplayPolicy();
+
+        Assert.True(restored.EnableAutoLoot);
+        Assert.True(restored.AutoLootRequireSneak);
+        Assert.False(restored.AutoLootSkipPlayerCorpses);
+        Assert.Equal(9, restored.AutoLootMaxDistance);
+        Assert.Contains("game:gear-*", restored.AutoLootBlacklist);
+    }
+
+    [Fact]
+    public void AutoLootCompletedPacket_RoundTripsEntityId()
+    {
+        AutoLootCompletedPacket restored = RoundTrip(new AutoLootCompletedPacket { EntityId = 4242 });
+
+        Assert.Equal(4242, restored.EntityId);
+    }
+
     private static T RoundTrip<T>(T packet)
     {
         using var ms = new MemoryStream();

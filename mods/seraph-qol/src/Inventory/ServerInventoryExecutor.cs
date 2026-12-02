@@ -331,7 +331,8 @@ public sealed class ServerInventoryExecutor
         IServerPlayer player,
         ItemSlot source,
         IInventory destInv,
-        bool stackPerishables)
+        bool stackPerishables,
+        System.Func<ItemSlot, bool>? destinationFilter = null)
     {
         if (source.Empty || source.Itemstack == null) return;
 
@@ -339,6 +340,7 @@ public sealed class ServerInventoryExecutor
         foreach (ItemSlot dest in destInv)
         {
             if (source.Empty) return;
+            if (destinationFilter != null && !destinationFilter(dest)) continue;
             if (dest.Empty || dest.Itemstack == null) continue;
             if (!SameCollectible(source.Itemstack, dest.Itemstack)) continue;
             if (!dest.CanHold(source)) continue;
@@ -365,23 +367,41 @@ public sealed class ServerInventoryExecutor
             {
                 ActingPlayer = player
             };
-            WeightedSlot weighted = destInv.GetBestSuitedSlot(source, moveOp);
-            if (weighted.slot == null || !weighted.slot.Empty || !weighted.slot.CanHold(source))
+            ItemSlot? emptySlot = destinationFilter == null
+                ? destInv.GetBestSuitedSlot(source, moveOp).slot
+                : FindFirstAllowedEmptySlot(destInv, source, destinationFilter);
+
+            if (emptySlot == null || !emptySlot.Empty || !emptySlot.CanHold(source))
             {
                 break;
             }
 
-            int emptyCap = ComputeCappedTransferAmount(0, collectibleMax, weighted.slot.MaxSlotStackSize, source.StackSize);
+            int emptyCap = ComputeCappedTransferAmount(0, collectibleMax, emptySlot.MaxSlotStackSize, source.StackSize);
             if (emptyCap <= 0) break;
 
             moveOp.RequestedQuantity = emptyCap;
             int before = source.StackSize;
-            source.TryPutInto(weighted.slot, ref moveOp);
+            source.TryPutInto(emptySlot, ref moveOp);
             if (source.StackSize >= before)
             {
                 break;
             }
         }
+    }
+
+    private static ItemSlot? FindFirstAllowedEmptySlot(
+        IInventory destInv,
+        ItemSlot source,
+        System.Func<ItemSlot, bool> destinationFilter)
+    {
+        foreach (ItemSlot dest in destInv)
+        {
+            if (!destinationFilter(dest)) continue;
+            if (!dest.Empty || !dest.CanHold(source)) continue;
+            return dest;
+        }
+
+        return null;
     }
 
     private static List<ItemSlot> CollectTargetSlots(

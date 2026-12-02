@@ -6,6 +6,7 @@ using SeraphQoL.Config;
 using SeraphQoL.Inventory;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Server;
 using Vintagestory.Client.NoObf;
 using Vintagestory.GameContent;
 
@@ -48,6 +49,17 @@ public static class SeraphQoLCommonPatches
 
         int targetSlots = __instance.GetQuantitySlots(bagstack);
         mod.OnHeldBagGetOrCreateSlots(bagstack, targetSlots, parentinv, world);
+    }
+
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(EntityBehaviorHarvestable), nameof(EntityBehaviorHarvestable.OnInteract))]
+    public static void PostfixHarvestableInteract(EntityBehaviorHarvestable __instance, EntityAgent byEntity)
+    {
+        if (__instance.entity?.World?.Side != EnumAppSide.Server) return;
+        if (byEntity is not EntityPlayer playerEntity) return;
+        if (playerEntity.Player is not IServerPlayer serverPlayer) return;
+
+        ServerInstance?.TryAutoLootHarvestable(__instance, serverPlayer);
     }
 }
 

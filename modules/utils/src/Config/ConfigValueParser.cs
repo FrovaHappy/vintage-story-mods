@@ -128,6 +128,25 @@ public static class ConfigValueParser
         return true;
     }
 
+    public static bool TryString(object? raw, out string result)
+    {
+        if (raw == null)
+        {
+            result = string.Empty;
+            return false;
+        }
+
+        result = raw.ToString() ?? string.Empty;
+        return result.Length > 0;
+    }
+
+    public static bool TryString(object? raw, Action<string> assign)
+    {
+        if (!TryString(raw, out string result)) return false;
+        assign(result);
+        return true;
+    }
+
     public static bool TryEnum<TEnum>(object? raw, out TEnum parsed) where TEnum : struct, Enum
     {
         if (raw == null)

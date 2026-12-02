@@ -18,7 +18,13 @@
 
 ## Resumen corto (ModDB Tagline)
 >
-> Modular Quality-of-Life suite for Vintage Story: inventory sorting & protection, item activity & pickup/drop notifier with history, improved handbook recipes, configurable stack sizes, expandable backpacks & saddlebags, alloy calculator, radial menus, slot & livestock badges, entity health bars, hotbar refill, tracking, and fauna rebalance.
+> Modular Quality-of-Life suite for Vintage Story: inventory sorting & protection, item activity & pickup/drop notifier with history, optional server AutoLoot, top-center beehive HUD, data-driven loot profile presets, improved handbook recipes, configurable stack sizes, expandable backpacks & saddlebags, alloy calculator, radial menus, slot & livestock badges, entity health bars, hotbar refill, tracking, and fauna rebalance.
+
+## Loot & Accessibility Integrations
+
+- **AutoLoot** is opt-in and server-authoritative: it runs from a server-side harvest interaction postfix and moves slots through the existing rollback-safe executor. It respects locked slots, maximum distance, optional sneak, player-corpse protection, and a wildcard blacklist. When the carcass is emptied, the client closes its contents dialog automatically; leftover items keep it open. It is skipped automatically when `autolootreforged` is enabled.
+- **Beehive HUD** aggregates the nearest wild beehive into one silent top-center blue bee icon. The bee fades in and out while a filled blue pulse circle expands from the center and fades to fully transparent at full scale; the animation is continuous and fluid and never freezes or restarts while moving. The optional distance number is fixed in place, uses only a drop shadow (no box), and is disabled by default. Radius, vertical range, icon size (20 px default), distance font size and auto-hide delay are configurable. It is skipped automatically when `buzzwords` is enabled.
+- **Loot profiles** are disabled by default, load JSON from `seraphqol/config/loot-profiles/`, skip missing items and duplicates, and never index `harvestable` behaviors by position. Built-in presets: `betterloot-inspired` (balanced), `low-tier-resources` (surface/normal only), and `high-tier-resources` (deep/tainted/corrupt/nightmare and other high tiers). They are skipped when `betterloot` is enabled to avoid double patching.
 
 ## Item Activity Behavior and Diagnostics
 

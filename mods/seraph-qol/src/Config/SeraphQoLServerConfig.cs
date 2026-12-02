@@ -1,6 +1,7 @@
 using Modules.Utils.Config;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
+using SeraphQoL.Loot;
 using Vintagestory.API.Datastructures;
 
 namespace SeraphQoL.Config;
@@ -61,6 +62,8 @@ public sealed class SeraphQoLServerConfig
     public const int MaxBackpackSlotsCapValue = 256;
     public const int MinStoreNearbyRadius = 1;
     public const int MaxStoreNearbyRadius = 16;
+    public const int MinAutoLootDistance = 1;
+    public const int MaxAutoLootDistance = 12;
 
     // Fauna QoL (Balanceado tactico por defecto)
     [JsonConverter(typeof(StringEnumConverter))]
@@ -92,6 +95,15 @@ public sealed class SeraphQoLServerConfig
     public bool AllowHotbarRefill { get; set; } = true;
     public bool AllowProjectileTracker { get; set; } = true;
     public bool AllowHandbookNearbyCrafting { get; set; } = true;
+
+    // Fase 6: AutoLoot y perfil de loot opcional
+    public bool EnableAutoLoot { get; set; } = false;
+    public bool AutoLootRequireSneak { get; set; } = false;
+    public bool AutoLootSkipPlayerCorpses { get; set; } = true;
+    public int AutoLootMaxDistance { get; set; } = 6;
+    public HashSet<string> AutoLootBlacklist { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public bool EnableLootProfile { get; set; } = false;
+    public string LootProfileId { get; set; } = LootProfileLoader.DefaultProfileId;
 
     public HashSet<string> AdditionalContainerWhitelist { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public HashSet<string> ContainerBlacklist { get; set; } = new(StringComparer.OrdinalIgnoreCase);
@@ -500,6 +512,13 @@ public sealed class SeraphQoLServerConfig
         SaddlebagsMultiplier = source.SaddlebagsMultiplier;
         ModdedBackpacksMultiplier = source.ModdedBackpacksMultiplier;
         MaxBackpackSlotsCap = source.MaxBackpackSlotsCap;
+        EnableAutoLoot = source.EnableAutoLoot;
+        AutoLootRequireSneak = source.AutoLootRequireSneak;
+        AutoLootSkipPlayerCorpses = source.AutoLootSkipPlayerCorpses;
+        AutoLootMaxDistance = source.AutoLootMaxDistance;
+        AutoLootBlacklist = new HashSet<string>(source.AutoLootBlacklist, StringComparer.OrdinalIgnoreCase);
+        EnableLootProfile = source.EnableLootProfile;
+        LootProfileId = source.LootProfileId;
         Normalize();
     }
 
@@ -513,6 +532,8 @@ public sealed class SeraphQoLServerConfig
         HideDropMultiplier = ClampMultiplier(HideDropMultiplier);
         ByproductDropMultiplier = ClampMultiplier(ByproductDropMultiplier);
         StoreNearbyRadius = Math.Clamp(StoreNearbyRadius, MinStoreNearbyRadius, MaxStoreNearbyRadius);
+        AutoLootMaxDistance = Math.Clamp(AutoLootMaxDistance, MinAutoLootDistance, MaxAutoLootDistance);
+        LootProfileId = LootProfileLoader.SanitizeId(LootProfileId);
 
         GlobalStackMultiplier = ClampStackMultiplier(GlobalStackMultiplier);
         BuildingBlocksStackMultiplier = ClampStackMultiplier(BuildingBlocksStackMultiplier);
@@ -594,6 +615,12 @@ public sealed class SeraphQoLServerConfig
             nameof(AllowHotbarRefill) => ConfigValueParser.TryBool(raw, v => AllowHotbarRefill = v),
             nameof(AllowProjectileTracker) => ConfigValueParser.TryBool(raw, v => AllowProjectileTracker = v),
             nameof(AllowHandbookNearbyCrafting) => ConfigValueParser.TryBool(raw, v => AllowHandbookNearbyCrafting = v),
+            nameof(EnableAutoLoot) => ConfigValueParser.TryBool(raw, v => EnableAutoLoot = v),
+            nameof(AutoLootRequireSneak) => ConfigValueParser.TryBool(raw, v => AutoLootRequireSneak = v),
+            nameof(AutoLootSkipPlayerCorpses) => ConfigValueParser.TryBool(raw, v => AutoLootSkipPlayerCorpses = v),
+            nameof(AutoLootMaxDistance) => ConfigValueParser.TryInt(raw, v => AutoLootMaxDistance = v),
+            nameof(EnableLootProfile) => ConfigValueParser.TryBool(raw, v => EnableLootProfile = v),
+            nameof(LootProfileId) => ConfigValueParser.TryString(raw, v => LootProfileId = v),
             nameof(EnableStackSizeModifier) => MarkGroup(ConfigValueParser.TryBool(raw, v => EnableStackSizeModifier = v), ref isStackProperty),
             nameof(GlobalStackMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => GlobalStackMultiplier = v), ref isStackProperty),
             nameof(BuildingBlocksStackMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => BuildingBlocksStackMultiplier = v), ref isStackProperty),

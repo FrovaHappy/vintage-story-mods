@@ -1,0 +1,44 @@
+{
+  "id": "low-tier-resources",
+  "entities": [
+    {
+      "entityPatterns": ["game:drifter"],
+      "tiers": [
+        {
+          "tierPatterns": ["*-normal"],
+          "drops": [
+            { "type": "item", "code": "game:flint", "avg": 1.0, "var": 0.0 },
+            { "type": "item", "code": "game:stick", "avg": 1.0, "var": 0.0 },
+            { "type": "item", "code": "game:resin", "avg": 0.25, "var": 0.25 },
+            { "type": "item", "code": "game:metalbit-copper", "avg": 0.15, "var": 0.15 }
+          ]
+        }
+      ]
+    },
+    {
+      "entityPatterns": ["game:bowtorn"],
+      "tiers": [
+        {
+          "tierPatterns": ["*-surface"],
+          "drops": [
+            { "type": "item", "code": "game:stick", "avg": 1.0, "var": 0.0 },
+            { "type": "item", "code": "game:flint", "avg": 0.75, "var": 0.25 },
+            { "type": "item", "code": "game:resin", "avg": 0.2, "var": 0.2 }
+          ]
+        }
+      ]
+    },
+    {
+      "entityPatterns": ["game:shiver"],
+      "tiers": [
+        {
+          "tierPatterns": ["*-surface"],
+          "drops": [
+            { "type": "item", "code": "game:flint", "avg": 0.5, "var": 0.25 },
+            { "type": "item", "code": "game:stick", "avg": 0.75, "var": 0.25 }
+          ]
+        }
+      ]
+    }
+  ]
+}

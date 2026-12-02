@@ -47,10 +47,18 @@ public sealed record EffectiveServerPolicy(
     int MaxBackpackSlotsCap = 64,
     IReadOnlySet<string>? BackpackBlacklist = null,
     IReadOnlyDictionary<string, int>? BackpackOverrides = null,
-    bool AllowHandbookNearbyCrafting = true)
+    bool AllowHandbookNearbyCrafting = true,
+    bool EnableAutoLoot = false,
+    bool AutoLootRequireSneak = false,
+    bool AutoLootSkipPlayerCorpses = true,
+    int AutoLootMaxDistance = 6,
+    IReadOnlySet<string>? AutoLootBlacklist = null)
 {
     public IReadOnlySet<string> StackSizeBlacklist { get; init; } =
         StackSizeBlacklist ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    public IReadOnlySet<string> AutoLootBlacklist { get; init; } =
+        AutoLootBlacklist ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyDictionary<string, int> StackSizeOverrides { get; init; } =
         StackSizeOverrides ?? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -108,6 +116,11 @@ public sealed record EffectiveServerPolicy(
             server.MaxBackpackSlotsCap,
             new HashSet<string>(server.BackpackBlacklist, StringComparer.OrdinalIgnoreCase),
             new Dictionary<string, int>(server.BackpackOverrides, StringComparer.OrdinalIgnoreCase),
-            server.AllowHandbookNearbyCrafting);
+            server.AllowHandbookNearbyCrafting,
+            server.EnableAutoLoot,
+            server.AutoLootRequireSneak,
+            server.AutoLootSkipPlayerCorpses,
+            server.AutoLootMaxDistance,
+            new HashSet<string>(server.AutoLootBlacklist, StringComparer.OrdinalIgnoreCase));
     }
 }

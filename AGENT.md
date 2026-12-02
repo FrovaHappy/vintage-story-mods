@@ -40,7 +40,7 @@ El proceso de desarrollo crece de forma **proporcional y orgánica** según la c
   - Se ejecutan de forma directa e inline sin burocracia ni artefactos pesados.
 - **Cambios sustanciales o complejos (Tracked)**:
   - Nuevas features de extremo a extremo, refactorizaciones multi-módulo, cambios de red/configuración con impacto transversal o tareas que abarquen múltiples sesiones.
-  - Generan documentación persistente de seguimiento en `odd/tasks/{feature-slug}.md` **antes de realizar la primera escritura de código** (*Track Before First Write*).
+  - Generan documentación persistente de seguimiento en `odd/tasks/{feature-slug}.md` **antes de realizar la primera escritura de código** (_Track Before First Write_).
 
 ### Ciclo de Vida ODD (4 Fases)
 
@@ -68,6 +68,7 @@ El proceso de desarrollo crece de forma **proporcional y orgánica** según la c
 ```markdown
 # Task: {Título de la tarea}
 
+- **Origen:** <mod> o <mods> inpactados
 - **Estado:** `in-progress` | `completed` | `blocked`
 - **Tamaño:** Sustancial / Multi-módulo
 - **Archivos clave:**
@@ -76,34 +77,47 @@ El proceso de desarrollo crece de forma **proporcional y orgánica** según la c
   - `tests/<Mod>.Tests/...`
 
 ## Objetivo y Alcance
+
 Breve descripción del problema y del resultado esperado.
 
 ## Checklist de Ejecución
+
 - [ ] 1. Exploración y definición de contratos / tipos
 - [ ] 2. Pruebas unitarias en `tests/<Mod>.Tests` (TDD)
 - [ ] 3. Implementación de dominio, red / config / UI y localización (`en`, `es-es`, `es-419`, `ru`)
 - [ ] 4. Verificación (`dotnet test`, `package-mods.ps1 -BuildOnly`, Zero Dead Code)
 
 ## Notas de Continuidad / Decisiones
+
 - Registro breve de decisiones técnicas tomadas o bloqueos encontrados.
 ```
+
+### Regla de contenido para ODD
+
+- El ODD es un **plan de implementación**, no un informe de investigación.
+- Debe contener únicamente: objetivo breve, decisiones cerradas, **cómo se implementará** cada feature, archivos relevantes y checklist.
+- **Prohibido incluir:** análisis de terceros, hallazgos, riesgos, alternativas descartadas, dudas abiertas o datos decorativos.
+- El ODD describe el estado objetivo (_cómo será_), nunca el proceso de exploración.
 
 ---
 
 ## 3. Arquitectura de Dominio y Principios SOLID
 
 ### Aislamiento del Dominio vs. Infraestructura
+
 - **Comportamiento junto al estado**: evitar modelos anémicos y lógica de negocio dispersa en `ModSystem`, `GuiDialog` o parches `[HarmonyPatch]`. Cada objeto de dominio encapsula sus propias invariantes y reglas (p. ej., `ComerciantesConfig`, `PriceCalculator`, `InventorySortPlanner`, `FaunaBalanceCalculator`, `AlloyCalculatorLogic`).
 - **Aislamiento de infraestructura**: separar el núcleo puro del dominio de las dependencias del motor del juego (`ICoreAPI`, `ICoreServerAPI`, `ICoreClientAPI`, `GuiComposer`, `Harmony`). Cuando un componente necesite datos de configuración o assets, debe aceptar modelos de datos puros o abstracciones además de su cargador desde `IAssetManager` (p. ej., `ItemValuationRegistry.ApplyExplicitConfig`, `TraderAffinityMatrix.Load`).
 - **Contratos claros y composición**: nombrar clases, métodos y paquetes `[ProtoContract]` según el dominio del mod; componer UI mediante `modules/ui` (`UiDialogBase`, `UiRichTextBuilder`, `UiComposerExtensions`) sin acoplar estado global del mod consumidor.
 
 ### Módulos Compartidos (`modules/`) y DRY
+
 - **Fuente única de verdad**: todo código que se repita o que vaya a ser consumido por más de un mod debe vivir en `modules/` (`modules/ui` para UI, `modules/utils` para utilidades transversales, o un nuevo `modules/<name>` si el dominio lo justifica). No duplicar helpers entre `mods/`.
 - **Preguntar antes de duplicar**: si detectás una función, helper, parser, formatter o lógica repetida (o candidata a repetirse), **detené la implementación y preguntá al usuario** si prefiere extraerla a `modules/` y usarla globalmente. No crear una copia local sin confirmación.
 - **Integración por código fuente**: los mods consumen `modules/` con `<Compile Include>` + `<Link>` (selección por componente cuando aplique), no con `ProjectReference` ni DLL externa.
 - **Análisis final obligatorio**: al cerrar una tarea sustancial, revisar el diff y el proyecto en busca de duplicación; si aparece código compartible, proponer su migración a `modules/` antes de dar la tarea por terminada.
 
 ### Principios SOLID
+
 - **S — Single Responsibility**: cada clase tiene una única razón de cambio. Los `ModSystem` (`ComerciantesModSystem`, `SeraphQoLModSystem`) solo orquestan ciclo de vida, eventos, red y ConfigLib; los parches Harmony (`TraderDialogPatch`, `SeraphQoLClientPatches`) delegan inmediatamente en servicios o en su `ModSystem`.
 - **O — Open/Closed**: extender mediante datos, tablas, mapeos o composición antes que cadenas crecientes de `if/else` o `switch` (p. ej., reglas en JSON bajo `assets/<modid>/config/`, idiomas en `assets/<modid>/lang/*.json`, extensiones sobre `GuiComposer`).
 - **L — Liskov Substitution**: toda subclase (`UiDialogBase : GuiDialog`, `DisplayOnlyItemSlot : ItemSlot`, `SellOfferItemSlot : ItemSlotSurvival`, `StockOverlaySlotGrid : GuiElementItemSlotGrid`) y doble de prueba (`TestItem : Item`, `TestBlock : Block`) debe respetar precondiciones, postcondiciones e invariantes del tipo base.
@@ -121,6 +135,7 @@ Cualquier cambio en reglas de negocio, cálculos, configuración, contratos de r
 3. **Refactor (Limpieza segura)**: eliminar duplicación, mejorar cohesión/nombres y verificar que toda la solución siga en verde.
 
 ### Reglas prácticas del monorepo
+
 - **Sin dependencias al juego en ejecución**: usar tipos livianos/stubs en `tests/` (como `TestItem` y `TestBlock` en `TestHelpers.cs`) cuando `VintagestoryAPI` lo permita, evitando inicializar estado gráfico (Cairo) o servidores reales en pruebas unitarias.
 - **Cobertura de contratos e i18n**: todo texto nuevo orientado al jugador debe existir en los 4 idiomas obligatorios (`en.json`, `es-es.json`, `es-419.json`, `ru.json`) y pasar `LocalizationTests` (claves idénticas, valores no vacíos, mismos marcadores `{0}`..`{n}` y coherencia con `configlib-patches.json`).
 - **Configuración consistente**: toda opción configurable vive en su clase `*Config` (`.json`) y, cuando sea editable en UI, en `configlib-patches.json` con su handler correspondiente en `ApplySetting`.
@@ -143,22 +158,26 @@ El repositorio debe mantenerse libre de código, assets o configuraciones sin us
 
 El registro de cambios de cada mod (`mods/comerciantes`, `mods/seraph-qol`) sigue **[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)** y **Semantic Versioning (`MAJOR.MINOR.PATCH`)**, alineado con la propiedad `version` de su `modinfo.json` y su ficha en `mods/<mod>/publisher/metadata.md`.
 
-### Estructura Modular por Mod (*Zero Monolithic Changelog*)
+### Estructura Modular por Mod (_Zero Monolithic Changelog_)
+
 - No mantener un changelog global en la raíz del repositorio ni un único `CHANGELOG.md` monolítico infinito.
 - Cada mod gestiona sus propios cambios en `mods/<mod>/changelogs/`:
   - Los cambios en desarrollo residen **exclusivamente** en `mods/<mod>/changelogs/unreleased.md`.
   - Al congelar una versión de un mod para publicar en ModDB / GitHub Releases, renombrar o mover sus entradas a `mods/<mod>/changelogs/v{VERSION}.md` (p. ej. `mods/seraph-qol/changelogs/v0.1.0.md`) con encabezado `# Release v{VERSION} (YYYY-MM-DD)` y reiniciar `mods/<mod>/changelogs/unreleased.md`.
 
 ### Categorías Estándar
+
 Clasificar cada entrada en `mods/<mod>/changelogs/unreleased.md` bajo la sección que corresponda (omitir secciones vacías):
+
 - `### Added`: nuevas funcionalidades, mecánicas, elementos de UI o configuraciones.
 - `### Changed`: modificaciones a funcionalidades existentes, ajustes de balance, UI o refactors con impacto observable.
 - `### Deprecated`: opciones o comportamientos marcados para retiro en próximas versiones.
-- `### Removed`: funcionalidades, configuraciones o código obsoleto retirado (*Zero Dead Code*).
+- `### Removed`: funcionalidades, configuraciones o código obsoleto retirado (_Zero Dead Code_).
 - `### Fixed`: corrección de errores, desincronizaciones cliente/servidor o fallos visuales.
 - `### Security`: correcciones de validación o seguridad (p. ej. validación autoritativa en servidor).
 
 ### Estilo de Redacción (Siempre en inglés, máximo 1 línea por ítem)
+
 - Todas las entradas de `mods/<mod>/changelogs/*.md` deben escribirse **siempre en inglés** (alineado con ModDB y GitHub Releases).
 - Entradas directas, compactas y orientadas a humanos, sin explicaciones técnicas redundantes.
 - **Formato**: `- **<Short title> (`<Component>`)**: <concise single-sentence description>.`
@@ -167,6 +186,7 @@ Clasificar cada entrada en `mods/<mod>/changelogs/unreleased.md` bajo la secció
   - ❌ Evitar párrafos largos o detalles internos de implementación línea por línea.
 
 ### Flujo durante el Desarrollo
+
 1. Al concluir una feature, mejora visible, cambio de balance/configuración o fix relevante en un mod, verificar `mods/<mod>/changelogs/unreleased.md` y añadir una viñeta concisa en la categoría correspondiente.
 2. Si un cambio toca varios mods (p. ej. `seraph-qol` y `comerciantes`), registrar la entrada correspondiente en el `changelogs/unreleased.md` de cada mod afectado.
 3. Mantener cada `unreleased.md` limpio eliminando secciones que queden vacías.

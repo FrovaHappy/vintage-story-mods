@@ -64,6 +64,16 @@ public sealed class SeraphQoLClientConfig
     public const int MaxActivityMaxVisibleEntries = 20;
     public const int MinActivityScanIntervalMs = 50;
     public const int MaxActivityScanIntervalMs = 500;
+    public const int MinBeehiveAlertRadius = 4;
+    public const int MaxBeehiveAlertRadius = 40;
+    public const int MinBeehiveAlertVerticalRange = 1;
+    public const int MaxBeehiveAlertVerticalRange = 16;
+    public const int MinBeehiveAlertFontSize = 10;
+    public const int MaxBeehiveAlertFontSize = 40;
+    public const int MinBeehiveAlertIconSize = 12;
+    public const int MaxBeehiveAlertIconSize = 96;
+    public const int MinBeehiveAlertCooldownMs = 0;
+    public const int MaxBeehiveAlertCooldownMs = 30000;
 
     [JsonConverter(typeof(StringEnumConverter))]
     public SortOrder SortOrder { get; set; } = SortOrder.Category;
@@ -172,6 +182,15 @@ public sealed class SeraphQoLClientConfig
     public int ItemActivityMaxVisibleEntries { get; set; } = 10;
     public int ItemActivityScanIntervalMs { get; set; } = 100;
 
+    // Fase 6: HUD de colmenas (accesibilidad)
+    public bool EnableBeehiveAlert { get; set; } = true;
+    public int BeehiveAlertRadius { get; set; } = 12;
+    public int BeehiveAlertVerticalRange { get; set; } = 5;
+    public int BeehiveAlertIconSize { get; set; } = 20;
+    public int BeehiveAlertFontSize { get; set; } = 14;
+    public int BeehiveAlertCooldownMs { get; set; } = 3000;
+    public bool BeehiveAlertShowDistance { get; set; } = false;
+
     // Diagnostico y depuracion
     public bool EnableDebugLogging { get; set; } = false;
 
@@ -200,6 +219,11 @@ public sealed class SeraphQoLClientConfig
         ItemActivityMaxVisibleEntries = Math.Clamp(ItemActivityMaxVisibleEntries, MinActivityMaxVisibleEntries, MaxActivityMaxVisibleEntries);
         ItemActivityScanIntervalMs = Math.Clamp(ItemActivityScanIntervalMs, MinActivityScanIntervalMs, MaxActivityScanIntervalMs);
         ItemActivityTrackContainers = true;
+        BeehiveAlertRadius = Math.Clamp(BeehiveAlertRadius, MinBeehiveAlertRadius, MaxBeehiveAlertRadius);
+        BeehiveAlertVerticalRange = Math.Clamp(BeehiveAlertVerticalRange, MinBeehiveAlertVerticalRange, MaxBeehiveAlertVerticalRange);
+        BeehiveAlertIconSize = Math.Clamp(BeehiveAlertIconSize, MinBeehiveAlertIconSize, MaxBeehiveAlertIconSize);
+        BeehiveAlertFontSize = Math.Clamp(BeehiveAlertFontSize, MinBeehiveAlertFontSize, MaxBeehiveAlertFontSize);
+        BeehiveAlertCooldownMs = Math.Clamp(BeehiveAlertCooldownMs, MinBeehiveAlertCooldownMs, MaxBeehiveAlertCooldownMs);
     }
 
     public SortOrder CycleSortOrder(int step = 1)
@@ -448,6 +472,25 @@ case nameof(ItemActivityTrackContainers):
             case nameof(ItemActivityScanIntervalMs):
                 if (ConfigValueParser.TryInt(raw, v => ItemActivityScanIntervalMs = v)) { Normalize(); return true; }
                 return false;
+            case nameof(EnableBeehiveAlert):
+                return ConfigValueParser.TryBool(raw, v => EnableBeehiveAlert = v);
+            case nameof(BeehiveAlertRadius):
+                if (ConfigValueParser.TryInt(raw, v => BeehiveAlertRadius = v)) { Normalize(); return true; }
+                return false;
+            case nameof(BeehiveAlertVerticalRange):
+                if (ConfigValueParser.TryInt(raw, v => BeehiveAlertVerticalRange = v)) { Normalize(); return true; }
+                return false;
+            case nameof(BeehiveAlertIconSize):
+                if (ConfigValueParser.TryInt(raw, v => BeehiveAlertIconSize = v)) { Normalize(); return true; }
+                return false;
+            case nameof(BeehiveAlertFontSize):
+                if (ConfigValueParser.TryInt(raw, v => BeehiveAlertFontSize = v)) { Normalize(); return true; }
+                return false;
+            case nameof(BeehiveAlertCooldownMs):
+                if (ConfigValueParser.TryInt(raw, v => BeehiveAlertCooldownMs = v)) { Normalize(); return true; }
+                return false;
+            case nameof(BeehiveAlertShowDistance):
+                return ConfigValueParser.TryBool(raw, v => BeehiveAlertShowDistance = v);
             case nameof(EnableDebugLogging):
                 return ConfigValueParser.TryBool(raw, v => EnableDebugLogging = v);
             default:

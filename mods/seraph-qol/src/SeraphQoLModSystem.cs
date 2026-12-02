@@ -14,12 +14,14 @@ using SeraphQoL.Fauna;
 using SeraphQoL.Handbook;
 using SeraphQoL.Interaction;
 using SeraphQoL.Inventory;
+using SeraphQoL.Loot;
 using SeraphQoL.Network;
 using SeraphQoL.Patches;
 using SeraphQoL.StackSizes;
 using SeraphQoL.Visuals;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Config;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
@@ -40,6 +42,9 @@ public sealed class SeraphQoLModSystem : ModSystem
     private const string ClientConfigFile = "seraphqol.json";
     private const string ServerConfigFile = "seraphqol-server.json";
 
+    private static readonly FieldInfo? CreatureContentsEntityField =
+        typeof(GuiDialogCreatureContents).GetField("owningEntity", BindingFlags.Instance | BindingFlags.NonPublic);
+
     private Harmony? _harmony;
     private string? _harmonyId;
     private bool _isClient;
@@ -52,6 +57,11 @@ public sealed class SeraphQoLModSystem : ModSystem
     private readonly StackSizeAssetsService _stackSizeService = new();
     private readonly BackpackAssetsService _backpackService = new();
     private ServerInventoryExecutor? _inventoryExecutor;
+    private ServerAutoLootService? _autoLootService;
+    private LootProfileService? _lootProfileService;
+    private bool _autoLootBlockedByThirdParty;
+    private bool _beehiveAlertBlockedByThirdParty;
+    private BeehiveAlertRenderer? _beehiveAlertRenderer;
     private ProjectileTrackerServer? _projectileTrackerServer;
     private ProjectileTrackerClient? _projectileTrackerClient;
     private HotbarRefillMonitor? _hotbarRefillMonitor;
@@ -83,6 +93,7 @@ public sealed class SeraphQoLModSystem : ModSystem
     public LockedSlotsService LockedSlots { get; } = new();
     public HandbookRecipeService? HandbookService => _handbookRecipeService;
     public ItemActivityTracker? ItemActivityTracker => _itemActivityTracker;
+    public bool BeehiveAlertSuppressedByMod => _beehiveAlertBlockedByThirdParty;
 
     public override void Start(ICoreAPI api)
     {
@@ -104,7 +115,25 @@ public sealed class SeraphQoLModSystem : ModSystem
             ServerConfig.Normalize();
             api.StoreModConfig(ServerConfig, ServerConfigFile);
             EffectivePolicy = EffectiveServerPolicy.FromServerConfig(ServerConfig);
+            _lootProfileService = new LootProfileService();
             SeraphQoLCommonPatches.ServerInstance = this;
+        }
+
+        if (_isClient)
+        {
+            _beehiveAlertBlockedByThirdParty = api.ModLoader.IsModEnabled("buzzwords");
+            if (_beehiveAlertBlockedByThirdParty && ClientConfig.EnableBeehiveAlert)
+            {
+                api.Logger.Warning("[SeraphQoL] Beehive HUD disabled: 'buzzwords' is enabled and already notifies nearby hives.");
+            }
+        }
+        else
+        {
+            _autoLootBlockedByThirdParty = api.ModLoader.IsModEnabled("autolootreforged");
+            if (_autoLootBlockedByThirdParty && ServerConfig.EnableAutoLoot)
+            {
+                api.Logger.Warning("[SeraphQoL] AutoLoot disabled: 'autolootreforged' is enabled to avoid double looting.");
+            }
         }
 
         string sideId = _isClient ? $"{HarmonyId}.client" : $"{HarmonyId}.server";
@@ -132,6 +161,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             _faunaService.ApplyToEntityTypes(sapi, EffectivePolicy);
             _stackSizeService.ApplyToCollectibles(sapi, EffectivePolicy);
             _backpackService.ApplyToCollectibles(sapi, EffectivePolicy);
+            _lootProfileService?.ApplyToEntityTypes(sapi, ServerConfig);
         }
         else if (api is ICoreClientAPI capi)
         {
@@ -145,6 +175,7 @@ public sealed class SeraphQoLModSystem : ModSystem
     {
         _sapi = api;
         _inventoryExecutor = new ServerInventoryExecutor(LockedSlots);
+        _autoLootService = new ServerAutoLootService(LockedSlots);
 
         RefreshEffectivePolicy();
 
@@ -167,6 +198,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             .RegisterMessageType<HandbookScanResultPacket>()
             .RegisterMessageType<HandbookFillGridPacket>()
             .RegisterMessageType<HandbookFillResultPacket>()
+            .RegisterMessageType<AutoLootCompletedPacket>()
             .SetMessageHandler<SortInventoryPacket>(OnServerSortInventory)
             .SetMessageHandler<QuickStorePacket>(OnServerQuickStore)
             .SetMessageHandler<StoreNearbyPacket>(OnServerStoreNearby)
@@ -222,6 +254,9 @@ public sealed class SeraphQoLModSystem : ModSystem
         api.Event.RegisterRenderer(_itemActivityOverlay, EnumRenderStage.Ortho, "seraphqol-item-activity-overlay");
         _itemActivityHistoryDialog = new GuiDialogItemActivityHistory(api, ClientConfig, _itemActivityTracker);
 
+        _beehiveAlertRenderer = new BeehiveAlertRenderer(api, this);
+        api.Event.RegisterRenderer(_beehiveAlertRenderer, EnumRenderStage.Ortho, "seraphqol-beehive-alert");
+
         bool devMode = string.Equals(
             Environment.GetEnvironmentVariable("SERAPHQOL_DEV_MODE"),
             "1",
@@ -255,13 +290,15 @@ public sealed class SeraphQoLModSystem : ModSystem
             .RegisterMessageType<HandbookScanResultPacket>()
             .RegisterMessageType<HandbookFillGridPacket>()
             .RegisterMessageType<HandbookFillResultPacket>()
+            .RegisterMessageType<AutoLootCompletedPacket>()
             .SetMessageHandler<ServerPolicySyncPacket>(OnClientServerPolicySync)
             .SetMessageHandler<RemeshContainersPacket>(OnClientRemeshContainers)
             .SetMessageHandler<ProjectileWaypointPacket>(OnClientProjectileWaypoint)
             .SetMessageHandler<AlloyScanResultPacket>(OnClientAlloyScanResult)
             .SetMessageHandler<AlloyDepositResultPacket>(OnClientAlloyDepositResult)
             .SetMessageHandler<HandbookScanResultPacket>(OnClientHandbookScanResult)
-            .SetMessageHandler<HandbookFillResultPacket>(OnClientHandbookFillResult);
+            .SetMessageHandler<HandbookFillResultPacket>(OnClientHandbookFillResult)
+            .SetMessageHandler<AutoLootCompletedPacket>(OnClientAutoLootCompleted);
 
         api.Event.LevelFinalize += () =>
         {
@@ -294,6 +331,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             _itemActivityTracker?.Clear();
             _itemActivityHistoryDialog?.Reset();
             _itemActivityHistoryDialog?.TryClose();
+            _beehiveAlertRenderer?.Reset();
         };
 
         _clientTickListenerId = api.Event.RegisterGameTickListener(_ =>
@@ -744,6 +782,19 @@ public sealed class SeraphQoLModSystem : ModSystem
         _handbookRecipeService?.OnServerFillResult(packet);
     }
 
+    private void OnClientAutoLootCompleted(AutoLootCompletedPacket packet)
+    {
+        if (_capi?.Gui?.OpenedGuis == null) return;
+
+        foreach (GuiDialog dialog in _capi.Gui.OpenedGuis.ToArray())
+        {
+            if (dialog is not GuiDialogCreatureContents contents || !contents.IsOpened()) continue;
+            if (CreatureContentsEntityField?.GetValue(contents) is Entity entity && entity.EntityId != packet.EntityId) continue;
+
+            contents.TryClose();
+        }
+    }
+
     public void OnFirepitGuiOpened(GuiDialogBlockEntityFirepit firepitDialog)
     {
         _alloyCalculatorDialog?.AttachToFirepit(firepitDialog);
@@ -767,6 +818,34 @@ public sealed class SeraphQoLModSystem : ModSystem
     private void RefreshEffectivePolicy()
     {
         EffectivePolicy = EffectiveServerPolicy.FromServerConfig(ServerConfig);
+        if (_autoLootBlockedByThirdParty)
+        {
+            EffectivePolicy = EffectivePolicy with { EnableAutoLoot = false };
+        }
+    }
+
+    public void TryAutoLootHarvestable(EntityBehaviorHarvestable behavior, IServerPlayer player)
+    {
+        if (_autoLootService == null || player.Entity == null) return;
+
+        try
+        {
+            int moved = _autoLootService.TryLoot(player, behavior, EffectivePolicy);
+            if (moved > 0)
+            {
+                long entityId = behavior.entity?.EntityId ?? 0;
+                if (entityId != 0 && behavior.Inventory?.Empty == true)
+                {
+                    _serverChannel?.SendPacket(new AutoLootCompletedPacket { EntityId = entityId }, player);
+                }
+
+                ModDebug.Log("AutoLoot", $"Looted {moved} stacks for {player.PlayerName}.", echoToChat: false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _sapi?.Logger.Warning("[SeraphQoL] AutoLoot failed for {0}: {1}", player.PlayerName, ex.Message);
+        }
     }
 
     private void RegisterHotkeys(ICoreClientAPI api)
@@ -1098,6 +1177,7 @@ public sealed class SeraphQoLModSystem : ModSystem
         _faunaService.AdjustLoadedEntities(sapi, EffectivePolicy);
         _stackSizeService.ApplyToCollectibles(sapi, EffectivePolicy);
         _backpackService.ApplyToCollectibles(sapi, EffectivePolicy);
+        _lootProfileService?.ApplyToEntityTypes(sapi, ServerConfig);
         BackpackAssetsService.ReloadOnlinePlayerBackpacks(sapi);
         _serverChannel?.BroadcastPacket(ServerPolicySyncPacket.FromPolicy(EffectivePolicy));
     }
@@ -1362,6 +1442,12 @@ public sealed class SeraphQoLModSystem : ModSystem
         _groundHighlightRenderer?.Dispose();
         _slotIndicatorRenderer?.Dispose();
         _animalSexRenderer?.Dispose();
+        if (_beehiveAlertRenderer != null)
+        {
+            _capi?.Event?.UnregisterRenderer(_beehiveAlertRenderer, EnumRenderStage.Ortho);
+            _beehiveAlertRenderer.Dispose();
+        }
+        _lootProfileService?.Revert();
         _buttonsComposer?.Dispose();
         _handbookRecipeService?.Dispose();
         _itemActivityMonitor?.Dispose();

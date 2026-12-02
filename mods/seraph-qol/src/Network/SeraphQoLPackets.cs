@@ -48,6 +48,11 @@ public sealed class ServerPolicySyncPacket
     [ProtoMember(39)] public List<string> BackpackOverridePatterns { get; set; } = new();
     [ProtoMember(40)] public List<int> BackpackOverrideValues { get; set; } = new();
     [ProtoMember(41)] public bool AllowHandbookNearbyCrafting { get; set; } = true;
+    [ProtoMember(42)] public bool EnableAutoLoot { get; set; }
+    [ProtoMember(43)] public bool AutoLootRequireSneak { get; set; }
+    [ProtoMember(44)] public bool AutoLootSkipPlayerCorpses { get; set; }
+    [ProtoMember(45)] public int AutoLootMaxDistance { get; set; } = 6;
+    [ProtoMember(46)] public List<string> AutoLootBlacklist { get; set; } = new();
 
     public static ServerPolicySyncPacket FromPolicy(EffectiveServerPolicy policy)
     {
@@ -96,7 +101,12 @@ public sealed class ServerPolicySyncPacket
             BackpackBlacklist = policy.BackpackBlacklist.ToList(),
             BackpackOverridePatterns = backpackPatterns,
             BackpackOverrideValues = backpackValues,
-            AllowHandbookNearbyCrafting = policy.AllowHandbookNearbyCrafting
+            AllowHandbookNearbyCrafting = policy.AllowHandbookNearbyCrafting,
+            EnableAutoLoot = policy.EnableAutoLoot,
+            AutoLootRequireSneak = policy.AutoLootRequireSneak,
+            AutoLootSkipPlayerCorpses = policy.AutoLootSkipPlayerCorpses,
+            AutoLootMaxDistance = policy.AutoLootMaxDistance,
+            AutoLootBlacklist = policy.AutoLootBlacklist.ToList()
         };
     }
 
@@ -149,7 +159,12 @@ public sealed class ServerPolicySyncPacket
             MaxBackpackSlotsCap,
             new HashSet<string>(BackpackBlacklist, StringComparer.OrdinalIgnoreCase),
             backpackOverrides,
-            AllowHandbookNearbyCrafting);
+            AllowHandbookNearbyCrafting,
+            EnableAutoLoot,
+            AutoLootRequireSneak,
+            AutoLootSkipPlayerCorpses,
+            AutoLootMaxDistance,
+            new HashSet<string>(AutoLootBlacklist, StringComparer.OrdinalIgnoreCase));
     }
 
     private static (List<string> Patterns, List<int> Values) SplitOverrideDictionary(IReadOnlyDictionary<string, int> source)
@@ -332,4 +347,10 @@ public sealed class HandbookFillGridPacket
 public sealed class HandbookFillResultPacket
 {
     [ProtoMember(1)] public bool Success { get; set; }
+}
+
+[ProtoContract]
+public sealed class AutoLootCompletedPacket
+{
+    [ProtoMember(1)] public long EntityId { get; set; }
 }
