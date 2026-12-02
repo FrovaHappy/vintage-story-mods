@@ -14,17 +14,31 @@ public sealed class LockedSlotsService
 
     public bool IsLockModeActive { get; set; }
 
-    public void UpdatePlayerLockedSlots(string playerUid, string inventoryClass, IEnumerable<int> slotIndices)
+    public void UpdatePlayerLockedSlots(string playerUid, string inventoryClass, IEnumerable<int>? slotIndices)
     {
-        if (string.IsNullOrWhiteSpace(playerUid) || string.IsNullOrWhiteSpace(inventoryClass)) return;
+        if (string.IsNullOrWhiteSpace(playerUid)) return;
+        if (!ClientInputLimits.IsSupportedLockInventory(inventoryClass)) return;
 
+        IReadOnlyList<int> sanitized = ClientInputLimits.SanitizeLockedSlots(slotIndices);
         if (!_serverLockedByPlayer.TryGetValue(playerUid, out var byInv))
         {
+            if (sanitized.Count == 0) return;
+
             byInv = new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase);
             _serverLockedByPlayer[playerUid] = byInv;
         }
 
-        byInv[inventoryClass] = new HashSet<int>(slotIndices.Where(i => i >= 0));
+        if (sanitized.Count == 0)
+        {
+            byInv.Remove(inventoryClass);
+            if (byInv.Count == 0)
+            {
+                _serverLockedByPlayer.Remove(playerUid);
+            }
+            return;
+        }
+
+        byInv[inventoryClass] = new HashSet<int>(sanitized);
     }
 
     public bool IsSlotLockedOnServer(string playerUid, string inventoryClass, int slotIndex)

@@ -22,3 +22,7 @@
 - **Inventory cursor false positives (`ItemActivityReconciler`)**: Neutralized false pickup and drop notifications when lifting, moving, splitting, or swapping items inside player inventory.
 - **HUD notification rendering (`ItemActivityOverlayRenderer`)**: Transitioned overlay to an `IRenderer` (`EnumRenderStage.Ortho`) with premultiplied alpha texture caching to ensure continuous rendering independent of `GuiDialog` open lifecycle.
 - **Variant item names and icons in activity history (`ItemIdentity`, `ItemStackResolver`)**: Lanterns and other attribute-based variants now preserve non-transient stack attributes so their real display name and icon render instead of collapsing into a generic block/item.
+
+### Security
+- **Alloy automation validation (`ServerInventoryExecutor`, `AlloyInteractionGuard`)**: Alloy scan and deposit requests now require the server inventory policy, an existing firepit, interaction distance, an open firepit session, bounded metal/fuel lists and per-player throttling.
+- **Client inventory metadata limits (`FavoritesManager`, `LockedSlotsService`, `ClientInputLimits`)**: Favorite item codes and locked-slot packets are validated and capped to prevent unbounded persisted or in-memory player data.

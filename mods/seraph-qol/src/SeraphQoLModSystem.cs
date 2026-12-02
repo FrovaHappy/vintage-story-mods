@@ -83,6 +83,7 @@ public sealed class SeraphQoLModSystem : ModSystem
     private long _clientTickListenerId;
     private int _clientTickCounter;
     private bool _suppressConfigLibEvents;
+    private readonly PlayerRequestThrottle _serverRequestThrottle = new();
 
     public SeraphQoLClientConfig ClientConfig { get; private set; } = new();
     public SeraphQoLServerConfig ServerConfig { get; private set; } = new();
@@ -220,6 +221,7 @@ public sealed class SeraphQoLModSystem : ModSystem
         api.Event.PlayerDisconnect += player =>
         {
             LockedSlots.ClearPlayer(player.PlayerUID);
+            _serverRequestThrottle.ClearPlayer(player.PlayerUID);
             _backpackService.ClearPendingDrops(player.PlayerUID);
         };
         api.Event.OnEntitySpawn += entity => _faunaService.AdjustSpawnedEntity(entity, EffectivePolicy);
@@ -652,11 +654,29 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     private void OnServerUpdateFavorite(IServerPlayer player, UpdateFavoritePacket packet)
     {
+        if (!_serverRequestThrottle.TryAcquire(
+                player.PlayerUID,
+                "favorite",
+                _sapi?.World.ElapsedMilliseconds ?? 0,
+                100))
+        {
+            return;
+        }
+
         FavoritesManager.SetFavoriteServer(player, packet.ItemCode, packet.IsFavorite);
     }
 
     private void OnServerUpdateLockedSlots(IServerPlayer player, UpdateLockedSlotsPacket packet)
     {
+        if (!_serverRequestThrottle.TryAcquire(
+                player.PlayerUID,
+                "locked-slots",
+                _sapi?.World.ElapsedMilliseconds ?? 0,
+                100))
+        {
+            return;
+        }
+
         LockedSlots.UpdatePlayerLockedSlots(player.PlayerUID, packet.InventoryClass, packet.SlotIndices);
     }
 
@@ -673,6 +693,15 @@ public sealed class SeraphQoLModSystem : ModSystem
     private void OnServerRequestAlloyScan(IServerPlayer player, RequestAlloyScanPacket packet)
     {
         if (_inventoryExecutor == null) return;
+        if (!_serverRequestThrottle.TryAcquire(
+                player.PlayerUID,
+                "alloy-scan",
+                _sapi?.World.ElapsedMilliseconds ?? 0,
+                500))
+        {
+            return;
+        }
+
         AlloyScanResultPacket result = _inventoryExecutor.HandleAlloyScan(player, packet, EffectivePolicy);
         _serverChannel?.SendPacket(result, player);
     }
@@ -680,6 +709,14 @@ public sealed class SeraphQoLModSystem : ModSystem
     private void OnServerAlloyDeposit(IServerPlayer player, AlloyDepositPacket packet)
     {
         if (_inventoryExecutor == null) return;
+        if (!_serverRequestThrottle.TryAcquire(
+                player.PlayerUID,
+                "alloy-deposit",
+                _sapi?.World.ElapsedMilliseconds ?? 0,
+                250))
+        {
+            return;
+        }
 
         (int movedItems, int movedFuel, List<BlockPos> remeshPositions) =
             _inventoryExecutor.HandleAlloyDeposit(player, packet, EffectivePolicy);

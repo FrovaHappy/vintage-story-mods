@@ -38,10 +38,14 @@ public sealed class FavoritesManager
     public static void SetFavoriteServer(IPlayer player, string itemCode, bool isFavorite)
     {
         if (player.Entity?.WatchedAttributes == null || string.IsNullOrWhiteSpace(itemCode)) return;
+        if (!ClientInputLimits.IsValidFavoriteKey(itemCode)) return;
 
         EnsureInitialized(player);
         ITreeAttribute? tree = player.Entity.WatchedAttributes.GetTreeAttribute(FavoritesAttributeKey);
         if (tree == null) return;
+
+        bool alreadyStored = tree.GetBool(itemCode);
+        if (isFavorite && !ClientInputLimits.CanStoreFavorite(tree.Count, alreadyStored)) return;
 
         if (isFavorite)
         {

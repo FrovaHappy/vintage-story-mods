@@ -479,53 +479,58 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
             ? EvaluateSellInventory(liveTrader, sellInv)
             : EvaluateSellInventoryFromSnapshot(known!, sellInv);
 
-        int totalSellGears = sellQuotes.Where(q => q.IsTradeable && q.ConsumedUnits > 0 && q.TotalPayoutGears > 0).Sum(q => q.TotalPayoutGears);
+        long totalSellGears = sellQuotes
+            .Where(q => q.IsTradeable && q.ConsumedUnits > 0 && q.TotalPayoutGears > 0)
+            .Sum(q => (long)q.TotalPayoutGears);
 
-        // Validar carrito de compra
-        int totalBuyCost = 0;
-        List<(ItemSlotTrade? LiveSlot, StockOfferEntry? SnapshotOffer, int Packs)> validBuyLines = [];
-        foreach (BuyCartLine line in packet.BuyCart)
+        var offers = new Dictionary<int, TradeCartOffer>();
+        if (liveTrader?.Inventory != null)
         {
-            if (line.PackCount <= 0) continue;
-
-            if (liveTrader?.Inventory != null)
+            ItemSlotTrade[] sellingSlots = liveTrader.Inventory.SellingSlots;
+            for (int slotIndex = 0; slotIndex < sellingSlots.Length; slotIndex++)
             {
-                if (line.SellingSlotIndex < 0 || line.SellingSlotIndex >= liveTrader.Inventory.SellingSlots.Length)
-                {
-                    SendTradeFailure(player, liveTrader, known, sellInv, "msg-invalid-offer");
-                    return;
-                }
+                ItemSlotTrade? sellSlot = sellingSlots[slotIndex];
+                if (sellSlot?.Itemstack == null || sellSlot.TradeItem == null) continue;
 
-                ItemSlotTrade sellSlot = liveTrader.Inventory.SellingSlots[line.SellingSlotIndex];
-                if (sellSlot?.Itemstack == null || sellSlot.TradeItem == null || sellSlot.TradeItem.Stock < line.PackCount)
-                {
-                    SendTradeFailure(player, liveTrader, known, sellInv, "msg-insufficient-stock");
-                    return;
-                }
-
-                totalBuyCost += PriceCalculator.GetEffectiveBuyPrice(sellSlot.TradeItem.Price, Config) * line.PackCount;
-                validBuyLines.Add((sellSlot, null, line.PackCount));
+                offers[slotIndex] = new TradeCartOffer(
+                    slotIndex,
+                    sellSlot.TradeItem.Stock,
+                    PriceCalculator.GetEffectiveBuyPrice(sellSlot.TradeItem.Price, Config));
             }
-            else
+        }
+        else
+        {
+            foreach (StockOfferEntry offer in known!.SellingOffers)
             {
-                StockOfferEntry? offer = known!.SellingOffers.FirstOrDefault(o => o.SellingSlotIndex == line.SellingSlotIndex);
-                if (offer == null)
-                {
-                    SendTradeFailure(player, null, known, sellInv, "msg-invalid-offer");
-                    return;
-                }
-                if (offer.Stock < line.PackCount)
-                {
-                    SendTradeFailure(player, null, known, sellInv, "msg-insufficient-stock");
-                    return;
-                }
-
-                totalBuyCost += offer.PriceGears * line.PackCount;
-                validBuyLines.Add((null, offer, line.PackCount));
+                offers.TryAdd(
+                    offer.SellingSlotIndex,
+                    new TradeCartOffer(offer.SellingSlotIndex, offer.Stock, offer.PriceGears));
             }
         }
 
-        if (totalSellGears == 0 && validBuyLines.Count == 0)
+        var requestedLines = new List<TradeCartRequestLine>(packet.BuyCart?.Count ?? 0);
+        if (packet.BuyCart != null)
+        {
+            foreach (BuyCartLine line in packet.BuyCart)
+            {
+                if (line == null) continue;
+                requestedLines.Add(new TradeCartRequestLine(line.SellingSlotIndex, line.PackCount));
+            }
+        }
+
+        TradeCartPlan cart = TradeCartPlanner.Build(requestedLines, offers);
+        if (!cart.Success)
+        {
+            string failureKey = cart.Rejection == TradeCartRejection.InsufficientStock
+                ? "msg-insufficient-stock"
+                : "msg-invalid-offer";
+            SendTradeFailure(player, liveTrader, known, sellInv, failureKey);
+            return;
+        }
+
+        long totalBuyCost = cart.TotalCost;
+
+        if (totalSellGears == 0 && cart.Lines.Count == 0)
         {
             SendTradeFailure(player, liveTrader, known, sellInv, "msg-empty-trade");
             return;
@@ -535,18 +540,18 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
             ? liveTrader.Inventory.GetTraderAssets()
             : known!.TraderMoney;
 
-        int netGears = totalSellGears - totalBuyCost;
+        long netGears = totalSellGears - totalBuyCost;
         if (netGears < 0)
         {
-            int gearsNeeded = -netGears;
+            long gearsNeeded = -netGears;
             if (InventoryTrader.GetPlayerAssets(player.Entity) < gearsNeeded)
             {
                 SendTradeFailure(player, liveTrader, known, sellInv, "msg-player-not-enough-gears", gearsNeeded);
                 return;
             }
-            InventoryTrader.DeductFromEntity(_sapi, player.Entity, gearsNeeded);
-            if (liveTrader?.Inventory != null) liveTrader.Inventory.GiveToTrader(gearsNeeded);
-            else known!.TraderMoney += gearsNeeded;
+            InventoryTrader.DeductFromEntity(_sapi, player.Entity, (int)gearsNeeded);
+            if (liveTrader?.Inventory != null) liveTrader.Inventory.GiveToTrader((int)gearsNeeded);
+            else known!.TraderMoney += (int)gearsNeeded;
         }
         else if (netGears > 0)
         {
@@ -555,9 +560,9 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
                 SendTradeFailure(player, liveTrader, known, sellInv, "msg-trader-not-enough-gears", traderAssets);
                 return;
             }
-            if (liveTrader?.Inventory != null) liveTrader.Inventory.DeductFromTrader(netGears);
-            else known!.TraderMoney -= netGears;
-            GiveGearsToPlayer(player, netGears);
+            if (liveTrader?.Inventory != null) liveTrader.Inventory.DeductFromTrader((int)netGears);
+            else known!.TraderMoney -= (int)netGears;
+            GiveGearsToPlayer(player, (int)netGears);
         }
 
         // Consumir lotes vendidos de los 5 slots y registrar saturacion
@@ -583,22 +588,41 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
                 Config);
         }
 
-        // Entregar articulos comprados y descontar stock
-        foreach ((ItemSlotTrade? liveSlot, StockOfferEntry? snapshotOffer, int packs) in validBuyLines)
+        // Entregar articulos comprados y descontar stock (una sola vez por slot)
+        foreach (TradeCartLine line in cart.Lines)
         {
-            if (liveSlot?.Itemstack != null && liveSlot.TradeItem != null)
+            if (liveTrader?.Inventory != null)
             {
-                liveSlot.TradeItem.Stock -= packs;
-                DeliverItemChunksToPlayer(player, liveSlot.Itemstack, liveSlot.Itemstack.StackSize * packs);
+                ItemSlotTrade[] sellingSlots = liveTrader.Inventory.SellingSlots;
+                if (line.SellingSlotIndex < 0 || line.SellingSlotIndex >= sellingSlots.Length) continue;
+
+                ItemSlotTrade? liveSlot = sellingSlots[line.SellingSlotIndex];
+                if (liveSlot?.Itemstack == null || liveSlot.TradeItem == null) continue;
+
+                liveSlot.TradeItem.Stock -= line.PackCount;
+                DeliverItemChunksToPlayer(
+                    player,
+                    liveSlot.Itemstack,
+                    (long)liveSlot.Itemstack.StackSize * line.PackCount);
                 liveSlot.MarkDirty();
             }
-            else if (snapshotOffer != null)
+            else
             {
-                snapshotOffer.Stock -= packs;
-                ItemStack? resolved = ResolveServerStack(snapshotOffer.StackBytes, snapshotOffer.ItemCode, snapshotOffer.StackSize);
+                StockOfferEntry? snapshotOffer = known!.SellingOffers
+                    .FirstOrDefault(o => o.SellingSlotIndex == line.SellingSlotIndex);
+                if (snapshotOffer == null) continue;
+
+                snapshotOffer.Stock -= line.PackCount;
+                ItemStack? resolved = ResolveServerStack(
+                    snapshotOffer.StackBytes,
+                    snapshotOffer.ItemCode,
+                    snapshotOffer.StackSize);
                 if (resolved != null)
                 {
-                    DeliverItemChunksToPlayer(player, resolved, snapshotOffer.StackSize * packs);
+                    DeliverItemChunksToPlayer(
+                        player,
+                        resolved,
+                        (long)snapshotOffer.StackSize * line.PackCount);
                 }
             }
         }
@@ -640,13 +664,13 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
         }, player);
     }
 
-    private void DeliverItemChunksToPlayer(IServerPlayer player, ItemStack template, int totalItems)
+    private void DeliverItemChunksToPlayer(IServerPlayer player, ItemStack template, long totalItems)
     {
-        int remaining = totalItems;
+        long remaining = totalItems;
         int maxStack = Math.Max(1, template.Collectible.MaxStackSize);
         while (remaining > 0)
         {
-            int chunk = Math.Min(remaining, maxStack);
+            int chunk = (int)Math.Min(remaining, maxStack);
             ItemStack bought = template.Clone();
             bought.StackSize = chunk;
             if (!player.InventoryManager.TryGiveItemstack(bought, true) && bought.StackSize > 0)

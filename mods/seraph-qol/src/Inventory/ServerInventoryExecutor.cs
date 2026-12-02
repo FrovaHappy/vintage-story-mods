@@ -607,14 +607,35 @@ public sealed class ServerInventoryExecutor
         RequestAlloyScanPacket packet,
         EffectiveServerPolicy policy)
     {
+        int radius = Math.Clamp(
+            packet.SearchRadius,
+            SeraphQoLClientConfig.MinAlloySearchRadius,
+            SeraphQoLClientConfig.MaxAlloySearchRadius);
+
+        if (packet.FirepitPos == null)
+        {
+            return new AlloyScanResultPacket { SearchRadius = radius };
+        }
+
         var result = new AlloyScanResultPacket
         {
             FirepitPos = packet.FirepitPos.Copy(),
-            SearchRadius = Math.Clamp(packet.SearchRadius, SeraphQoLClientConfig.MinAlloySearchRadius, SeraphQoLClientConfig.MaxAlloySearchRadius)
+            SearchRadius = radius
         };
 
         IWorldAccessor? world = player.Entity?.World;
         if (world == null) return result;
+
+        if (world.BlockAccessor.GetBlockEntity(packet.FirepitPos) is not BlockEntityFirepit firepit)
+        {
+            return result;
+        }
+
+        double distance = DistanceToBlockCenter(player, firepit.Pos);
+        if (!AlloyInteractionGuard.IsScanAllowed(policy.EnableInventoryManagement, firepitPresent: true, distance))
+        {
+            return result;
+        }
 
         var countsByCode = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         List<BlockEntityContainer> containers = FindNearbyAllowedContainers(
@@ -653,14 +674,37 @@ public sealed class ServerInventoryExecutor
         IWorldAccessor? world = player.Entity?.World;
         if (world == null || packet.FirepitPos == null) return (0, 0, remeshPositions);
 
-        if (policy.RequireLandClaimPermission
-            && !world.Claims.TryAccess(player, packet.FirepitPos, EnumBlockAccessFlags.Use))
+        if (!policy.EnableInventoryManagement) return (0, 0, remeshPositions);
+
+        if (world.BlockAccessor.GetBlockEntity(packet.FirepitPos) is not BlockEntityFirepit firepit
+            || firepit.Inventory is not InventorySmelting smelting)
         {
             return (0, 0, remeshPositions);
         }
 
-        if (world.BlockAccessor.GetBlockEntity(packet.FirepitPos) is not BlockEntityFirepit firepit
-            || firepit.Inventory is not InventorySmelting smelting)
+        List<string> metalCodes = packet.MetalCodes ?? [];
+        List<int> metalItemsNeeded = packet.MetalItemsNeeded ?? [];
+        List<int> metalMaxItemsAllowed = packet.MetalMaxItemsAllowed ?? [];
+
+        var validation = new AlloyDepositValidationState(
+            policy.EnableInventoryManagement,
+            FirepitPresent: true,
+            InventoryOpen: IsInventoryOpen(player, smelting),
+            DistanceToFirepit: DistanceToBlockCenter(player, firepit.Pos),
+            MetalCodeCount: metalCodes.Count,
+            MetalItemsNeededCount: metalItemsNeeded.Count,
+            MetalMaxItemsAllowedCount: metalMaxItemsAllowed.Count,
+            DepositFuel: packet.DepositFuel,
+            FuelItemCode: packet.FuelItemCode,
+            FuelPiecesNeeded: packet.FuelPiecesNeeded);
+
+        if (AlloyInteractionGuard.ValidateDeposit(validation) != AlloyDepositRejection.None)
+        {
+            return (0, 0, remeshPositions);
+        }
+
+        if (policy.RequireLandClaimPermission
+            && !world.Claims.TryAccess(player, packet.FirepitPos, EnumBlockAccessFlags.Use))
         {
             return (0, 0, remeshPositions);
         }
@@ -694,13 +738,13 @@ public sealed class ServerInventoryExecutor
         {
             // 1) Si el crisol tiene pepitas sobrantes o de otro metal, devolver a cofre cercano (si activo) -> inventario -> soltar al suelo
             var maxByMetal = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            for (int m = 0; m < packet.MetalCodes.Count; m++)
+            for (int m = 0; m < metalCodes.Count; m++)
             {
-                string code = packet.MetalCodes[m];
-                if (string.IsNullOrWhiteSpace(code)) continue;
-                int maxItems = m < packet.MetalMaxItemsAllowed.Count
-                    ? Math.Max(0, packet.MetalMaxItemsAllowed[m])
-                    : (m < packet.MetalItemsNeeded.Count ? Math.Max(0, packet.MetalItemsNeeded[m]) : 0);
+                string code = metalCodes[m];
+                if (string.IsNullOrWhiteSpace(code) || code.Length > AlloyInteractionGuard.MaxCodeLength) continue;
+                int maxItems = m < metalMaxItemsAllowed.Count
+                    ? AlloyInteractionGuard.ClampMetalAmount(metalMaxItemsAllowed[m])
+                    : (m < metalItemsNeeded.Count ? AlloyInteractionGuard.ClampMetalAmount(metalItemsNeeded[m]) : 0);
                 maxByMetal[code] = maxItems;
             }
 
@@ -732,17 +776,19 @@ public sealed class ServerInventoryExecutor
             }
 
             // 2) Depositar pepitas faltantes tras liberar los slots excedentes/incompatibles
-            int pairCount = Math.Min(packet.MetalCodes.Count, packet.MetalItemsNeeded.Count);
+            int pairCount = Math.Min(metalCodes.Count, metalItemsNeeded.Count);
             for (int m = 0; m < pairCount; m++)
             {
-                string metalCode = packet.MetalCodes[m];
-                if (string.IsNullOrWhiteSpace(metalCode)) continue;
+                string metalCode = metalCodes[m];
+                if (string.IsNullOrWhiteSpace(metalCode) || metalCode.Length > AlloyInteractionGuard.MaxCodeLength) continue;
 
-                int remaining = packet.MetalItemsNeeded[m];
-                if (m < packet.MetalMaxItemsAllowed.Count && packet.MetalMaxItemsAllowed[m] >= 0)
+                int remaining = AlloyInteractionGuard.ClampMetalAmount(metalItemsNeeded[m]);
+                if (m < metalMaxItemsAllowed.Count && metalMaxItemsAllowed[m] >= 0)
                 {
                     int kept = cleanup.KeptItemsByMetal.GetValueOrDefault(metalCode);
-                    remaining = Math.Max(0, packet.MetalMaxItemsAllowed[m] - kept);
+                    remaining = Math.Max(
+                        0,
+                        AlloyInteractionGuard.ClampMetalAmount(metalMaxItemsAllowed[m]) - kept);
                 }
                 if (remaining <= 0) continue;
 
@@ -768,6 +814,7 @@ public sealed class ServerInventoryExecutor
 
         if (packet.DepositFuel && !string.IsNullOrWhiteSpace(packet.FuelItemCode) && packet.FuelPiecesNeeded > 0)
         {
+            int fuelPiecesNeeded = AlloyInteractionGuard.ClampFuelPieces(packet.FuelPiecesNeeded);
             ItemSlot? fuelSlot = smelting[0];
             if (fuelSlot != null)
             {
@@ -788,7 +835,7 @@ public sealed class ServerInventoryExecutor
                     && string.Equals(fuelSlot.Itemstack?.Collectible?.Code?.ToString(), packet.FuelItemCode, StringComparison.OrdinalIgnoreCase)
                     ? fuelSlot.StackSize
                     : 0;
-                int remainingFuel = Math.Max(0, packet.FuelPiecesNeeded - existingFuel);
+                int remainingFuel = Math.Max(0, fuelPiecesNeeded - existingFuel);
 
                 foreach ((ItemSlot sourceSlot, BlockEntityContainer? container) in sourceSlots)
                 {
@@ -1349,4 +1396,30 @@ public sealed class ServerInventoryExecutor
 
     internal static bool NeedsClientRemesh(BlockEntityContainer container) =>
         AccessTools.Method(container.GetType(), "InitMesh") != null;
+
+    private static double DistanceToBlockCenter(IServerPlayer player, BlockPos pos)
+    {
+        if (player.Entity == null) return double.PositiveInfinity;
+
+        double dx = player.Entity.Pos.X - (pos.X + 0.5);
+        double dy = player.Entity.Pos.Y - (pos.Y + 0.5);
+        double dz = player.Entity.Pos.Z - (pos.Z + 0.5);
+        return Math.Sqrt((dx * dx) + (dy * dy) + (dz * dz));
+    }
+
+    private static bool IsInventoryOpen(IServerPlayer player, IInventory inventory)
+    {
+        if (player.InventoryManager?.OpenedInventories == null) return false;
+
+        foreach (IInventory opened in player.InventoryManager.OpenedInventories)
+        {
+            if (ReferenceEquals(opened, inventory)
+                || string.Equals(opened.InventoryID, inventory.InventoryID, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }
