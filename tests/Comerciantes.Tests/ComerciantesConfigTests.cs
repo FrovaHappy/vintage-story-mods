@@ -106,4 +106,55 @@ public sealed class ComerciantesConfigTests
         var enabled = new ComerciantesConfig { EnableInstantTrade = true, MaxPhysicalTradeDistance = 6.0 };
         Assert.True(enabled.IsWithinTradeDistance(5000.0));
     }
+
+    [Fact]
+    public void Normalize_ClampsOutOfRangeAndNonFiniteValues()
+    {
+        var config = new ComerciantesConfig
+        {
+            SaturationSpilloverRadius = -5.0,
+            SaturationSpilloverFactor = double.NaN,
+            SaturationMinFloor = 5.0,
+            SaturationS50 = 0.0,
+            SaturationCurvePower = double.PositiveInfinity,
+            SaturationRecoveryPerDay = -1.0,
+            DailyDemandMinPct = double.NaN,
+            DailyDemandMaxPct = 5000.0,
+            MinDurabilityRatio = 2.0,
+            AntiArbitrageCapFactor = -1.0,
+            MaxPhysicalTradeDistance = double.PositiveInfinity,
+            ItemValueOverrides = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["game:bad-nan"] = double.NaN,
+                ["game:bad-negative"] = -10.0,
+                ["game:good"] = 3.5
+            }
+        };
+
+        config.Normalize();
+
+        Assert.Equal(1.0, config.SaturationSpilloverRadius, 4);
+        Assert.Equal(0.35, config.SaturationSpilloverFactor, 4);
+        Assert.Equal(1.0, config.SaturationMinFloor, 4);
+        Assert.Equal(0.01, config.SaturationS50, 4);
+        Assert.Equal(1.6, config.SaturationCurvePower, 4);
+        Assert.Equal(0.0, config.SaturationRecoveryPerDay, 4);
+        Assert.Equal(20.0, config.DailyDemandMinPct, 4);
+        Assert.Equal(1000.0, config.DailyDemandMaxPct, 4);
+        Assert.Equal(1.0, config.MinDurabilityRatio, 4);
+        Assert.Equal(0.0, config.AntiArbitrageCapFactor, 4);
+        Assert.Equal(6.0, config.MaxPhysicalTradeDistance, 4);
+        Assert.False(config.ItemValueOverrides.ContainsKey("game:bad-nan"));
+        Assert.Equal(0.0, config.ItemValueOverrides["game:bad-negative"], 4);
+        Assert.Equal(3.5, config.ItemValueOverrides["game:good"], 4);
+    }
+
+    [Fact]
+    public void ApplySetting_NormalizesNonFiniteNumericValues()
+    {
+        var config = new ComerciantesConfig();
+
+        Assert.True(config.ApplySetting(nameof(ComerciantesConfig.SaturationS50), new StringAttribute("NaN")));
+        Assert.Equal(15.0, config.SaturationS50, 4);
+    }
 }

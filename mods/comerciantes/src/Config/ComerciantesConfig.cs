@@ -74,7 +74,35 @@ public sealed class ComerciantesConfig
         _ => 1.00
     };
 
+    public void Normalize()
+    {
+        if (!Enum.IsDefined(typeof(EconomyMode), EconomyMode)) EconomyMode = EconomyMode.Balanced;
+        if (!Enum.IsDefined(typeof(DirectorySyncMode), DirectorySyncMode)) DirectorySyncMode = DirectorySyncMode.LastVisitedSnapshot;
+        if (!Enum.IsDefined(typeof(SaturationScope), SaturationScope)) SaturationScope = SaturationScope.NearbyPartial;
+
+        SaturationSpilloverRadius = NormalizeFinite(SaturationSpilloverRadius, 1.0, 100_000.0, 1500.0);
+        SaturationSpilloverFactor = NormalizeFinite(SaturationSpilloverFactor, 0.0, 10.0, 0.35);
+        SaturationMinFloor = NormalizeFinite(SaturationMinFloor, 0.0, 1.0, 0.10);
+        SaturationS50 = NormalizeFinite(SaturationS50, 0.01, 100_000.0, 15.0);
+        SaturationCurvePower = NormalizeFinite(SaturationCurvePower, 0.1, 10.0, 1.6);
+        SaturationRecoveryPerDay = NormalizeFinite(SaturationRecoveryPerDay, 0.0, 100_000.0, 8.0);
+        DailyDemandMinPct = NormalizeFinite(DailyDemandMinPct, -100.0, 1000.0, 20.0);
+        DailyDemandMaxPct = NormalizeFinite(DailyDemandMaxPct, -100.0, 1000.0, 50.0);
+        MinDurabilityRatio = NormalizeFinite(MinDurabilityRatio, 0.0, 1.0, 0.80);
+        AntiArbitrageCapFactor = NormalizeFinite(AntiArbitrageCapFactor, 0.0, 10.0, 0.85);
+        MaxPhysicalTradeDistance = NormalizeFinite(MaxPhysicalTradeDistance, 0.0, 256.0, 6.0);
+
+        ItemValueOverrides = NormalizeOverrides(ItemValueOverrides);
+    }
+
     public bool ApplySetting(string? code, IAttribute? valueAttr)
+    {
+        bool applied = ApplySettingCore(code, valueAttr);
+        if (applied) Normalize();
+        return applied;
+    }
+
+    private bool ApplySettingCore(string? code, IAttribute? valueAttr)
     {
         if (string.IsNullOrWhiteSpace(code) || valueAttr == null) return false;
         object? raw = valueAttr.GetValue();
@@ -192,5 +220,25 @@ public sealed class ComerciantesConfig
             default:
                 return false;
         }
+    }
+
+    private static double NormalizeFinite(double value, double min, double max, double fallback)
+    {
+        if (double.IsNaN(value) || double.IsInfinity(value)) return fallback;
+        return Math.Clamp(value, min, max);
+    }
+
+    private static Dictionary<string, double> NormalizeOverrides(Dictionary<string, double>? source)
+    {
+        var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (source == null) return result;
+
+        foreach ((string key, double value) in source)
+        {
+            if (string.IsNullOrWhiteSpace(key) || double.IsNaN(value) || double.IsInfinity(value)) continue;
+            result[key] = Math.Clamp(value, 0.0, 1_000_000_000.0);
+        }
+
+        return result;
     }
 }

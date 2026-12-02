@@ -123,4 +123,24 @@ public class ConfigValueParserTests
         Assert.True(parsed);
         Assert.Equal(42, value);
     }
+
+    [Fact]
+    public void TryInt_ClampsNumericOverflowInsteadOfWrapping()
+    {
+        Assert.True(ConfigValueParser.TryInt(long.MaxValue, out int max));
+        Assert.Equal(int.MaxValue, max);
+
+        Assert.True(ConfigValueParser.TryInt(long.MinValue, out int min));
+        Assert.Equal(int.MinValue, min);
+
+        Assert.True(ConfigValueParser.TryInt(1e20, out int huge));
+        Assert.Equal(int.MaxValue, huge);
+    }
+
+    [Fact]
+    public void TryInt_RejectsNaNAndInfinity()
+    {
+        Assert.False(ConfigValueParser.TryInt(double.NaN, out _));
+        Assert.False(ConfigValueParser.TryInt(double.PositiveInfinity, out _));
+    }
 }

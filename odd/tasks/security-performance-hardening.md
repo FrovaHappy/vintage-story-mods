@@ -128,6 +128,14 @@ El alcance incluye:
 - Si el canal `tradersoverhaul` no está disponible o el otro lado no tiene el mod, no suprimir el diálogo nativo.
 - Mantener el flujo custom solo cuando el handshake/estado de mod esté confirmado.
 
+### Checklist Fase B
+
+- [x] B1. Topes de candidatos/ingredientes, rate limit de escaneos y reutilización del escaneo del depósito de aleaciones.
+- [x] B2. `InventoryId` validado contra backpack/hotbar y contenedores abiertos dentro de distancia/claim.
+- [x] B3. Parseo tolerante de saves/configs, normalización de `ComerciantesConfig`, límites de overrides y `TryInt` seguro.
+- [x] B4. Inspección de comerciantes limitada a conocidos o distancia física.
+- [x] B5. Fallback al diálogo nativo cuando el canal custom no está conectado.
+
 ## Fase C — Rendimiento
 
 ### C1. `AnimalSexIndicatorRenderer`
@@ -240,7 +248,7 @@ El alcance incluye:
 ## Checklist de Cierre
 
 - [x] A. Seguridad P0 implementada y probada (aleaciones, escaneo, carrito, favoritos/bloqueos).
-- [ ] B. Seguridad P1 implementada y probada (topes, inventarios, config/save, inspección, fallback de diálogo).
+- [x] B. Seguridad P1 implementada y probada (topes, inventarios, config/save, inspección, fallback de diálogo).
 - [ ] C. Rendimiento implementado y validado por build + perfilado manual donde no hay test puro.
 - [ ] D. `dotnet test` completo en verde.
 - [ ] E. `package-mods.ps1 -BuildOnly` exitoso.

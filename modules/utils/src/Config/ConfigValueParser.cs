@@ -97,28 +97,55 @@ public static class ConfigValueParser
                 result = value;
                 return true;
             case long value:
-                result = (int)value;
+                result = ClampToInt(value);
                 return true;
             case double value:
-                result = (int)Math.Round(value);
-                return true;
+                return TryIntFromDouble(value, out result);
             case float value:
-                result = (int)Math.Round(value);
-                return true;
+                return TryIntFromDouble(value, out result);
             case decimal value:
-                result = (int)Math.Round(value);
-                return true;
+                return TryIntFromDouble((double)value, out result);
         }
 
         string text = raw.ToString() ?? string.Empty;
         if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out result)) return true;
         if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double numeric))
         {
-            result = (int)Math.Round(numeric);
-            return true;
+            return TryIntFromDouble(numeric, out result);
         }
 
         return false;
+    }
+
+    private static bool TryIntFromDouble(double value, out int result)
+    {
+        if (double.IsNaN(value) || double.IsInfinity(value))
+        {
+            result = 0;
+            return false;
+        }
+
+        if (value >= int.MaxValue)
+        {
+            result = int.MaxValue;
+            return true;
+        }
+
+        if (value <= int.MinValue)
+        {
+            result = int.MinValue;
+            return true;
+        }
+
+        result = (int)Math.Round(value);
+        return true;
+    }
+
+    private static int ClampToInt(long value)
+    {
+        if (value >= int.MaxValue) return int.MaxValue;
+        if (value <= int.MinValue) return int.MinValue;
+        return (int)value;
     }
 
     public static bool TryInt(object? raw, Action<int> assign)

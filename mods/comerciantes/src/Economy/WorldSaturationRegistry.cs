@@ -64,27 +64,76 @@ public sealed class WorldSaturationRegistry
 
     public void ImportStateJson(string? json)
     {
-        _traders = new Dictionary<long, TraderSaturationState>();
-        _globalVolumes = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-        _globalLastUpdatedTotalDays = 0;
+        ResetState();
 
         if (string.IsNullOrWhiteSpace(json)) return;
 
-        JObject obj = JObject.Parse(json);
-        if (obj.ContainsKey(nameof(WorldSaturationSnapshot.Traders)) || obj.ContainsKey(nameof(WorldSaturationSnapshot.GlobalVolumes)))
+        try
         {
-            WorldSaturationSnapshot? snapshot = obj.ToObject<WorldSaturationSnapshot>();
-            if (snapshot != null)
+            JObject obj = JObject.Parse(json);
+            if (obj.ContainsKey(nameof(WorldSaturationSnapshot.Traders)) || obj.ContainsKey(nameof(WorldSaturationSnapshot.GlobalVolumes)))
             {
-                _traders = snapshot.Traders ?? new();
-                _globalVolumes = new Dictionary<string, double>(snapshot.GlobalVolumes ?? new(), StringComparer.OrdinalIgnoreCase);
-                _globalLastUpdatedTotalDays = snapshot.GlobalLastUpdatedTotalDays;
+                WorldSaturationSnapshot? snapshot = obj.ToObject<WorldSaturationSnapshot>();
+                if (snapshot != null)
+                {
+                    _traders = SanitizeTraders(snapshot.Traders);
+                    _globalVolumes = SanitizeVolumes(snapshot.GlobalVolumes);
+                    _globalLastUpdatedTotalDays = NormalizeDays(snapshot.GlobalLastUpdatedTotalDays);
+                }
+                return;
             }
-            return;
+
+            _traders = SanitizeTraders(obj.ToObject<Dictionary<long, TraderSaturationState>>());
+        }
+        catch (Exception)
+        {
+            // Save data is external input: keep a clean registry instead of failing world load.
+            ResetState();
+        }
+    }
+
+    private void ResetState()
+    {
+        _traders = new Dictionary<long, TraderSaturationState>();
+        _globalVolumes = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        _globalLastUpdatedTotalDays = 0;
+    }
+
+    private static Dictionary<long, TraderSaturationState> SanitizeTraders(
+        Dictionary<long, TraderSaturationState>? source)
+    {
+        var result = new Dictionary<long, TraderSaturationState>();
+        if (source == null) return result;
+
+        foreach ((long traderId, TraderSaturationState state) in source)
+        {
+            if (state == null) continue;
+
+            state.LastPos ??= new BlockPos(0);
+            state.LastUpdatedTotalDays = NormalizeDays(state.LastUpdatedTotalDays);
+            state.VolumesByGroup = SanitizeVolumes(state.VolumesByGroup);
+            result[traderId] = state;
         }
 
-        _traders = obj.ToObject<Dictionary<long, TraderSaturationState>>() ?? new();
+        return result;
     }
+
+    private static Dictionary<string, double> SanitizeVolumes(Dictionary<string, double>? source)
+    {
+        var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (source == null) return result;
+
+        foreach ((string key, double value) in source)
+        {
+            if (string.IsNullOrWhiteSpace(key) || double.IsNaN(value) || double.IsInfinity(value)) continue;
+            result[key] = Math.Max(0.0, value);
+        }
+
+        return result;
+    }
+
+    private static double NormalizeDays(double value) =>
+        double.IsNaN(value) || double.IsInfinity(value) ? 0.0 : value;
 
     public double GetCurrentVolume(long traderId, BlockPos pos, double currentTotalDays, string group, ComerciantesConfig config)
     {

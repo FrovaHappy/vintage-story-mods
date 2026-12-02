@@ -8,3 +8,5 @@
 
 ### Security
 - **Trade cart integrity (`TradeCartPlanner`, `ComerciantesModSystem`)**: Buy cart lines are aggregated per selling slot, stock is validated cumulatively, line counts are capped and cost calculations use 64-bit totals.
+- **Trader data hardening (`ComerciantesModSystem`, `KnownTradersRegistry`, `WorldSaturationRegistry`)**: Trader inspection requires a known trader or physical distance; malformed save/config data is sanitized and numeric settings are normalized.
+- **Trader dialog fallback (`TraderDialogPatch`)**: The native trader dialog remains available when the custom network channel is not connected.

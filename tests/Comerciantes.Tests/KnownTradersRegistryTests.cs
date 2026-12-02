@@ -55,6 +55,17 @@ public sealed class KnownTradersRegistryTests
     }
 
     [Fact]
+    public void ImportStateJson_MalformedData_LeavesEmptyRegistry()
+    {
+        var registry = new KnownTradersRegistry();
+
+        registry.ImportStateJson("{not-json");
+        registry.ImportStateJson("""{"player-a": null}""");
+
+        Assert.Empty(registry.GetKnownTraders("player-a"));
+    }
+
+    [Fact]
     public void HasUpdatedList_DetectsExpiredRotationInLastVisitedModeOnly()
     {
         // Live mode never hides grids

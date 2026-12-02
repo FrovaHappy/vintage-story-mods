@@ -50,6 +50,7 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
     {
         _side = api.Side;
         Config = api.LoadModConfig<ComerciantesConfig>(ConfigFileName) ?? new ComerciantesConfig();
+        Config.Normalize();
         api.StoreModConfig(Config, ConfigFileName);
         UpdateConfigTimestamp();
         LegacyModGuard.WarnIfLegacySeraphUiInstalled(api, "TradersOverhaul");
@@ -179,6 +180,7 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
         ComerciantesConfig? loaded = api.LoadModConfig<ComerciantesConfig>(ConfigFileName);
         if (loaded != null)
         {
+            loaded.Normalize();
             Config = loaded;
         }
         ModDebug.Enabled = IsDebugActive();
@@ -348,18 +350,33 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
         KnownTraderRecord? known = Directory.GetKnownTrader(player.PlayerUID, packet.EntityId);
         EntityTradingHumanoid? liveTrader = _sapi.World.GetEntityById(packet.EntityId) as EntityTradingHumanoid;
 
-        TraderStateSyncPacket? state = liveTrader != null
-            ? BuildTraderState(liveTrader, sellInv)
+        bool liveState = liveTrader != null && IsWithinPhysicalTradeDistance(player, liveTrader);
+        TraderStateSyncPacket? state = liveState
+            ? BuildTraderState(liveTrader!, sellInv)
             : (known != null ? BuildTraderStateFromSnapshot(known, sellInv) : null);
 
         if (state == null) return;
 
-        _activeTraderSessions[player.PlayerUID] = packet.EntityId;
+        if (liveState)
+        {
+            _activeTraderSessions[player.PlayerUID] = packet.EntityId;
+        }
+        else
+        {
+            _activeTraderSessions.Remove(player.PlayerUID);
+        }
+
         _serverChannel?.SendPacket(state, player);
-        ModDebug.LogToPlayer(player, "Comerciantes", $"Comercio instantaneo: {state.TraderName} ({state.Archetype}) | EnVivo={liveTrader != null}");
+        ModDebug.LogToPlayer(player, "Comerciantes", $"Comercio instantaneo: {state.TraderName} ({state.Archetype}) | EnVivo={liveState}");
     }
 
+    private bool IsWithinPhysicalTradeDistance(IPlayer player, EntityTradingHumanoid trader) =>
+        player.Entity != null
+        && player.Entity.Pos.DistanceTo(trader.Pos) <= Config.MaxPhysicalTradeDistance;
+
     public bool IsDebugActive() => Config.EnableDebugLogging;
+
+    public bool CanUseCustomTraderDialog => _clientChannel?.Connected == true;
 
     public void HandleServerOpenTrader(EntityTradingHumanoid trader, IServerPlayer player)
     {
@@ -420,11 +437,13 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
         EntityTradingHumanoid? liveTrader = _sapi.World.GetEntityById(packet.EntityId) as EntityTradingHumanoid;
 
         bool isPhysicalSession = _activeTraderSessions.TryGetValue(player.PlayerUID, out long activeId) && activeId == packet.EntityId;
-        if (liveTrader != null && (isPhysicalSession || Config.EnableInstantTrade || Config.DirectorySyncMode == DirectorySyncMode.LiveKnownTraders || known == null))
+        bool isWithinPhysicalDistance = liveTrader != null && IsWithinPhysicalTradeDistance(player, liveTrader);
+        if (liveTrader != null && (isPhysicalSession || isWithinPhysicalDistance))
         {
             quotes = EvaluateSellInventory(liveTrader, sellInv);
         }
-        else if (Config.EnableInstantTrade && known != null)
+        else if (known != null
+            && (Config.EnableInstantTrade || Config.DirectorySyncMode == DirectorySyncMode.LiveKnownTraders))
         {
             quotes = EvaluateSellInventoryFromSnapshot(known, sellInv);
         }

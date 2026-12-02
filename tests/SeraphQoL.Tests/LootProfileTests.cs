@@ -253,6 +253,43 @@ public sealed class LootProfileTests
         Assert.Empty(low);
     }
 
+    [Fact]
+    public void Parse_ToleratesNullEntriesAndInvalidJson()
+    {
+        const string json = """
+            {
+              "id": "robust-profile",
+              "entities": [
+                null,
+                {
+                  "entityPatterns": ["game:drifter"],
+                  "tiers": [
+                    null,
+                    {
+                      "tierPatterns": ["*"],
+                      "drops": [
+                        null,
+                        { "code": "game:flint", "avg": 1.0 },
+                        { "code": "  ", "avg": 99.0 }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+            """;
+
+        LootProfileDefinition? profile = LootProfileLoader.Parse(json);
+
+        Assert.NotNull(profile);
+        LootEntityRule entity = Assert.Single(profile!.Entities);
+        LootTierRule tier = Assert.Single(entity.Tiers);
+        LootDropDefinition drop = Assert.Single(tier.Drops);
+        Assert.Equal("game:flint", drop.Code);
+        Assert.Null(LootProfileLoader.Parse("{not-json"));
+        Assert.Null(LootProfileLoader.Parse("""{"id": "", "entities": []}"""));
+    }
+
     private static LootProfileDefinition LoadBuiltIn(string profileId)
     {
         string profilePath = Path.Combine(GetAssetsDir(), "config", "loot-profiles", $"{profileId}.json");

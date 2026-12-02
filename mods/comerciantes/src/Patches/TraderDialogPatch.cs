@@ -18,14 +18,21 @@ public static class TraderDialogPatch
     [HarmonyPatch(typeof(EntityTradingHumanoid), "TryOpenTradeDialog")]
     public static bool PrefixTryOpenTradeDialog(EntityTradingHumanoid __instance, EntityAgent forEntity)
     {
-        TraderEntityInterop.ClearInteractingPlayer(__instance, null);
-
         if (__instance.Api.Side == EnumAppSide.Client)
         {
-            ClientInstance?.RequestOpenTrader(__instance.EntityId);
+            if (ClientInstance?.CanUseCustomTraderDialog == true)
+            {
+                TraderEntityInterop.ClearInteractingPlayer(__instance, null);
+                ClientInstance.RequestOpenTrader(__instance.EntityId);
+                return false;
+            }
+
+            // No custom channel handshake: keep the native trader dialog usable.
+            return true;
         }
 
-        // Anula la apertura del GuiDialogTrader nativo tanto en cliente como en servidor.
+        TraderEntityInterop.ClearInteractingPlayer(__instance, null);
+        // Anula la apertura del GuiDialogTrader nativo en servidor cuando el mod esta activo.
         return false;
     }
 

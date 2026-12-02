@@ -174,4 +174,19 @@ public sealed class WorldSaturationRegistryTests
         var cfg = new ComerciantesConfig { SaturationScope = SaturationScope.LocalOnly };
         Assert.Equal(18.0, restored.GetCurrentVolume(7, new BlockPos(1, 64, 2), 4.0, "game:charcoal", cfg), 4);
     }
+
+    [Fact]
+    public void ImportStateJson_MalformedData_LeavesEmptyRegistry()
+    {
+        var registry = new WorldSaturationRegistry();
+        var cfg = new ComerciantesConfig { SaturationScope = SaturationScope.LocalOnly };
+
+        registry.ImportStateJson("{not-json");
+        registry.ImportStateJson("""{"Traders": null, "GlobalVolumes": null}""");
+
+        Assert.Equal(
+            0.0,
+            registry.GetCurrentVolume(1, new BlockPos(0, 0, 0), 10.0, "game:charcoal", cfg),
+            4);
+    }
 }

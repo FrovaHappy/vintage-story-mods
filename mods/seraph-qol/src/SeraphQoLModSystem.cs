@@ -637,6 +637,14 @@ public sealed class SeraphQoLModSystem : ModSystem
     private void OnServerStoreNearby(IServerPlayer player, StoreNearbyPacket packet)
     {
         if (_inventoryExecutor == null) return;
+        if (!_serverRequestThrottle.TryAcquire(
+                player.PlayerUID,
+                "store-nearby",
+                _sapi?.World.ElapsedMilliseconds ?? 0,
+                1000))
+        {
+            return;
+        }
 
         (int movedStacks, int containerCount, List<BlockPos> remeshPositions) =
             _inventoryExecutor.HandleStoreNearby(player, packet, EffectivePolicy);
@@ -718,7 +726,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             return;
         }
 
-        (int movedItems, int movedFuel, List<BlockPos> remeshPositions) =
+        (int movedItems, int movedFuel, List<BlockPos> remeshPositions, AlloyScanResultPacket? nearbyScan) =
             _inventoryExecutor.HandleAlloyDeposit(player, packet, EffectivePolicy);
 
         if (remeshPositions.Count > 0)
@@ -726,13 +734,9 @@ public sealed class SeraphQoLModSystem : ModSystem
             _serverChannel?.SendPacket(new RemeshContainersPacket { Positions = remeshPositions }, player);
         }
 
-        if (packet.IncludeNearby && packet.FirepitPos != null)
+        if (nearbyScan != null)
         {
-            AlloyScanResultPacket scan = _inventoryExecutor.HandleAlloyScan(
-                player,
-                new RequestAlloyScanPacket { FirepitPos = packet.FirepitPos.Copy(), SearchRadius = packet.SearchRadius },
-                EffectivePolicy);
-            _serverChannel?.SendPacket(scan, player);
+            _serverChannel?.SendPacket(nearbyScan, player);
         }
 
         _serverChannel?.SendPacket(new AlloyDepositResultPacket
@@ -746,6 +750,15 @@ public sealed class SeraphQoLModSystem : ModSystem
     private void OnServerRequestHandbookScan(IServerPlayer player, RequestHandbookScanPacket packet)
     {
         if (_inventoryExecutor == null) return;
+        if (!_serverRequestThrottle.TryAcquire(
+                player.PlayerUID,
+                "handbook-scan",
+                _sapi?.World.ElapsedMilliseconds ?? 0,
+                500))
+        {
+            return;
+        }
+
         HandbookScanResultPacket result = _inventoryExecutor.HandleHandbookScan(player, packet, EffectivePolicy);
         _serverChannel?.SendPacket(result, player);
     }
@@ -753,6 +766,15 @@ public sealed class SeraphQoLModSystem : ModSystem
     private void OnServerHandbookFillGrid(IServerPlayer player, HandbookFillGridPacket packet)
     {
         if (_inventoryExecutor == null) return;
+        if (!_serverRequestThrottle.TryAcquire(
+                player.PlayerUID,
+                "handbook-fill",
+                _sapi?.World.ElapsedMilliseconds ?? 0,
+                250))
+        {
+            return;
+        }
+
         (bool success, List<BlockPos> remeshPositions) = _inventoryExecutor.HandleHandbookFillGrid(player, packet, EffectivePolicy);
 
         if (remeshPositions.Count > 0)

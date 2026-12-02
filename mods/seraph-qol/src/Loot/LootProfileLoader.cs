@@ -18,26 +18,51 @@ public static class LootProfileLoader
         try
         {
             LootProfileDefinition? profile = JsonConvert.DeserializeObject<LootProfileDefinition>(json);
-            if (profile == null || string.IsNullOrWhiteSpace(profile.Id) || profile.Entities == null || profile.Entities.Count == 0) return null;
+            if (profile == null || string.IsNullOrWhiteSpace(profile.Id)) return null;
 
-            foreach (LootEntityRule entity in profile.Entities)
+            var entities = new List<LootEntityRule>();
+            foreach (LootEntityRule? entity in profile.Entities ?? [])
             {
+                if (entity == null) continue;
+
                 entity.EntityPatterns ??= new List<string>();
-                entity.Tiers ??= new List<LootTierRule>();
-                foreach (LootTierRule tier in entity.Tiers)
+
+                var tiers = new List<LootTierRule>();
+                foreach (LootTierRule? tier in entity.Tiers ?? [])
                 {
+                    if (tier == null) continue;
+
                     tier.TierPatterns ??= new List<string>();
-                    tier.Drops ??= new List<LootDropDefinition>();
+                    tier.Drops = (tier.Drops ?? [])
+                        .Where(drop => drop != null && !string.IsNullOrWhiteSpace(drop.Code))
+                        .ToList();
+                    foreach (LootDropDefinition drop in tier.Drops)
+                    {
+                        drop.Avg = NormalizeFinite(drop.Avg);
+                        drop.Var = NormalizeFinite(drop.Var);
+                    }
+                    tiers.Add(tier);
+                }
+                entity.Tiers = tiers;
+
+                if (tiers.Count > 0)
+                {
+                    entities.Add(entity);
                 }
             }
 
-            return profile;
+            profile.Entities = entities;
+            return entities.Count == 0 ? null : profile;
         }
-        catch (JsonException)
+        catch (Exception)
         {
+            // Profile JSON is external asset input; malformed data must not fail server load.
             return null;
         }
     }
+
+    private static double NormalizeFinite(double value) =>
+        double.IsNaN(value) || double.IsInfinity(value) ? 0.0 : Math.Max(0.0, value);
 
     public static LootProfileDefinition? Load(IAssetManager assets, string? profileId)
     {

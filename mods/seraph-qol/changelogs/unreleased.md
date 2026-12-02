@@ -26,3 +26,5 @@
 ### Security
 - **Alloy automation validation (`ServerInventoryExecutor`, `AlloyInteractionGuard`)**: Alloy scan and deposit requests now require the server inventory policy, an existing firepit, interaction distance, an open firepit session, bounded metal/fuel lists and per-player throttling.
 - **Client inventory metadata limits (`FavoritesManager`, `LockedSlotsService`, `ClientInputLimits`)**: Favorite item codes and locked-slot packets are validated and capped to prevent unbounded persisted or in-memory player data.
+- **Inventory request validation (`ServerInventoryExecutor`, `ServerRequestLimits`)**: Sort and quick-store only accept player-owned or currently opened nearby inventories; handbook fill caps candidates and ingredient hints and throttles expensive scans.
+- **External data robustness (`LootProfileLoader`, `ConfigValueParser`)**: Malformed loot profiles are ignored safely, and numeric config parsing clamps overflow and rejects NaN/Infinity.

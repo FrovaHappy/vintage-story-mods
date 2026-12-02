@@ -31,7 +31,7 @@ public sealed class ServerInventoryExecutor
     {
         if (!policy.EnableInventoryManagement) return;
 
-        IInventory? targetInv = player.InventoryManager.GetInventory(packet.InventoryId);
+        IInventory? targetInv = ResolveTargetInventory(player, packet.InventoryId, policy);
         if (targetInv == null) return;
 
         List<ItemSlot> targetSlots = CollectTargetSlots(player, targetInv, packet.SortHotbarWithBackpack);
@@ -101,7 +101,7 @@ public sealed class ServerInventoryExecutor
     {
         if (!policy.EnableInventoryManagement) return 0;
 
-        IInventory? destInv = player.InventoryManager.GetInventory(packet.InventoryId);
+        IInventory? destInv = ResolveTargetInventory(player, packet.InventoryId, policy);
         if (destInv == null) return 0;
 
         int movedStacks = TransferMatchingToContainer(player, destInv, packet.StackPerishables, packet.IncludeHotbar);
@@ -206,6 +206,49 @@ public sealed class ServerInventoryExecutor
         }
         return player.InventoryManager.GetOwnInventory(invClass);
     }
+
+    private static IInventory? ResolveTargetInventory(
+        IServerPlayer player,
+        string? inventoryId,
+        EffectiveServerPolicy policy)
+    {
+        if (string.IsNullOrWhiteSpace(inventoryId)
+            || inventoryId.Length > ServerRequestLimits.MaxInventoryIdLength)
+        {
+            return null;
+        }
+
+        IInventory? backpack = player.InventoryManager.GetOwnInventory(GlobalConstants.backpackInvClassName);
+        if (backpack != null && MatchesInventoryId(backpack, inventoryId)) return backpack;
+
+        IInventory? hotbar = player.InventoryManager.GetOwnInventory(GlobalConstants.hotBarInvClassName);
+        if (hotbar != null && MatchesInventoryId(hotbar, inventoryId)) return hotbar;
+
+        List<IInventory>? openedInventories = player.InventoryManager.OpenedInventories;
+        if (openedInventories == null) return null;
+
+        foreach (IInventory inventory in openedInventories)
+        {
+            if (!MatchesInventoryId(inventory, inventoryId)) continue;
+            if (inventory is not InventoryBase baseInventory || baseInventory.Pos == null) continue;
+            if (DistanceToBlockCenter(player, baseInventory.Pos) > ServerRequestLimits.MaxContainerInteractionDistance) continue;
+
+            IWorldAccessor? world = player.Entity?.World;
+            if (world == null) return null;
+            if (policy.RequireLandClaimPermission
+                && !world.Claims.TryAccess(player, baseInventory.Pos, EnumBlockAccessFlags.Use))
+            {
+                continue;
+            }
+
+            return inventory;
+        }
+
+        return null;
+    }
+
+    private static bool MatchesInventoryId(IInventory inventory, string inventoryId) =>
+        string.Equals(inventory.InventoryID, inventoryId, StringComparison.Ordinal);
 
     private static void SwapTwoPlayerSlots(ItemSlot a, ItemSlot b)
     {
@@ -637,7 +680,6 @@ public sealed class ServerInventoryExecutor
             return result;
         }
 
-        var countsByCode = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         List<BlockEntityContainer> containers = FindNearbyAllowedContainers(
             world,
             player,
@@ -646,6 +688,21 @@ public sealed class ServerInventoryExecutor
             policy,
             excludePos: packet.FirepitPos);
 
+        return BuildAlloyScanResult(containers, packet.FirepitPos, result.SearchRadius);
+    }
+
+    private static AlloyScanResultPacket BuildAlloyScanResult(
+        IReadOnlyList<BlockEntityContainer> containers,
+        BlockPos firepitPos,
+        int radius)
+    {
+        var result = new AlloyScanResultPacket
+        {
+            FirepitPos = firepitPos.Copy(),
+            SearchRadius = radius
+        };
+
+        var countsByCode = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (BlockEntityContainer container in containers)
         {
             foreach (ItemSlot slot in container.Inventory)
@@ -665,21 +722,21 @@ public sealed class ServerInventoryExecutor
         return result;
     }
 
-    public (int MovedItems, int MovedFuel, List<BlockPos> RemeshPositions) HandleAlloyDeposit(
+    public (int MovedItems, int MovedFuel, List<BlockPos> RemeshPositions, AlloyScanResultPacket? NearbyScan) HandleAlloyDeposit(
         IServerPlayer player,
         AlloyDepositPacket packet,
         EffectiveServerPolicy policy)
     {
         var remeshPositions = new List<BlockPos>();
         IWorldAccessor? world = player.Entity?.World;
-        if (world == null || packet.FirepitPos == null) return (0, 0, remeshPositions);
+        if (world == null || packet.FirepitPos == null) return (0, 0, remeshPositions, null);
 
-        if (!policy.EnableInventoryManagement) return (0, 0, remeshPositions);
+        if (!policy.EnableInventoryManagement) return (0, 0, remeshPositions, null);
 
         if (world.BlockAccessor.GetBlockEntity(packet.FirepitPos) is not BlockEntityFirepit firepit
             || firepit.Inventory is not InventorySmelting smelting)
         {
-            return (0, 0, remeshPositions);
+            return (0, 0, remeshPositions, null);
         }
 
         List<string> metalCodes = packet.MetalCodes ?? [];
@@ -700,13 +757,13 @@ public sealed class ServerInventoryExecutor
 
         if (AlloyInteractionGuard.ValidateDeposit(validation) != AlloyDepositRejection.None)
         {
-            return (0, 0, remeshPositions);
+            return (0, 0, remeshPositions, null);
         }
 
         if (policy.RequireLandClaimPermission
             && !world.Claims.TryAccess(player, packet.FirepitPos, EnumBlockAccessFlags.Use))
         {
-            return (0, 0, remeshPositions);
+            return (0, 0, remeshPositions, null);
         }
 
         int radius = Math.Clamp(packet.SearchRadius, SeraphQoLClientConfig.MinAlloySearchRadius, SeraphQoLClientConfig.MaxAlloySearchRadius);
@@ -868,7 +925,11 @@ public sealed class ServerInventoryExecutor
             }
         }
 
-        return (movedItems, movedFuel, remeshPositions);
+        AlloyScanResultPacket? nearbyScan = packet.IncludeNearby
+            ? BuildAlloyScanResult(nearbyContainers, packet.FirepitPos, radius)
+            : null;
+
+        return (movedItems, movedFuel, remeshPositions, nearbyScan);
     }
 
     public HandbookScanResultPacket HandleHandbookScan(
@@ -937,7 +998,14 @@ public sealed class ServerInventoryExecutor
         var remeshPositions = new List<BlockPos>();
         IWorldAccessor? world = player.Entity?.World;
         BlockPos? center = player.Entity?.Pos?.AsBlockPos;
-        if (world == null || center == null || !policy.EnableInventoryManagement || packet.Candidates.Count == 0)
+        if (world == null || center == null || !policy.EnableInventoryManagement)
+        {
+            return (false, remeshPositions);
+        }
+
+        if (packet.Candidates == null
+            || packet.Candidates.Count == 0
+            || packet.Candidates.Count > ServerRequestLimits.MaxHandbookCandidates)
         {
             return (false, remeshPositions);
         }
@@ -995,6 +1063,12 @@ public sealed class ServerInventoryExecutor
         var recipeSpecs = new List<CraftingRecipeSpec>();
         foreach (HandbookRecipeCandidatePacket cand in packet.Candidates)
         {
+            if (cand == null) continue;
+
+            IReadOnlyList<string> slotIngredientCodes = cand.SlotIngredientCodes ?? [];
+            if (slotIngredientCodes.Count > ServerRequestLimits.MaxHandbookIngredientHints) continue;
+            if (!string.IsNullOrEmpty(cand.OutputCode) && cand.OutputCode.Length > ServerRequestLimits.MaxCodeLength) continue;
+
             GridRecipe? serverRecipe = FindAuthoritativeGridRecipe(world, cand);
             if (serverRecipe == null) continue;
 
@@ -1004,8 +1078,8 @@ public sealed class ServerInventoryExecutor
             {
                 CraftingRecipeIngredient? ing = resolved[i];
                 if (ing == null) continue;
-                string? variantCode = i < cand.SlotIngredientCodes.Count && !string.IsNullOrWhiteSpace(cand.SlotIngredientCodes[i])
-                    ? cand.SlotIngredientCodes[i]
+                string? variantCode = i < slotIngredientCodes.Count && !string.IsNullOrWhiteSpace(slotIngredientCodes[i])
+                    ? slotIngredientCodes[i]
                     : null;
 
                 ingredients[i] = new CraftingIngredientSpec(
