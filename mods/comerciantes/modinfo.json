@@ -6,7 +6,7 @@
     "FrovaHappy"
   ],
   "description": "Trader economy: universal selling, archetype affinities, daily demand bonuses, anti-farm saturation, buy/sell multipliers, global trader directory.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "side": "Universal",
   "iconPath": "modicon.png",
   "dependencies": {
