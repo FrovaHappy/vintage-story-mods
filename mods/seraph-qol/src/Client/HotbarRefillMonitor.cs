@@ -13,10 +13,13 @@ namespace SeraphQoL.Client;
 /// </summary>
 public sealed class HotbarRefillMonitor
 {
+    private const int ScanIntervalMs = 100;
+
     private readonly ICoreClientAPI _capi;
     private readonly SeraphQoLModSystem _modSystem;
     private readonly Dictionary<int, RefillSlotSnapshot> _previousHotbar = new();
     private readonly List<PendingRefill> _pending = new();
+    private readonly List<RefillSlotSnapshot> _backpackSnapshots = new();
 
     private long _lastScanMs;
 
@@ -49,11 +52,11 @@ public sealed class HotbarRefillMonitor
         long nowMs = _capi.World!.ElapsedMilliseconds;
         FlushDueRefills(nowMs);
 
-        if (nowMs - _lastScanMs < 50) return;
+        if (nowMs - _lastScanMs < ScanIntervalMs) return;
         _lastScanMs = nowMs;
 
         // No disparar refill mientras el jugador tiene un dialogo de inventario abierto moviendo items manualmente
-        if (_capi.Gui.OpenedGuis.Any(g => g is GuiDialogInventory or GuiDialogBlockEntityInventory && g.IsOpened()))
+        if (HasOpenInventoryDialog())
         {
             CaptureSnapshotOnly(player);
             return;
@@ -75,7 +78,7 @@ public sealed class HotbarRefillMonitor
             if (_previousHotbar.TryGetValue(i, out RefillSlotSnapshot? prev))
             {
                 RefillPlan? plan = HotbarRefillPlanner.FindRefillPlan(prev, current, backpackSnapshots, options);
-                if (plan != null && !_pending.Any(p => p.Plan.TargetHotbarSlotIndex == i))
+                if (plan != null && !HasPendingRefill(i))
                 {
                     long executeAt = nowMs + Math.Max(0, _modSystem.ClientConfig.RefillDelayMs);
                     _pending.Add(new PendingRefill(executeAt, plan));
@@ -119,14 +122,37 @@ public sealed class HotbarRefillMonitor
 
     private List<RefillSlotSnapshot> BuildBackpackSnapshots(IInventory backpack)
     {
-        var list = new List<RefillSlotSnapshot>(backpack.Count);
+        _backpackSnapshots.Clear();
         for (int i = 0; i < backpack.Count; i++)
         {
             ItemSlot? slot = backpack[i];
             if (slot == null || slot is ItemSlotBackpack || !SlotProtectionPolicy.CanSort(slot)) continue;
-            list.Add(CaptureSlot(GlobalConstants.backpackInvClassName, i, slot));
+            _backpackSnapshots.Add(CaptureSlot(GlobalConstants.backpackInvClassName, i, slot));
         }
-        return list;
+        return _backpackSnapshots;
+    }
+
+    private bool HasOpenInventoryDialog()
+    {
+        foreach (GuiDialog dialog in _capi.Gui.OpenedGuis)
+        {
+            if ((dialog is GuiDialogInventory or GuiDialogBlockEntityInventory) && dialog.IsOpened())
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool HasPendingRefill(int hotbarSlotIndex)
+    {
+        foreach (PendingRefill pending in _pending)
+        {
+            if (pending.Plan.TargetHotbarSlotIndex == hotbarSlotIndex) return true;
+        }
+
+        return false;
     }
 
     private RefillSlotSnapshot CaptureSlot(string invClass, int index, ItemSlot slot)
@@ -145,7 +171,7 @@ public sealed class HotbarRefillMonitor
         return new RefillSlotSnapshot(
             invClass,
             index,
-            stack.Collectible.Code.ToString(),
+            FavoritesManager.GetItemKey(stack),
             kind,
             stack.StackSize,
             remDur,

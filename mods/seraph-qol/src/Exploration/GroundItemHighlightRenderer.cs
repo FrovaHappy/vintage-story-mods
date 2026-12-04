@@ -16,6 +16,9 @@ public sealed class GroundItemHighlightRenderer : IRenderer
 {
     private const int MarkerTexSize = 32;
     private const int MaxLabelCacheEntries = 64;
+    private const int ScanIntervalMs = 200;
+
+    private static readonly ActionConsumable<Entity> ItemEntityFilter = static entity => entity is EntityItem;
 
     private readonly ICoreClientAPI _capi;
     private readonly SeraphQoLModSystem _modSystem;
@@ -23,7 +26,11 @@ public sealed class GroundItemHighlightRenderer : IRenderer
     private readonly Dictionary<string, LoadedTexture> _labelTextures = new(StringComparer.Ordinal);
     private readonly LinkedList<string> _labelLru = new();
     private readonly List<GroundItemIndicator> _cachedIndicators = new();
+    private readonly List<GroundItemCandidate> _candidates = new();
     private readonly GroundHighlightVisibilityState _visibilityState = new();
+    private readonly Vec3d _projectionPoint = new(0, 0, 0);
+    private readonly Vec4f _markerTint = new(0, 0, 0, 0);
+    private readonly Vec4f _labelTint = new(0, 0, 0, 0);
 
     private long _lastScanMs;
     private long _lastScanPerfLogMs;
@@ -83,7 +90,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
 
         if (!active) return;
 
-        if (nowMs - _lastScanMs >= 100)
+        if (nowMs - _lastScanMs >= ScanIntervalMs)
         {
             _lastScanMs = nowMs;
             RefreshCandidates(cfg, nowMs);
@@ -109,8 +116,9 @@ public sealed class GroundItemHighlightRenderer : IRenderer
         foreach (GroundItemIndicator ind in _cachedIndicators)
         {
             projectedCount++;
+            _projectionPoint.Set(ind.WorldX, ind.WorldY, ind.WorldZ);
             Vec3d projected = MatrixToolsd.Project(
-                new Vec3d(ind.WorldX, ind.WorldY, ind.WorldZ),
+                _projectionPoint,
                 projMat,
                 viewMat,
                 fw,
@@ -123,6 +131,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
 
             if (screenX < -40 || screenX > fw + 40 || screenY < -40 || screenY > fh + 40) continue;
 
+            _markerTint.Set(0.92f, 0.72f, 0.48f, ind.Alpha);
             _capi.Render.Render2DTexturePremultipliedAlpha(
                 _markerTexture.TextureId,
                 screenX,
@@ -130,7 +139,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
                 markerSize,
                 markerSize,
                 50f,
-                new Vec4f(0.92f, 0.72f, 0.48f, ind.Alpha));
+                _markerTint);
             drawnCount++;
 
             if (ind.ShowLabel)
@@ -140,6 +149,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
                 {
                     float lx = (float)projected.X - (labelTex.Width * 0.5f);
                     float ly = screenY - labelTex.Height - 2f;
+                    _labelTint.Set(1f, 1f, 1f, ind.Alpha);
                     _capi.Render.Render2DTexturePremultipliedAlpha(
                         labelTex.TextureId,
                         lx,
@@ -147,7 +157,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
                         labelTex.Width,
                         labelTex.Height,
                         51f,
-                        new Vec4f(1f, 1f, 1f, ind.Alpha));
+                        _labelTint);
                     drawnLabels++;
                 }
             }
@@ -171,7 +181,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
         int radius = Math.Clamp(cfg.GroundItemHighlightRadius, SeraphQoLClientConfig.MinGroundHighlightRadius, SeraphQoLClientConfig.MaxGroundHighlightRadius);
         Vec3d origin = playerEntity.Pos.XYZ;
         long queryStarted = Stopwatch.GetTimestamp();
-        Entity[] nearby = _capi.World.GetEntitiesAround(origin, radius, radius, e => e is EntityItem);
+        Entity[] nearby = _capi.World.GetEntitiesAround(origin, radius, radius, ItemEntityFilter);
         double queryMs = Stopwatch.GetElapsedTime(queryStarted).TotalMilliseconds;
         if (nearby == null || nearby.Length == 0)
         {
@@ -184,7 +194,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
 
         bool showLabels = cfg.ShowGroundItemNamesOnSneak && (playerEntity.Controls.Sneak || _visibilityState.IsVisible(cfg.EnableGroundItemHighlight, false, false, _capi.World.ElapsedMilliseconds, cfg.GroundItemHighlightDurationSeconds));
         long candidateStarted = Stopwatch.GetTimestamp();
-        var candidates = new List<GroundItemCandidate>(nearby.Length);
+        _candidates.Clear();
 
         foreach (Entity entity in nearby)
         {
@@ -194,7 +204,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
             string displayName = showLabels ? itemEntity.Itemstack.GetName() : string.Empty;
 
             double dist = origin.DistanceTo(itemEntity.Pos.XYZ);
-            candidates.Add(new GroundItemCandidate(
+            _candidates.Add(new GroundItemCandidate(
                 itemEntity.EntityId,
                 itemCode,
                 displayName,
@@ -207,7 +217,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
 
         double candidateMs = Stopwatch.GetElapsedTime(candidateStarted).TotalMilliseconds;
         long plannerStarted = Stopwatch.GetTimestamp();
-        _cachedIndicators.AddRange(GroundItemHighlightPlanner.BuildIndicators(candidates, radius, showLabels));
+        _cachedIndicators.AddRange(GroundItemHighlightPlanner.BuildIndicators(_candidates, radius, showLabels));
         double plannerMs = Stopwatch.GetElapsedTime(plannerStarted).TotalMilliseconds;
 
         LogScanPerformance(
@@ -217,7 +227,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
             candidateMs,
             plannerMs,
             nearby.Length,
-            candidates.Count,
+            _candidates.Count,
             showLabels,
             ModDebug.Enabled ? GC.GetAllocatedBytesForCurrentThread() - allocatedBefore : 0);
     }

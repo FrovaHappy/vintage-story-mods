@@ -105,6 +105,8 @@ public sealed class KnownTradersRegistry
                     offer.StackSize = Math.Max(0, offer.StackSize);
                     offer.Stock = Math.Max(0, offer.Stock);
                     offer.PriceGears = Math.Max(0, offer.PriceGears);
+                    offer.RawUnitPrice = NormalizeFinite(offer.RawUnitPrice);
+                    if (offer.RawUnitPrice < 0) offer.RawUnitPrice = 0;
                     offer.StackBytes = LimitStackBytes(offer.StackBytes);
                 }
 

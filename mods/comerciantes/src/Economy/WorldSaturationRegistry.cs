@@ -14,6 +14,7 @@ public sealed class TraderSaturationState
 
 internal sealed class WorldSaturationSnapshot
 {
+    public int SchemaVersion { get; set; }
     public Dictionary<long, TraderSaturationState> Traders { get; set; } = new();
     public Dictionary<string, double> GlobalVolumes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public double GlobalLastUpdatedTotalDays { get; set; }
@@ -26,6 +27,7 @@ internal sealed class WorldSaturationSnapshot
 public sealed class WorldSaturationRegistry
 {
     private const string SaveKey = "tradersoverhaul_world_saturation";
+    private const int CurrentSchemaVersion = 2;
 
     private Dictionary<long, TraderSaturationState> _traders = new();
     private Dictionary<string, double> _globalVolumes = new(StringComparer.OrdinalIgnoreCase);
@@ -55,6 +57,7 @@ public sealed class WorldSaturationRegistry
     {
         var snapshot = new WorldSaturationSnapshot
         {
+            SchemaVersion = CurrentSchemaVersion,
             Traders = _traders,
             GlobalVolumes = _globalVolumes,
             GlobalLastUpdatedTotalDays = _globalLastUpdatedTotalDays
@@ -73,6 +76,14 @@ public sealed class WorldSaturationRegistry
             JObject obj = JObject.Parse(json);
             if (obj.ContainsKey(nameof(WorldSaturationSnapshot.Traders)) || obj.ContainsKey(nameof(WorldSaturationSnapshot.GlobalVolumes)))
             {
+                int schemaVersion = obj.Value<int?>(nameof(WorldSaturationSnapshot.SchemaVersion)) ?? 0;
+                if (schemaVersion < CurrentSchemaVersion)
+                {
+                    // Group keys changed the meaning of saved volume entries: start clean.
+                    ResetState();
+                    return;
+                }
+
                 WorldSaturationSnapshot? snapshot = obj.ToObject<WorldSaturationSnapshot>();
                 if (snapshot != null)
                 {

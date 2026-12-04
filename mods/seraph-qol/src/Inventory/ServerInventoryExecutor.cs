@@ -1442,11 +1442,19 @@ public sealed class ServerInventoryExecutor
         BlockPos min = center.AddCopy(-radius, -radius, -radius);
         BlockPos max = center.AddCopy(radius, radius, radius);
         var containers = new List<BlockEntityContainer>();
+        var allowedByBlockId = new Dictionary<int, bool>();
 
         world.BlockAccessor.WalkBlocks(min, max, (block, x, y, z) =>
         {
-            string? code = block?.Code?.ToString();
-            if (!ContainerWhitelistPolicy.IsAllowed(code, policy)) return;
+            if (block == null) return;
+
+            if (!allowedByBlockId.TryGetValue(block.Id, out bool allowed))
+            {
+                allowed = ContainerWhitelistPolicy.IsAllowed(block.Code?.ToString(), policy);
+                allowedByBlockId[block.Id] = allowed;
+            }
+
+            if (!allowed) return;
 
             BlockPos pos = new(x, y, z, center.dimension);
             if (excludePos != null && pos.Equals(excludePos)) return;

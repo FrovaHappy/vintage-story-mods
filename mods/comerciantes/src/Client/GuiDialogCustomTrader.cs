@@ -591,28 +591,36 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
     {
         SellSlotValuationEntry? q = _sellQuotes.FirstOrDefault(x => x.SellSlotIndex == slotIndex);
         if (q == null) return string.Empty;
+
+        var capLines = new List<string>(2);
+        if (q.MaxUnits > 0)
+        {
+            capLines.Add(ComerciantesLang.Get("tooltip-sell-units", q.SaturationUnits, q.MaxUnits));
+        }
+        if (q.VolumeCapGev > 0)
+        {
+            capLines.Add(ComerciantesLang.Get(
+                "tooltip-sell-gew",
+                $"{q.SaturationVolumeGev:0.#}",
+                $"{q.VolumeCapGev:0.#}",
+                $"{q.CapWindowDays:0.#}"));
+        }
+
+        string capText = capLines.Count > 0 ? $"\n{string.Join('\n', capLines)}" : string.Empty;
         if (!q.IsTradeable)
         {
-            return ComerciantesLang.Get(q.IsOverstocked ? "tooltip-sell-overstocked" : "tooltip-sell-untradeable");
+            string status = q.IsUnitCapped || q.IsVolumeCapped
+                ? ComerciantesLang.Get("tooltip-sell-cap-reached")
+                : ComerciantesLang.Get(q.IsOverstocked ? "tooltip-sell-overstocked" : "tooltip-sell-untradeable");
+            return $"{status}{capText}";
         }
 
         int lotSize = Math.Max(1, q.CurrentLotSize);
-        string arrow = SystemUITheme.FormatTrend(q.DeltaPct, spaced: true, includeNeutralPct: false);
         string payoutLine = q.TotalPayoutGears > 0
             ? ComerciantesLang.Get("tooltip-sell-payout", q.TotalPayoutGears, q.ConsumedUnits, q.QuantityInSlot)
             : ComerciantesLang.Get("tooltip-sell-missing", Math.Max(1, lotSize - q.QuantityInSlot), q.LotGearPayout);
 
-        return ComerciantesLang.Get(
-            "tooltip-sell-details",
-            $"{q.BaseValue:0.###}",
-            $"{q.AffinityMod:0.##}",
-            $"{q.DemandMod:0.##}",
-            $"{q.SaturationMod:0.##}",
-            $"{(1.0 - q.SaturationMod) * 100:0}",
-            lotSize,
-            q.LotGearPayout,
-            arrow,
-            payoutLine);
+        return $"{payoutLine}{capText}";
     }
 
     private bool IsBuyOfferOutOfStock(int index)

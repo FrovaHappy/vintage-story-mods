@@ -10,12 +10,12 @@ using Vintagestory.GameContent;
 namespace SeraphQoL.Visuals;
 
 /// <summary>
-/// Evalua y renderiza barras compactas de estado sobre slots usando texturas Cairo premultiplicadas:
-/// omite herramientas que ya muestran durabilidad nativa, ubica liquidos al centro y el resto arriba.
+/// Evalua y renderiza rellenos de estado a toda la altura del slot usando texturas Cairo premultiplicadas:
+/// omite herramientas que ya muestran durabilidad nativa y dibuja todos los indicadores por detras del item.
 /// </summary>
 public sealed class SlotIndicatorRenderer : IDisposable
 {
-    private const double CacheWindowMs = 180;
+    private const double CacheWindowMs = 500;
     private static readonly FieldInfo? NvgCapacityField =
         AccessTools.Field(typeof(ItemNightvisiondevice), "fuelHoursCapacity");
 
@@ -25,7 +25,6 @@ public sealed class SlotIndicatorRenderer : IDisposable
 
     private LoadedTexture _whiteTex;
     private bool _texLoaded;
-    private PendingSlotDraw _pending;
 
     public SlotIndicatorRenderer(ICoreClientAPI capi, SeraphQoLModSystem modSystem)
     {
@@ -36,8 +35,6 @@ public sealed class SlotIndicatorRenderer : IDisposable
 
     public void RenderBeforeItem(IRenderAPI render, ItemSlot slot, double centerX, double centerY, float itemSize)
     {
-        _pending = default;
-
         SeraphQoLClientConfig cfg = _modSystem.ClientConfig;
         if (!cfg.EnableSlotIndicators || slot.Empty || slot.Itemstack?.Collectible == null || _capi.World == null)
         {
@@ -68,75 +65,26 @@ public sealed class SlotIndicatorRenderer : IDisposable
         float left = slotBounds != null ? (float)slotBounds.renderX : (float)(centerX - (slotW * 0.5));
         float top = slotBounds != null ? (float)slotBounds.renderY : (float)(centerY - (slotH * 0.5));
 
-        // Indicadores que van por detras del item (frescura de alimentos, liquidos) ocupando todo el slot
-        if (res.BarPosition == SlotBarPosition.Background)
-        {
-            float fillH = Math.Clamp(slotH * res.FillRatio, 1f, slotH);
-            float barY = top + slotH - fillH;
+        // Todos los indicadores van por detras del item y ocupan todo el ancho del slot
+        float fillH = Math.Clamp(slotH * res.FillRatio, 1f, slotH);
+        float fillY = top + slotH - fillH;
 
-            float alpha = 0.88f;
-            if (res.IsUrgent)
-            {
-                double ms = _capi.World?.ElapsedMilliseconds ?? 0;
-                alpha = (float)(0.60 + (0.28 * Math.Sin((ms % 1200) / 1200.0 * Math.PI * 2.0)));
-            }
-
-            render.GLDisableDepthTest();
-            render.Render2DTexturePremultipliedAlpha(
-                _whiteTex.TextureId,
-                left,
-                barY,
-                slotW,
-                fillH,
-                40f,
-                ResolvePremultipliedColor(res, alpha));
-            render.GLEnableDepthTest();
-            return;
-        }
-
-        _pending = new PendingSlotDraw(true, res, left, top, slotW);
-    }
-
-    public void RenderAfterScissor(IRenderAPI render)
-    {
-        PendingSlotDraw draw = _pending;
-        _pending = default;
-
-        if (!draw.Active || _whiteTex.TextureId <= 0) return;
-
-        float padX = (float)GuiElement.scaled(4.5);
-        float barH = (float)Math.Max(2.5, GuiElement.scaled(3.2));
-        float totalW = Math.Max(6f, draw.Size - (padX * 2f));
-        float barX = draw.Left + padX;
-        float barY = draw.Result.BarPosition == SlotBarPosition.Middle
-            ? draw.Top + (draw.Size * 0.5f) - (barH * 0.5f)
-            : draw.Top + (float)GuiElement.scaled(3.0);
-
-        float alpha = 0.96f;
-        if (draw.Result.IsMolten || draw.Result.IsUrgent)
+        float alpha = 0.88f;
+        if (res.IsMolten || res.IsUrgent)
         {
             double ms = _capi.World?.ElapsedMilliseconds ?? 0;
-            alpha = (float)(0.68 + (0.30 * Math.Sin((ms % 1200) / 1200.0 * Math.PI * 2.0)));
+            alpha = (float)(0.60 + (0.28 * Math.Sin((ms % 1200) / 1200.0 * Math.PI * 2.0)));
         }
 
         render.GLDisableDepthTest();
         render.Render2DTexturePremultipliedAlpha(
             _whiteTex.TextureId,
-            barX,
-            barY,
-            totalW,
-            barH,
-            245f,
-            Premultiply(0.06f, 0.05f, 0.04f, 0.82f));
-
-        render.Render2DTexturePremultipliedAlpha(
-            _whiteTex.TextureId,
-            barX,
-            barY,
-            Math.Max(2f, totalW * draw.Result.FillRatio),
-            barH,
-            246f,
-            ResolvePremultipliedColor(draw.Result, alpha));
+            left,
+            fillY,
+            slotW,
+            fillH,
+            40f,
+            ResolvePremultipliedColor(res, alpha));
         render.GLEnableDepthTest();
     }
 
@@ -269,19 +217,16 @@ public sealed class SlotIndicatorRenderer : IDisposable
             }
         }
 
-        // Omitir herramientas/armas/armaduras que ya muestran la barra de durabilidad nativa de Vintage Story
+        // Incluye herramientas, armas y armaduras; la barra nativa se oculta para dejar solo el relleno de fondo
         float? durabilityRemaining = null;
-        if (!col.ShouldDisplayItemDamage(stack))
+        int maxDur = col.GetMaxDurability(stack);
+        if (maxDur > 0)
         {
-            int maxDur = col.GetMaxDurability(stack);
-            if (maxDur > 0)
-            {
-                durabilityRemaining = Math.Clamp((float)col.GetRemainingDurability(stack) / maxDur, 0f, 1f);
-            }
-            else if (stack.Attributes?.HasAttribute("condition") == true)
-            {
-                durabilityRemaining = Math.Clamp(stack.Attributes.GetFloat("condition", 1f), 0f, 1f);
-            }
+            durabilityRemaining = Math.Clamp((float)col.GetRemainingDurability(stack) / maxDur, 0f, 1f);
+        }
+        else if (stack.Attributes?.HasAttribute("condition") == true)
+        {
+            durabilityRemaining = Math.Clamp(stack.Attributes.GetFloat("condition", 1f), 0f, 1f);
         }
 
         return new SlotIndicatorInput(
@@ -349,5 +294,4 @@ public sealed class SlotIndicatorRenderer : IDisposable
     public void Dispose() => _whiteTex.Dispose();
 
     private readonly record struct CachedSlotEval(int CollectibleId, int StackSize, long TimestampMs, SlotIndicatorInput Input);
-    private readonly record struct PendingSlotDraw(bool Active, SlotIndicatorResult Result, float Left, float Top, float Size);
 }

@@ -6,7 +6,10 @@ namespace Comerciantes.Tests;
 
 public sealed class PriceCalculatorTests
 {
-    private static (PriceCalculator Calc, WorldSaturationRegistry Sat) CreateCalculator()
+    private static (PriceCalculator Calc, WorldSaturationRegistry Sat) CreateCalculator(
+        SaturationGroupRegistry? groups = null,
+        SaturationCapRegistry? caps = null,
+        SaturationCapLedger? capLedger = null)
     {
         var val = new ItemValuationRegistry();
         val.ApplyExplicitConfig(TestRepoPaths.LoadItemValuesFile());
@@ -15,7 +18,7 @@ public sealed class PriceCalculatorTests
         aff.Load(TestRepoPaths.LoadTraderAffinitiesFile());
 
         var sat = new WorldSaturationRegistry();
-        return (new PriceCalculator(val, aff, sat), sat);
+        return (new PriceCalculator(val, aff, sat, groups, caps, capLedger), sat);
     }
 
     [Fact]
@@ -33,7 +36,7 @@ public sealed class PriceCalculatorTests
             traderPos: new BlockPos(0, 100, 0),
             currentTotalDays: 1.0,
             dailyWantedCodes: new HashSet<string>(),
-            traderSellingPrices: new Dictionary<string, int>(),
+            traderSellingPrices: new Dictionary<string, double>(),
             config);
 
         Assert.True(neutralRes.IsTradeable);
@@ -48,7 +51,7 @@ public sealed class PriceCalculatorTests
             traderPos: new BlockPos(0, 100, 0),
             currentTotalDays: 1.0,
             dailyWantedCodes: new HashSet<string>(),
-            traderSellingPrices: new Dictionary<string, int>(),
+            traderSellingPrices: new Dictionary<string, double>(),
             config);
 
         Assert.True(affRes.IsTradeable);
@@ -59,18 +62,28 @@ public sealed class PriceCalculatorTests
     [Fact]
     public void Evaluate_LotExceedingMaxStackSize_IsUntradeable()
     {
-        (PriceCalculator calc, _) = CreateCalculator();
-        var config = new ComerciantesConfig { EconomyMode = EconomyMode.Stingy }; // 0.75x
-        var clay = new TestItem("game:clay-blue", maxStackSize: 64); // 0.015625 * 0.75 => lot > 64
+        (PriceCalculator calc, WorldSaturationRegistry sat) = CreateCalculator();
+        var config = new ComerciantesConfig
+        {
+            EconomyMode = EconomyMode.Balanced,
+            SaturationScope = SaturationScope.LocalOnly,
+            SaturationS50 = 0.01,
+            SaturationCurvePower = 1.0,
+            SaturationMinFloor = 0.01,
+            SaturationMaxUnits = 0
+        };
+        var pos = new BlockPos(0, 100, 0);
+        var clay = new TestItem("game:clay-blue", maxStackSize: 64);
+        sat.RecordSale(1, pos, 1.0, "game:clay-blue", 1000.0, config);
 
         ItemValuationResult res = calc.Evaluate(
             new ItemStack(clay, 1),
             traderEntityId: 1,
             traderArchetype: "commodities",
-            traderPos: new BlockPos(0, 100, 0),
+            traderPos: pos,
             currentTotalDays: 1.0,
             dailyWantedCodes: new HashSet<string>(),
-            traderSellingPrices: new Dictionary<string, int>(),
+            traderSellingPrices: new Dictionary<string, double>(),
             config);
 
         Assert.False(res.IsTradeable);
@@ -94,7 +107,7 @@ public sealed class PriceCalculatorTests
             new BlockPos(0, 100, 0),
             1.0,
             new HashSet<string> { "game:ingot-gold" },
-            new Dictionary<string, int>(),
+            new Dictionary<string, double>(),
             config,
             traderDemandMultiplier: 1.5);
 
@@ -109,7 +122,7 @@ public sealed class PriceCalculatorTests
             new BlockPos(0, 100, 0),
             1.0,
             new HashSet<string> { "game:ingot-gold" },
-            new Dictionary<string, int> { ["game:ingot-gold"] = 5 }, // cap = Floor(5 * 0.80) = 4
+            new Dictionary<string, double> { ["game:ingot-gold"] = 5.0 }, // cap = Floor(5 * 0.80) = 4
             config,
             traderDemandMultiplier: 1.5);
 
@@ -131,7 +144,7 @@ public sealed class PriceCalculatorTests
             new BlockPos(0, 100, 0),
             1.0,
             new HashSet<string>(),
-            new Dictionary<string, int>(),
+            new Dictionary<string, double>(),
             config);
 
         Assert.False(res.IsTradeable);
@@ -146,7 +159,8 @@ public sealed class PriceCalculatorTests
             EconomyMode = EconomyMode.Balanced,
             SaturationS50 = 10.0,
             SaturationCurvePower = 1.0,
-            SaturationMinFloor = 0.20
+            SaturationMinFloor = 0.20,
+            SaturationMaxUnits = 0
         };
 
         var leather = new TestItem("game:leather-normal-plain", maxStackSize: 64); // base=0.5, commodities=1.0 -> 2u = 1 gear
@@ -161,7 +175,7 @@ public sealed class PriceCalculatorTests
             new BlockPos(0, 100, 0),
             1.0,
             new HashSet<string>(),
-            new Dictionary<string, int>(),
+            new Dictionary<string, double>(),
             config,
             1.0,
             simulatedGev);
@@ -181,7 +195,7 @@ public sealed class PriceCalculatorTests
             new BlockPos(0, 100, 0),
             1.0,
             new HashSet<string>(),
-            new Dictionary<string, int>(),
+            new Dictionary<string, double>(),
             config,
             1.0,
             simulatedGev);
@@ -200,7 +214,7 @@ public sealed class PriceCalculatorTests
             new BlockPos(0, 100, 0),
             1.0,
             new HashSet<string>(),
-            new Dictionary<string, int>(),
+            new Dictionary<string, double>(),
             config,
             1.0,
             simulatedGev);
@@ -248,7 +262,7 @@ public sealed class PriceCalculatorTests
             new BlockPos(0, 100, 0),
             1.0,
             new HashSet<string>(),
-            new Dictionary<string, int>(),
+            new Dictionary<string, double>(),
             config);
 
         Assert.True(valid.IsTradeable);
@@ -264,7 +278,7 @@ public sealed class PriceCalculatorTests
             new BlockPos(0, 100, 0),
             1.0,
             new HashSet<string>(),
-            new Dictionary<string, int>(),
+            new Dictionary<string, double>(),
             config);
 
         Assert.False(invalid.IsTradeable);
@@ -286,7 +300,7 @@ public sealed class PriceCalculatorTests
             new BlockPos(0, 100, 0),
             1.0,
             new HashSet<string>(),
-            new Dictionary<string, int>(),
+            new Dictionary<string, double>(),
             config);
 
         Assert.True(leatherRes.IsTradeable);
@@ -301,7 +315,7 @@ public sealed class PriceCalculatorTests
             new BlockPos(0, 100, 0),
             1.0,
             new HashSet<string>(),
-            new Dictionary<string, int>(),
+            new Dictionary<string, double>(),
             config);
 
         Assert.True(lowAffLeather.IsTradeable);
@@ -319,14 +333,15 @@ public sealed class PriceCalculatorTests
             SaturationScope = SaturationScope.LocalOnly,
             SaturationS50 = 10.0,
             SaturationCurvePower = 1.0,
-            SaturationMinFloor = 0.20
+            SaturationMinFloor = 0.20,
+            SaturationMaxUnits = 0
         };
         var pos = new BlockPos(0, 100, 0);
         var feather = new TestItem("game:feather", maxStackSize: 64); // 0.0625 -> 16x = 1 gear
 
         ItemValuationResult baseRes = calc.Evaluate(
             new ItemStack(feather, 1), 1, "commodities", pos, 1.0,
-            new HashSet<string>(), new Dictionary<string, int>(), config);
+            new HashSet<string>(), new Dictionary<string, double>(), config);
         Assert.True(baseRes.IsTradeable);
         Assert.Equal(16, baseRes.MinLotSize);
         Assert.Equal(1, baseRes.LotGearPayout);
@@ -335,7 +350,7 @@ public sealed class PriceCalculatorTests
         sat.RecordSale(1, pos, 1.0, "game:feather", 5.0, config);
         ItemValuationResult midSatRes = calc.Evaluate(
             new ItemStack(feather, 1), 1, "commodities", pos, 1.0,
-            new HashSet<string>(), new Dictionary<string, int>(), config);
+            new HashSet<string>(), new Dictionary<string, double>(), config);
         Assert.True(midSatRes.IsTradeable);
         Assert.Equal(24, midSatRes.MinLotSize);
         Assert.Equal(1, midSatRes.LotGearPayout);
@@ -344,7 +359,7 @@ public sealed class PriceCalculatorTests
         sat.RecordSale(1, pos, 1.0, "game:feather", 25.0, config);
         ItemValuationResult capSatRes = calc.Evaluate(
             new ItemStack(feather, 1), 1, "commodities", pos, 1.0,
-            new HashSet<string>(), new Dictionary<string, int>(), config);
+            new HashSet<string>(), new Dictionary<string, double>(), config);
         Assert.True(capSatRes.IsTradeable);
         Assert.Equal(64, capSatRes.MinLotSize);
         Assert.Equal(1, capSatRes.LotGearPayout);
@@ -353,7 +368,7 @@ public sealed class PriceCalculatorTests
         sat.RecordSale(1, pos, 1.0, "game:feather", 10.0, config);
         ItemValuationResult blockedRes = calc.Evaluate(
             new ItemStack(feather, 1), 1, "commodities", pos, 1.0,
-            new HashSet<string>(), new Dictionary<string, int>(), config);
+            new HashSet<string>(), new Dictionary<string, double>(), config);
         Assert.False(blockedRes.IsTradeable);
     }
 
@@ -367,7 +382,8 @@ public sealed class PriceCalculatorTests
             SaturationScope = SaturationScope.LocalOnly,
             SaturationS50 = 10.0,
             SaturationCurvePower = 1.0,
-            SaturationMinFloor = 0.20
+            SaturationMinFloor = 0.20,
+            SaturationMaxUnits = 0
         };
         var pos = new BlockPos(0, 100, 0);
 
@@ -375,7 +391,7 @@ public sealed class PriceCalculatorTests
         var limited16 = new TestItem("game:quicklime", maxStackSize: 16);
         ItemValuationResult ok16 = calc.Evaluate(
             new ItemStack(limited16, 1), 1, "commodities", pos, 1.0,
-            new HashSet<string>(), new Dictionary<string, int>(), config);
+            new HashSet<string>(), new Dictionary<string, double>(), config);
         Assert.True(ok16.IsTradeable);
         Assert.Equal(16, ok16.MinLotSize);
 
@@ -383,7 +399,7 @@ public sealed class PriceCalculatorTests
         sat.RecordSale(1, pos, 1.0, "game:quicklime", 2.0, config);
         ItemValuationResult blocked16 = calc.Evaluate(
             new ItemStack(limited16, 1), 1, "commodities", pos, 1.0,
-            new HashSet<string>(), new Dictionary<string, int>(), config);
+            new HashSet<string>(), new Dictionary<string, double>(), config);
         Assert.False(blocked16.IsTradeable);
 
         // Oversized stack item (MaxStackSize = 128) requiring > 64 is still capped at 64 -> blocked
@@ -391,7 +407,7 @@ public sealed class PriceCalculatorTests
         sat.RecordSale(1, pos, 1.0, "game:feather", 40.0, config);
         ItemValuationResult blocked64 = calc.Evaluate(
             new ItemStack(oversized, 1), 1, "commodities", pos, 1.0,
-            new HashSet<string>(), new Dictionary<string, int>(), config);
+            new HashSet<string>(), new Dictionary<string, double>(), config);
         Assert.False(blocked64.IsTradeable);
     }
 
@@ -405,14 +421,15 @@ public sealed class PriceCalculatorTests
             SaturationScope = SaturationScope.LocalOnly,
             SaturationS50 = 1.5, // tight S50 so progressive lot steps are visible inside one 64-stack
             SaturationCurvePower = 1.0,
-            SaturationMinFloor = 0.20
+            SaturationMinFloor = 0.20,
+            SaturationMaxUnits = 0
         };
         var pos = new BlockPos(0, 100, 0);
         var feather = new TestItem("game:feather", maxStackSize: 64);
 
         SellSlotValuationEntry entry = calc.EvaluateSellSlot(
             0, new ItemStack(feather, 64), 1, "commodities", pos, 1.0,
-            new HashSet<string>(), new Dictionary<string, int>(), config);
+            new HashSet<string>(), new Dictionary<string, double>(), config);
 
         Assert.True(entry.IsTradeable);
         Assert.Equal(16, entry.CurrentLotSize);
@@ -438,9 +455,9 @@ public sealed class PriceCalculatorTests
         Assert.Equal(10, PriceCalculator.GetEffectiveBuyPrice(10, businessman));
 
         // Sell payout: Stingy < Balanced < Businessman
-        ItemValuationResult stingySell = calc.Evaluate(new ItemStack(goldIngot, 1), 1, "commodities", pos, 1.0, new HashSet<string>(), new Dictionary<string, int>(), stingy);
-        ItemValuationResult balancedSell = calc.Evaluate(new ItemStack(goldIngot, 1), 1, "commodities", pos, 1.0, new HashSet<string>(), new Dictionary<string, int>(), balanced);
-        ItemValuationResult bizSell = calc.Evaluate(new ItemStack(goldIngot, 1), 1, "commodities", pos, 1.0, new HashSet<string>(), new Dictionary<string, int>(), businessman);
+        ItemValuationResult stingySell = calc.Evaluate(new ItemStack(goldIngot, 1), 1, "commodities", pos, 1.0, new HashSet<string>(), new Dictionary<string, double>(), stingy);
+        ItemValuationResult balancedSell = calc.Evaluate(new ItemStack(goldIngot, 1), 1, "commodities", pos, 1.0, new HashSet<string>(), new Dictionary<string, double>(), balanced);
+        ItemValuationResult bizSell = calc.Evaluate(new ItemStack(goldIngot, 1), 1, "commodities", pos, 1.0, new HashSet<string>(), new Dictionary<string, double>(), businessman);
 
         Assert.Equal(3, stingySell.LotGearPayout);
         Assert.Equal(4, balancedSell.LotGearPayout);
@@ -449,7 +466,7 @@ public sealed class PriceCalculatorTests
         // Businessman still respects anti-arbitrage cap (retail=5 * 0.85 = Floor(4.25) = 4)
         ItemValuationResult bizCapped = calc.Evaluate(
             new ItemStack(goldIngot, 1), 1, "commodities", pos, 1.0,
-            new HashSet<string>(), new Dictionary<string, int> { ["game:ingot-gold"] = 5 }, businessman);
+            new HashSet<string>(), new Dictionary<string, double> { ["game:ingot-gold"] = 5.0 }, businessman);
         Assert.Equal(4, bizCapped.LotGearPayout);
     }
 
@@ -463,7 +480,8 @@ public sealed class PriceCalculatorTests
             SaturationScope = SaturationScope.LocalOnly,
             SaturationS50 = 10.0,
             SaturationCurvePower = 1.0,
-            SaturationMinFloor = 0.20
+            SaturationMinFloor = 0.20,
+            SaturationMaxUnits = 0
         };
         var pos = new BlockPos(0, 100, 0);
 
@@ -471,7 +489,7 @@ public sealed class PriceCalculatorTests
         var leather = new TestItem("game:leather-normal-plain", maxStackSize: 64);
         SellSlotValuationEntry leatherEntry = calc.EvaluateSellSlot(
             0, new ItemStack(leather, 12), 1, "commodities", pos, 1.0,
-            new HashSet<string>(), new Dictionary<string, int>(), config);
+            new HashSet<string>(), new Dictionary<string, double>(), config);
         Assert.True(leatherEntry.IsTradeable);
         Assert.Equal(4, leatherEntry.CurrentLotSize);
         Assert.Equal(3, leatherEntry.ConsumedLots);
@@ -481,7 +499,7 @@ public sealed class PriceCalculatorTests
         var dirt = new TestBlock("game:soil-medium-none");
         SellSlotValuationEntry dirtEntry = calc.EvaluateSellSlot(
             1, new ItemStack(dirt, 16), 1, "commodities", pos, 1.0,
-            new HashSet<string>(), new Dictionary<string, int>(), config);
+            new HashSet<string>(), new Dictionary<string, double>(), config);
         Assert.False(dirtEntry.IsTradeable);
         Assert.False(dirtEntry.IsOverstocked);
 
@@ -490,7 +508,7 @@ public sealed class PriceCalculatorTests
         sat.RecordSale(1, pos, 1.0, "game:feather", 40.0, config);
         SellSlotValuationEntry overFeather = calc.EvaluateSellSlot(
             2, new ItemStack(feather, 64), 1, "commodities", pos, 1.0,
-            new HashSet<string>(), new Dictionary<string, int>(), config);
+            new HashSet<string>(), new Dictionary<string, double>(), config);
         Assert.False(overFeather.IsTradeable);
         Assert.True(overFeather.IsOverstocked);
     }
@@ -499,7 +517,7 @@ public sealed class PriceCalculatorTests
     public void Evaluate_Tier3ToolWithMaxSaturation_FallsBelowFloorAndBecomesUntradeable()
     {
         (PriceCalculator calc, WorldSaturationRegistry sat) = CreateCalculator();
-        var config = new ComerciantesConfig(); // default config: SaturationMinFloor = 0.10, S50 = 15.0, CurvePower = 1.6
+        var config = new ComerciantesConfig { SaturationMaxUnits = 0 }; // isolate the price curve from the volume cap
         var pos = new BlockPos(0, 100, 0);
 
         // game:axe-felling-tinbronze has base value 4.0, maxStackSize = 1
@@ -508,7 +526,7 @@ public sealed class PriceCalculatorTests
         var tinAxe = new TestItem("game:axe-felling-tinbronze", maxStackSize: 1);
         ItemValuationResult fresh = calc.Evaluate(
             new ItemStack(tinAxe, 1), 1, "buildmaterials", pos, 1.0,
-            new HashSet<string>(), new Dictionary<string, int>(), config);
+            new HashSet<string>(), new Dictionary<string, double>(), config);
         Assert.True(fresh.IsTradeable);
         Assert.Equal(5, fresh.LotGearPayout);
 
@@ -519,7 +537,7 @@ public sealed class PriceCalculatorTests
         // Because maxStackSize is 1 and unitPrice < 0.50, TryComputeStandardizedLot returns false (untradeable).
         ItemValuationResult saturated = calc.Evaluate(
             new ItemStack(tinAxe, 1), 1, "buildmaterials", pos, 1.0,
-            new HashSet<string>(), new Dictionary<string, int>(), config);
+            new HashSet<string>(), new Dictionary<string, double>(), config);
         Assert.False(saturated.IsTradeable);
         Assert.Equal(0, saturated.LotGearPayout);
 
@@ -529,8 +547,241 @@ public sealed class PriceCalculatorTests
         sat.RecordSale(1, pos, 1.0, "game:pickaxe-copper", 500.0, config);
         ItemValuationResult saturatedPick = calc.Evaluate(
             new ItemStack(copperPick, 1), 1, "survivalgoods", pos, 1.0,
-            new HashSet<string>(), new Dictionary<string, int>(), config);
+            new HashSet<string>(), new Dictionary<string, double>(), config);
         Assert.False(saturatedPick.IsTradeable);
         Assert.Equal(0, saturatedPick.LotGearPayout);
+    }
+
+    [Fact]
+    public void EvaluateSellSlot_UnitsCap_StopsAtMaxUnits()
+    {
+        var caps = new SaturationCapRegistry();
+        caps.ApplyConfigCaps(new Dictionary<string, SaturationCapOverride>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["game:ingot-gold"] = new SaturationCapOverride { MaxUnits = 8, MaxVolumeGev = 0 }
+        });
+        (PriceCalculator calc, _) = CreateCalculator(caps: caps);
+        var config = new ComerciantesConfig
+        {
+            EconomyMode = EconomyMode.Balanced,
+            SaturationScope = SaturationScope.LocalOnly,
+            SaturationS50 = 10.0,
+            SaturationCurvePower = 1.0,
+            SaturationMinFloor = 1.0
+        };
+        var pos = new BlockPos(0, 100, 0);
+        var gold = new TestItem("game:ingot-gold", maxStackSize: 64); // base 4.0, commodities affinity 1.0
+
+        SellSlotValuationEntry entry = calc.EvaluateSellSlot(
+            0, new ItemStack(gold, 64), 1, "commodities", pos, 1.0,
+            new HashSet<string>(), new Dictionary<string, double>(), config);
+
+        Assert.True(entry.IsTradeable);
+        Assert.True(entry.IsUnitCapped);
+        Assert.False(entry.IsVolumeCapped);
+        Assert.Equal(8, entry.ConsumedUnits);
+        Assert.Equal(32, entry.TotalPayoutGears);
+        Assert.Equal(8, entry.SaturationUnits);
+        Assert.Equal(8, entry.MaxUnits);
+        Assert.Equal(0.0, entry.VolumeCapGev, 4);
+    }
+
+    [Fact]
+    public void EvaluateSellSlot_VolumeCap_UsesExplicitGevAndAllowsOneExtraLot()
+    {
+        var caps = new SaturationCapRegistry();
+        caps.ApplyConfigCaps(new Dictionary<string, SaturationCapOverride>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["game:ingot-gold"] = new SaturationCapOverride { MaxUnits = 8, MaxVolumeGev = 18 }
+        });
+        (PriceCalculator calc, _) = CreateCalculator(caps: caps);
+        var config = new ComerciantesConfig
+        {
+            EconomyMode = EconomyMode.Balanced,
+            SaturationScope = SaturationScope.LocalOnly,
+            SaturationS50 = 10.0,
+            SaturationCurvePower = 1.0,
+            SaturationMinFloor = 1.0
+        };
+        var pos = new BlockPos(0, 100, 0);
+        var gold = new TestItem("game:ingot-gold", maxStackSize: 64);
+
+        SellSlotValuationEntry entry = calc.EvaluateSellSlot(
+            0, new ItemStack(gold, 64), 1, "commodities", pos, 1.0,
+            new HashSet<string>(), new Dictionary<string, double>(), config);
+
+        Assert.True(entry.IsTradeable);
+        Assert.True(entry.IsVolumeCapped);
+        Assert.False(entry.IsUnitCapped);
+        Assert.Equal(5, entry.ConsumedUnits);
+        Assert.Equal(20, entry.TotalPayoutGears);
+        Assert.Equal(18.0, entry.VolumeCapGev, 4);
+        Assert.Equal(20.0, entry.SaturationVolumeGev, 4);
+    }
+
+    [Fact]
+    public void EvaluateSellSlot_AutoGevUsesBaseValueUnitsAndSellMultiplier()
+    {
+        (PriceCalculator calc, _) = CreateCalculator();
+        var config = new ComerciantesConfig
+        {
+            EconomyMode = EconomyMode.Stingy, // sell x0.75
+            SaturationScope = SaturationScope.LocalOnly,
+            SaturationS50 = 10.0,
+            SaturationCurvePower = 1.0,
+            SaturationMinFloor = 1.0,
+            SaturationMaxUnits = 8
+        };
+        var pos = new BlockPos(0, 100, 0);
+        var gold = new TestItem("game:ingot-gold", maxStackSize: 64); // base 4.0
+
+        SellSlotValuationEntry entry = calc.EvaluateSellSlot(
+            0, new ItemStack(gold, 64), 1, "commodities", pos, 1.0,
+            new HashSet<string>(), new Dictionary<string, double>(), config);
+
+        // Auto GEV = 4 * 8 * 0.75 = 24; 6 units reach it before the 8-unit cap.
+        Assert.True(entry.IsTradeable);
+        Assert.True(entry.IsVolumeCapped);
+        Assert.False(entry.IsUnitCapped);
+        Assert.Equal(6, entry.ConsumedUnits);
+        Assert.Equal(24.0, entry.VolumeCapGev, 4);
+        Assert.Equal(24.0, entry.SaturationVolumeGev, 4);
+        Assert.Equal(18, entry.TotalPayoutGears); // 24 base * 0.75
+    }
+
+    [Fact]
+    public void EvaluateSellSlot_UnitCap_AllowsOneExtraLotWhenCrossing()
+    {
+        var caps = new SaturationCapRegistry();
+        caps.ApplyConfigCaps(new Dictionary<string, SaturationCapOverride>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["game:leather-normal-plain"] = new SaturationCapOverride { MaxUnits = 2, MaxVolumeGev = 0 }
+        });
+        (PriceCalculator calc, _) = CreateCalculator(caps: caps);
+        var config = new ComerciantesConfig
+        {
+            EconomyMode = EconomyMode.Balanced,
+            SaturationScope = SaturationScope.LocalOnly,
+            SaturationS50 = 10.0,
+            SaturationCurvePower = 1.0,
+            SaturationMinFloor = 1.0
+        };
+        var pos = new BlockPos(0, 100, 0);
+        var leather = new TestItem("game:leather-normal-plain", maxStackSize: 64);
+
+        SellSlotValuationEntry entry = calc.EvaluateSellSlot(
+            0, new ItemStack(leather, 12), 1, "commodities", pos, 1.0,
+            new HashSet<string>(), new Dictionary<string, double>(), config);
+
+        Assert.True(entry.IsTradeable);
+        Assert.True(entry.IsUnitCapped);
+        Assert.Equal(4, entry.ConsumedUnits);
+        Assert.Equal(4, entry.SaturationUnits);
+        Assert.Equal(2, entry.MaxUnits);
+    }
+
+    [Fact]
+    public void Evaluate_SaturationGroups_SharePriceSaturationAcrossItems()
+    {
+        var groups = new SaturationGroupRegistry();
+        groups.ApplyConfigGroups(new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["ingots"] = ["game:ingot-*"]
+        });
+        (PriceCalculator calc, WorldSaturationRegistry sat) = CreateCalculator(groups);
+        var config = new ComerciantesConfig
+        {
+            EconomyMode = EconomyMode.Balanced,
+            SaturationScope = SaturationScope.LocalOnly,
+            SaturationS50 = 10.0,
+            SaturationCurvePower = 1.0,
+            SaturationMinFloor = 0.10,
+            SaturationMaxUnits = 0
+        };
+        var pos = new BlockPos(0, 100, 0);
+        var gold = new TestItem("game:ingot-gold", maxStackSize: 64);
+        var silver = new TestItem("game:ingot-silver", maxStackSize: 64);
+
+        sat.RecordSale(1, pos, 1.0, "group:ingots", 20.0, config);
+
+        ItemValuationResult goldResult = calc.Evaluate(
+            new ItemStack(gold, 1), 1, "commodities", pos, 1.0,
+            new HashSet<string>(), new Dictionary<string, double>(), config);
+        ItemValuationResult silverResult = calc.Evaluate(
+            new ItemStack(silver, 1), 1, "commodities", pos, 1.0,
+            new HashSet<string>(), new Dictionary<string, double>(), config);
+
+        Assert.True(goldResult.SaturationMod < 1.0);
+        Assert.True(silverResult.SaturationMod < 1.0);
+        Assert.False(goldResult.IsVolumeCapped);
+        Assert.False(silverResult.IsVolumeCapped);
+    }
+
+    [Fact]
+    public void Evaluate_SellMultiplier_IsCappedByEffectiveBuyPrice()
+    {
+        (PriceCalculator calc, _) = CreateCalculator();
+        var pos = new BlockPos(0, 100, 0);
+        var gold = new TestItem("game:ingot-gold", maxStackSize: 64);
+
+        var cheapBuy = new ComerciantesConfig
+        {
+            EconomyMode = EconomyMode.Balanced,
+            BuyPriceMultiplier = 1.0,
+            SellPayoutMultiplier = 5.0,
+            AntiArbitrageCapFactor = 0.85,
+            SaturationMaxUnits = 0
+        };
+        ItemValuationResult capped = calc.Evaluate(
+            new ItemStack(gold, 1), 1, "commodities", pos, 1.0,
+            new HashSet<string>(),
+            new Dictionary<string, double> { ["game:ingot-gold"] = 5.0 },
+            cheapBuy);
+
+        // Base payout 4 * 5 = 20; effective buy 5 * 0.85 = 4.25 -> cap 4.
+        Assert.Equal(4, capped.LotGearPayout);
+
+        var expensiveBuy = new ComerciantesConfig
+        {
+            EconomyMode = EconomyMode.Balanced,
+            BuyPriceMultiplier = 5.0,
+            SellPayoutMultiplier = 5.0,
+            AntiArbitrageCapFactor = 0.85,
+            SaturationMaxUnits = 0
+        };
+        ItemValuationResult allowed = calc.Evaluate(
+            new ItemStack(gold, 1), 1, "commodities", pos, 1.0,
+            new HashSet<string>(),
+            new Dictionary<string, double> { ["game:ingot-gold"] = 5.0 },
+            expensiveBuy);
+
+        // Base payout 4 * 5 = 20; effective buy 25 * 0.85 = 21.25 -> 20 is allowed.
+        Assert.Equal(20, allowed.LotGearPayout);
+    }
+
+    [Fact]
+    public void EvaluateSellSlot_SellMultiplier_AppliesToTotalSlot()
+    {
+        (PriceCalculator calc, _) = CreateCalculator();
+        var config = new ComerciantesConfig
+        {
+            EconomyMode = EconomyMode.Balanced,
+            SellPayoutMultiplier = 5.0,
+            SaturationScope = SaturationScope.LocalOnly,
+            SaturationS50 = 10.0,
+            SaturationCurvePower = 1.0,
+            SaturationMinFloor = 0.20,
+            SaturationMaxUnits = 0
+        };
+        var pos = new BlockPos(0, 100, 0);
+        var leather = new TestItem("game:leather-normal-plain", maxStackSize: 64);
+
+        SellSlotValuationEntry entry = calc.EvaluateSellSlot(
+            0, new ItemStack(leather, 12), 1, "commodities", pos, 1.0,
+            new HashSet<string>(), new Dictionary<string, double>(), config);
+
+        Assert.True(entry.IsTradeable);
+        Assert.Equal(12, entry.ConsumedUnits);
+        Assert.Equal(20, entry.TotalPayoutGears); // 4 base * 5
     }
 }

@@ -26,7 +26,6 @@ public sealed class VisualIndicatorsTests
         Assert.Equal(SlotIndicatorKind.Freshness, perish.Kind);
         Assert.Equal(0.25f, perish.FillRatio, 3);
         Assert.True(perish.IsUrgent);
-        Assert.Equal(SlotBarPosition.Background, perish.BarPosition);
 
         SlotIndicatorResult crucible = SlotIndicatorPlanner.Evaluate(
             new SlotIndicatorInput(
@@ -59,7 +58,6 @@ public sealed class VisualIndicatorsTests
             opts with { ShowFreshness = false });
 
         Assert.Equal(SlotIndicatorKind.Durability, disabledFreshness.Kind);
-        Assert.Equal(SlotBarPosition.Top, disabledFreshness.BarPosition);
 
         SlotIndicatorResult liquid = SlotIndicatorPlanner.Evaluate(
             new SlotIndicatorInput(
@@ -75,7 +73,6 @@ public sealed class VisualIndicatorsTests
             opts);
 
         Assert.Equal(SlotIndicatorKind.LiquidVolume, liquid.Kind);
-        Assert.Equal(SlotBarPosition.Background, liquid.BarPosition);
     }
 
     [Fact]

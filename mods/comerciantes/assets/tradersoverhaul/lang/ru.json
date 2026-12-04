@@ -1,12 +1,9 @@
 {
   "hotkey-directory": "Справочник известных торговцев",
-
   "trader-default-name": "Торговец",
-
   "mode-stingy": "Скупой",
   "mode-balanced": "Сбалансированный",
   "mode-businessman": "Дельцы",
-
   "archetype-survivalgoods": "Товары выживания",
   "archetype-agriculture": "Фермерские товары",
   "archetype-artisan": "Ремесленные товары",
@@ -16,7 +13,6 @@
   "archetype-furniture": "Мебель",
   "archetype-luxuries": "Предметы роскоши",
   "archetype-treasurehunter": "Охотник за сокровищами",
-
   "gui-trade-title-fallback": "Traders Overhaul",
   "gui-trade-loading": "Загрузка данных торговца...",
   "gui-trade-btn-directory": "Торговцы (K)",
@@ -39,10 +35,8 @@
   "gui-trade-balance-buy": "Покупка ",
   "gui-trade-balance-sell": "Продажа ",
   "gui-trade-balance-net": "Итого: ",
-
   "tooltip-sell-untradeable": "Оценка: этот предмет здесь не имеет цены.",
   "tooltip-sell-overstocked": "Оценка: переизбыток из-за недавнего насыщения.",
-  "tooltip-sell-details": "Базовая цена: {0} шест./шт.\nСимпатия торговца: x{1}\nСпрос дня: x{2}\nТекущее насыщение: x{3} (штраф {4}%)\nКурс в слоте: {5} шт. → {6} шест. ({7})\n{8}",
   "tooltip-sell-payout": "Ожидаемая выплата: +{0} шест. (спишется {1} из {2})",
   "tooltip-sell-missing": "Нужно ещё {0} шт. для {1} шест.",
   "tooltip-buy-price": "Цена: {0} шест. (x{1})\n{2}",
@@ -54,7 +48,6 @@
   "tooltip-wanted-trade": "Оплата: {0} ({1})\nТекущее насыщение: {2}%",
   "tooltip-inv-base-lot": "Оценочная базовая стоимость: {0}x → {1} шест.",
   "tooltip-inv-base-single": "Оценочная базовая стоимость: ~{0} шест.",
-
   "gui-dir-title": "Глобальный справочник известных торговцев",
   "gui-dir-header-refresh": "Обновление: ",
   "gui-dir-mode-live": "Вживую",
@@ -83,7 +76,6 @@
   "tooltip-dir-stock": "Запас: {0}",
   "tooltip-dir-out-of-stock": "НЕТ В НАЛИЧИИ",
   "tooltip-dir-wanted": "Лучшая награда: {0} ({1})\nВидимое насыщение: {2}%",
-
   "msg-trader-not-found": "Торговец не найден.",
   "msg-too-far": "Подойдите ближе к торговцу.",
   "msg-invalid-offer": "Недействительное предложение покупки.",
@@ -92,10 +84,9 @@
   "msg-player-not-enough-gears": "Не хватает шестерёнок (нужно {0} шест.).",
   "msg-trader-not-enough-gears": "У торговца недостаточно шестерёнок ({0} шест.).",
   "msg-trade-success": "Сделка завершена (Покупка: {0} шест. | Продажа: +{1} шест.).",
-
   "config-section-economy": "Режим экономики и справочник",
   "config-economy-mode": "Режим экономики",
-  "config-economy-mode-comment": "Stingy = Скупой (продают +25%, платят -25%); Balanced = Сбалансированный (100%); Businessman = Дельцы (продают 100%, платят +20% только при продаже)",
+  "config-economy-mode-comment": "Пресет множителей покупки/продажи. Stingy = покупка ×1.25, продажа ×0.75; Balanced = ×1.0/×1.0; Businessman = покупка ×1.0, продажа ×1.2; Custom = ручные значения.",
   "config-directory-sync-mode": "Синхронизация справочника",
   "config-directory-sync-mode-comment": "LastVisitedSnapshot = состояние последнего визита; LiveKnownTraders = обновление ротаций в реальном времени",
   "config-enable-instant-trade": "Мгновенная торговля (Осмотреть)",
@@ -105,7 +96,6 @@
   "config-section-debug": "Отладка и диагностика",
   "config-enable-debug-logging": "Отладочные логи в игре",
   "config-enable-debug-logging-comment": "Выводит расчёты оценки, насыщения и ротации в чат и лог игры",
-
   "config-section-saturation": "Насыщение (анти-фарм)",
   "config-saturation-scope": "Область насыщения",
   "config-saturation-scope-comment": "LocalOnly = только этот торговец; NearbyPartial = частичное распространение на ближайших; Global = весь мир",
@@ -121,7 +111,6 @@
   "config-saturation-min-floor-comment": "Минимальный множитель, до которого может упасть цена насыщенного товара (0.10 = 10%)",
   "config-saturation-recovery-per-day": "Восстановление за день (GEV/день)",
   "config-saturation-recovery-per-day-comment": "Количество насыщения, снимаемое за каждый прошедший игровой день",
-
   "config-section-rules": "Правила наград и торговли",
   "config-daily-demand-min-pct": "Минимальный бонус торговца (%)",
   "config-daily-demand-min-pct-comment": "Минимальный процент дополнительной награды за востребованные предметы (20%)",
@@ -132,5 +121,17 @@
   "config-anti-arbitrage-cap-factor": "Потолок анти-арбитража",
   "config-anti-arbitrage-cap-factor-comment": "Максимальная доля собственной цены продажи, которую торговец заплатит за выкуп этого предмета",
   "config-max-physical-trade-distance": "Макс. дистанция торговли (блоки)",
-  "config-max-physical-trade-distance-comment": "Максимально допустимое расстояние до торговца для совершения сделки"
+  "config-max-physical-trade-distance-comment": "Максимально допустимое расстояние до торговца для совершения сделки",
+  "mode-custom": "Пользовательский",
+  "config-buy-price-multiplier": "Множитель цены покупки",
+  "config-buy-price-multiplier-comment": "Множитель цены, которую платит игрок при покупке у торговца (1.0 = обычно, 5.0 = наценка 500 %).",
+  "config-sell-payout-multiplier": "Множитель выплаты за продажу",
+  "config-sell-payout-multiplier-comment": "Множитель итоговой выплаты, которую получает игрок при продаже (1.0 = обычно, 5.0 = ×5).",
+  "config-saturation-max-units": "Макс. единиц на предмет",
+  "config-saturation-max-units-comment": "Лимит единиц на торговца до переопределений (0-20). 0 = без лимита.",
+  "config-saturation-cap-window-days": "Окно лимитов (дни)",
+  "config-saturation-cap-window-days-comment": "Скользящее окно для лимитов единиц и GEV.",
+  "tooltip-sell-units": "Продано здесь: {0}/{1}",
+  "tooltip-sell-gew": "Мировой GEV: {0}/{1} (последние {2} дн.)",
+  "tooltip-sell-cap-reached": "Оценка: достигнут лимит продаж."
 }

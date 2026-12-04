@@ -176,6 +176,29 @@ public sealed class WorldSaturationRegistryTests
     }
 
     [Fact]
+    public void ImportStateJson_ResetsOldSnapshotSchema()
+    {
+        const string oldSnapshotJson = """
+            {
+              "Traders": {
+                "7": {
+                  "LastPos": { "X": 1, "Y": 64, "Z": 2 },
+                  "LastUpdatedTotalDays": 4.0,
+                  "VolumesByGroup": { "game:charcoal": 18.0 }
+                }
+              },
+              "GlobalVolumes": {}
+            }
+            """;
+
+        var restored = new WorldSaturationRegistry();
+        restored.ImportStateJson(oldSnapshotJson);
+
+        var cfg = new ComerciantesConfig { SaturationScope = SaturationScope.LocalOnly };
+        Assert.Equal(0.0, restored.GetCurrentVolume(7, new BlockPos(1, 64, 2), 4.0, "game:charcoal", cfg), 4);
+    }
+
+    [Fact]
     public void ImportStateJson_MalformedData_LeavesEmptyRegistry()
     {
         var registry = new WorldSaturationRegistry();

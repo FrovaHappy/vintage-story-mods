@@ -12,7 +12,9 @@ namespace SeraphQoL.Visuals;
 /// </summary>
 public sealed class BeehiveAlertRenderer : IRenderer
 {
-    private const int ScanIntervalMs = 750;
+    private const int ScanIntervalMs = 1500;
+    private const int StationaryScanIntervalMs = 3000;
+    private const int MovementRefreshDistanceBlocks = 4;
     private const int DistanceRefreshIntervalMs = 150;
     private const string IconAssetPath = "textures/icons/beehive.svg";
 
@@ -26,6 +28,7 @@ public sealed class BeehiveAlertRenderer : IRenderer
     private LoadedTexture _pulseTexture;
     private LoadedTexture _distanceTexture;
     private long _lastScanMs;
+    private BlockPos? _lastScanCenter;
     private long _lastDistanceRefreshMs;
     private int _lastDistance = -1;
     private string _lastDistanceStyle = string.Empty;
@@ -48,6 +51,7 @@ public sealed class BeehiveAlertRenderer : IRenderer
         _animator.Reset();
         _hives.Clear();
         _lastScanMs = 0;
+        _lastScanCenter = null;
         _lastDistanceRefreshMs = 0;
         _lastDistance = -1;
         _lastDistanceStyle = string.Empty;
@@ -69,10 +73,16 @@ public sealed class BeehiveAlertRenderer : IRenderer
         }
 
         long nowMs = world.ElapsedMilliseconds;
-        if (nowMs - _lastScanMs >= ScanIntervalMs)
+        BlockPos center = player.Pos.AsBlockPos;
+        bool moved = _lastScanCenter == null
+            || center.DistanceSqTo(_lastScanCenter.X, _lastScanCenter.Y, _lastScanCenter.Z)
+                > MovementRefreshDistanceBlocks * MovementRefreshDistanceBlocks;
+        int scanInterval = moved ? ScanIntervalMs : StationaryScanIntervalMs;
+        if (nowMs - _lastScanMs >= scanInterval)
         {
             _lastScanMs = nowMs;
-            ScanHives(player, config);
+            _lastScanCenter = center.Copy();
+            ScanHives(config, center);
         }
 
         double radius = Math.Max(1.0, config.BeehiveAlertRadius);
@@ -181,13 +191,12 @@ public sealed class BeehiveAlertRenderer : IRenderer
             new Vec4f(1f, 1f, 1f, 1f));
     }
 
-    private void ScanHives(EntityPlayer player, SeraphQoLClientConfig config)
+    private void ScanHives(SeraphQoLClientConfig config, BlockPos center)
     {
         _hives.Clear();
 
         int radius = Math.Clamp(config.BeehiveAlertRadius, SeraphQoLClientConfig.MinBeehiveAlertRadius, SeraphQoLClientConfig.MaxBeehiveAlertRadius);
         int vertical = Math.Clamp(config.BeehiveAlertVerticalRange, SeraphQoLClientConfig.MinBeehiveAlertVerticalRange, SeraphQoLClientConfig.MaxBeehiveAlertVerticalRange);
-        BlockPos center = player.Pos.AsBlockPos;
 
         for (int dx = -radius; dx <= radius; dx++)
         {

@@ -1,12 +1,9 @@
 {
   "hotkey-directory": "Directorio de Comerciantes Conocidos",
-
   "trader-default-name": "Comerciante",
-
   "mode-stingy": "Tacaño",
   "mode-balanced": "Equilibrado",
   "mode-businessman": "Hombres de Negocios",
-
   "archetype-survivalgoods": "Artículos de supervivencia",
   "archetype-agriculture": "Agrícola",
   "archetype-artisan": "Artesano",
@@ -16,7 +13,6 @@
   "archetype-furniture": "Muebles",
   "archetype-luxuries": "Lujos",
   "archetype-treasurehunter": "Cazador de tesoros",
-
   "gui-trade-title-fallback": "Traders Overhaul",
   "gui-trade-loading": "Cargando datos del comerciante...",
   "gui-trade-btn-directory": "Comerciantes (K)",
@@ -39,10 +35,8 @@
   "gui-trade-balance-buy": "Compra ",
   "gui-trade-balance-sell": "Venta ",
   "gui-trade-balance-net": "Total: ",
-
   "tooltip-sell-untradeable": "Valoración: Sin valor en este puesto.",
   "tooltip-sell-overstocked": "Valoración: Sobre stock por saturación reciente.",
-  "tooltip-sell-details": "Valor base: {0} eng./u\nAfinidad vendedor: x{1}\nDemanda del día: x{2}\nSaturación actual: x{3} (penalización {4}%)\nTasa en este slot: {5}u → {6} eng. ({7})\n{8}",
   "tooltip-sell-payout": "Venta estimada: +{0} eng. (consume {1} de {2})",
   "tooltip-sell-missing": "Faltan {0}u para completar {1} eng.",
   "tooltip-buy-price": "Precio: {0} eng. (x{1})\n{2}",
@@ -54,7 +48,6 @@
   "tooltip-wanted-trade": "Pago requerido: {0} ({1})\nSaturación actual: {2}%",
   "tooltip-inv-base-lot": "Valor base estimado: {0}x → {1} eng.",
   "tooltip-inv-base-single": "Valor base estimado: ~{0} engranajes",
-
   "gui-dir-title": "Directorio Global de Comerciantes Conocidos",
   "gui-dir-header-refresh": "Refresco: ",
   "gui-dir-mode-live": "En Vivo",
@@ -83,7 +76,6 @@
   "tooltip-dir-stock": "Stock: {0}",
   "tooltip-dir-out-of-stock": "AGOTADO",
   "tooltip-dir-wanted": "Mejor recompensa: {0} ({1})\nSaturación vista: {2}%",
-
   "msg-trader-not-found": "Comerciante no encontrado.",
   "msg-too-far": "Debes acercarte físicamente al comerciante.",
   "msg-invalid-offer": "Oferta de compra inválida.",
@@ -92,10 +84,9 @@
   "msg-player-not-enough-gears": "Te faltan engranajes (necesitas {0} eng.).",
   "msg-trader-not-enough-gears": "El comerciante no tiene suficientes engranajes ({0} eng.).",
   "msg-trade-success": "Intercambio completado (Compra: {0} eng. | Venta: +{1} eng.).",
-
   "config-section-economy": "Modo Económico y Directorio",
   "config-economy-mode": "Modo económico",
-  "config-economy-mode-comment": "Stingy = Tacaño (venden +25%, pagan -25%); Balanced = Equilibrado (100%); Businessman = Hombres de Negocios (venden 100%, pagan +20% solo en venta)",
+  "config-economy-mode-comment": "Preset de multiplicadores de compra/venta. Stingy = compra ×1.25, venta ×0.75; Balanced = ×1.0/×1.0; Businessman = compra ×1.0, venta ×1.2; Custom = valores manuales.",
   "config-directory-sync-mode": "Sincronización del directorio",
   "config-directory-sync-mode-comment": "LastVisitedSnapshot = último estado visto al visitar; LiveKnownTraders = actualiza rotaciones en vivo",
   "config-enable-instant-trade": "Comercio instantáneo (Ver Comerciante)",
@@ -105,7 +96,6 @@
   "config-section-debug": "Depuración y Diagnóstico",
   "config-enable-debug-logging": "Logs de depuración en juego",
   "config-enable-debug-logging-comment": "Muestra cálculos de valoración, saturación y rotación en el chat y log del juego",
-
   "config-section-saturation": "Saturación Anti-Farmeo",
   "config-saturation-scope": "Alcance de saturación",
   "config-saturation-scope-comment": "LocalOnly = solo ese vendedor; NearbyPartial = propaga parcialmente a cercanos; Global = todo el mundo",
@@ -121,7 +111,6 @@
   "config-saturation-min-floor-comment": "Multiplicador mínimo al que puede caer un ítem saturado (0.10 = 10%)",
   "config-saturation-recovery-per-day": "Recuperación diaria (GEV/día)",
   "config-saturation-recovery-per-day-comment": "Cantidad de saturación que se limpia por cada día del juego transcurrido",
-
   "config-section-rules": "Reglas de Recompensa y Comercio",
   "config-daily-demand-min-pct": "Bono mínimo por vendedor (%)",
   "config-daily-demand-min-pct-comment": "Porcentaje mínimo de recompensa extra por vendedor en ítems reclamados (20%)",
@@ -132,5 +121,17 @@
   "config-anti-arbitrage-cap-factor": "Tope anti-arbitraje",
   "config-anti-arbitrage-cap-factor-comment": "Fracción máxima del precio de venta propio que el comerciante pagará por recomprar ese ítem",
   "config-max-physical-trade-distance": "Distancia física máxima (bloques)",
-  "config-max-physical-trade-distance-comment": "Distancia máxima permitida respecto al comerciante para intercambiar"
+  "config-max-physical-trade-distance-comment": "Distancia máxima permitida respecto al comerciante para intercambiar",
+  "mode-custom": "Personalizado",
+  "config-buy-price-multiplier": "Multiplicador de precio de compra",
+  "config-buy-price-multiplier-comment": "Multiplicador aplicado al precio que paga el jugador al comprar a comerciantes (1.0 = normal, 5.0 = recargo del 500 %).",
+  "config-sell-payout-multiplier": "Multiplicador de pago por venta",
+  "config-sell-payout-multiplier-comment": "Multiplicador aplicado al pago final que recibe el jugador al vender (1.0 = normal, 5.0 = ×5).",
+  "config-saturation-max-units": "Máximo de unidades por ítem",
+  "config-saturation-max-units-comment": "Cupo de unidades por comerciante antes de overrides (0-20). 0 = sin límite.",
+  "config-saturation-cap-window-days": "Ventana de cupos (días)",
+  "config-saturation-cap-window-days-comment": "Ventana móvil usada para los cupos de unidades y GEV.",
+  "tooltip-sell-units": "Unidades vendidas aquí: {0}/{1}",
+  "tooltip-sell-gew": "GEV global: {0}/{1} (últimos {2} días)",
+  "tooltip-sell-cap-reached": "Valoración: cupo de ventas alcanzado."
 }

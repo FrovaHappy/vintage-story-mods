@@ -50,8 +50,16 @@
         <td style="border: 1px solid #594734; padding: 9px 12px; color: #ffffff;">Repeatedly dumping large volumes of the same item lowers payouts along a smooth diminishing-returns curve (down to a configurable minimum floor) and partially propagates to nearby traders (1500 blocks by default), recovering gradually over in-game days.</td>
       </tr>
       <tr>
+        <td style="border: 1px solid #594734; padding: 9px 12px; font-weight: bold; color: #ffffff;">Volume Caps &amp; Item Groups</td>
+        <td style="border: 1px solid #594734; padding: 9px 12px; color: #ffffff;">Each item/group has a local unit cap and a global GEV cap over a rolling window, whichever is reached first. The GEV cap is derived from the game&rsquo;s estimated value, max units and sell multiplier, and can be overridden per item in JSON.</td>
+      </tr>
+      <tr>
+        <td style="border: 1px solid #594734; padding: 9px 12px; font-weight: bold; color: #ffffff;">Independent Buy/Sell Multipliers</td>
+        <td style="border: 1px solid #594734; padding: 9px 12px; color: #ffffff;">Tune what traders charge and what they pay separately, from 0.1× to 20×. Economy presets update both values live in ConfigLib, and editing a value switches to <em>Custom</em> automatically.</td>
+      </tr>
+      <tr>
         <td style="border: 1px solid #594734; padding: 9px 12px; font-weight: bold; color: #ffffff;">Redesigned Trade Window</td>
-        <td style="border: 1px solid #594734; padding: 9px 12px; color: #ffffff;">Includes a multi-item shopping cart, clear stock indicators, 5 live appraisal sell slots, net gear balance, and transparent tooltips breaking down Base Value &times; Affinity &times; Daily Demand &times; Saturation.</td>
+        <td style="border: 1px solid #594734; padding: 9px 12px; color: #ffffff;">Includes a multi-item shopping cart, clear stock indicators, 5 live appraisal sell slots, net gear balance, final payouts, and volume-cap progress in the tooltips.</td>
       </tr>
       <tr>
         <td style="border: 1px solid #594734; padding: 9px 12px; font-weight: bold; color: #ffffff;">Global Trader Directory</td>
@@ -83,7 +91,8 @@
   </div>
   <div style="max-width: 980px; background-color: #31261c; border-top: 2px solid #1e1711; border-left: 2px solid #1e1711; border-right: 2px solid #695641; border-bottom: 2px solid #695641; padding: 12px 16px;">
     <ul style="margin: 0; padding-left: 18px; color: #ffffff; font-size: 13px;">
-      <li style="margin-bottom: 6px;"><strong>Economy Presets:</strong> <em>Stingy</em> (higher buy prices, 75% sell payout), <em>Balanced</em> (default 100%), or <em>Businessman</em> (120% sell payout).</li>
+      <li style="margin-bottom: 6px;"><strong>Economy Presets:</strong> <em>Stingy</em> (buy ×1.25, sell ×0.75), <em>Balanced</em> (×1.0/×1.0), <em>Businessman</em> (buy ×1.0, sell ×1.2), or <em>Custom</em> with independent buy/sell multipliers up to ×20.</li>
+      <li style="margin-bottom: 6px;"><strong>Saturation Caps:</strong> Default unit cap of <strong>2</strong> (range 0&ndash;20), configurable rolling window, and per-item <code style="background-color: #221a13; color: #ffffff; padding: 1px 5px;">SaturationCaps</code> overrides. The GEV cap is automatic unless you set an explicit value.</li>
       <li style="margin-bottom: 6px;"><strong>Directory Sync Mode:</strong> <em>Last Visited Snapshot</em> (default, rewards revisiting traders) or <em>Live Known Traders</em> (updates automatically as days pass).</li>
       <li style="margin-bottom: 6px;"><strong>Saturation Scope:</strong> <em>Nearby Partial</em> (default), <em>Local Only</em>, or <em>Global</em> &mdash; with tunable spillover radius, recovery rate, and floor.</li>
       <li style="margin-bottom: 6px;"><strong>Per-Item Price Overrides:</strong> Custom base prices and wildcard prefixes can be specified directly in <code style="background-color: #221a13; color: #ffffff; padding: 1px 5px;">ModConfig/tradersoverhaul.json</code> under <code style="background-color: #221a13; color: #ffffff; padding: 1px 5px;">ItemValueOverrides</code> (see guide below).</li>

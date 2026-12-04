@@ -26,6 +26,7 @@ public sealed class ItemActivityCardRenderer : IDisposable
     public const double RowSpacing = 4.0;
     public const double MaxRowWidth = 360.0;
     public const double BackgroundAlpha = 0.70;
+    private const int MaxItemCacheEntries = 512;
 
     private readonly ICoreClientAPI _capi;
     private readonly ItemActivityTextureCache _textureCache;
@@ -247,6 +248,11 @@ public sealed class ItemActivityCardRenderer : IDisposable
             return cached;
         }
 
+        if (_stackCache.Count >= MaxItemCacheEntries)
+        {
+            _stackCache.Clear();
+        }
+
         ItemStack? stack = ItemStackResolver.Resolve(
             _capi.World,
             item.ItemClass,
@@ -262,6 +268,11 @@ public sealed class ItemActivityCardRenderer : IDisposable
         if (_slotCache.TryGetValue(key, out DummySlot? slot))
         {
             return slot;
+        }
+
+        if (_slotCache.Count >= MaxItemCacheEntries)
+        {
+            _slotCache.Clear();
         }
 
         slot = new DummySlot(stack);

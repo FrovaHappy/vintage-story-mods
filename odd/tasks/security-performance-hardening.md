@@ -183,6 +183,16 @@ El alcance incluye:
 - Precompilar patrones de `CodePatternMatcher` y cachear `Matches` por código de bloque.
 - Reemplazar `WalkBlocks` masivo por consulta de block entities o iteración de chunks cuando sea posible.
 
+### Checklist Fase C
+
+- [x] C1. `AnimalSexIndicatorRenderer` con escaneo a 10 Hz, caché por entidad y ray trace cacheado.
+- [x] C2. `OnRenderSlotGrid` con códigos de item cacheados y sin `ToString()` por slot/frame.
+- [x] C3. `BeehiveAlertRenderer` con escaneo por movimiento/intervalo y caché de colmenas.
+- [x] C4. `HotbarRefillMonitor` a 10 Hz, con listas reutilizadas y sin LINQ por tick.
+- [x] C5. Ground items a 5 Hz, vectores reutilizados y slot indicators con TTL mayor.
+- [x] C6. LRU acotada para metadatos de actividad y límites para cachés de tarjetas.
+- [x] C7. Debounce de ConfigLib, patrones precompilados y caché de elegibilidad por block id.
+
 ## Fase D — Verificación y Cierre
 
 - Ejecutar `dotnet test VintageStoryMods.sln --no-restore -m:1`.
@@ -233,29 +243,30 @@ El alcance incluye:
 - `tests/SeraphQoL.Tests/AlloyDepositSecurityTests.cs`
 - `tests/SeraphQoL.Tests/AlloyScanSecurityTests.cs`
 - `tests/SeraphQoL.Tests/ClientInputLimitTests.cs`
-- `tests/SeraphQoL.Tests/InventoryRequestValidationTests.cs`
-- `tests/SeraphQoL.Tests/ItemActivityMetadataCacheTests.cs`
-- `tests/SeraphQoL.Tests/SlotOverlayCacheTests.cs`
-- `tests/SeraphQoL.Tests/BeehiveScanCacheTests.cs`
+- `tests/SeraphQoL.Tests/AlloyDepositSecurityTests.cs`
+- `tests/SeraphQoL.Tests/ClientInputLimitTests.cs`
+- `tests/SeraphQoL.Tests/PlayerRequestThrottleTests.cs`
+- `tests/SeraphQoL.Tests/ItemActivityItemMetadataCacheTests.cs`
+- `tests/SeraphQoL.Tests/CodePatternMatcherTests.cs`
+- `tests/SeraphQoL.Tests/LootProfileTests.cs`
+- `tests/SeraphQoL.Tests/AssemblyInfo.cs`
 - `tests/Comerciantes.Tests/TradeCartSecurityTests.cs`
-- `tests/Comerciantes.Tests/TraderInspectionTests.cs`
-- `tests/Comerciantes.Tests/PersistenceRobustnessTests.cs`
 - `tests/Comerciantes.Tests/ComerciantesConfigTests.cs`
+- `tests/Comerciantes.Tests/KnownTradersRegistryTests.cs`
+- `tests/Comerciantes.Tests/WorldSaturationRegistryTests.cs`
 - `tests/Utils.Tests/ConfigValueParserTests.cs`
-- `tests/Utils.Tests/CodePatternMatcherTests.cs`
-- `tests/Utils.Tests/FixedWindowRateLimiterTests.cs`
 
 ## Checklist de Cierre
 
 - [x] A. Seguridad P0 implementada y probada (aleaciones, escaneo, carrito, favoritos/bloqueos).
 - [x] B. Seguridad P1 implementada y probada (topes, inventarios, config/save, inspección, fallback de diálogo).
-- [ ] C. Rendimiento implementado y validado por build + perfilado manual donde no hay test puro.
-- [ ] D. `dotnet test` completo en verde.
-- [ ] E. `package-mods.ps1 -BuildOnly` exitoso.
-- [ ] F. Zero Dead Code confirmado.
-- [ ] G. Changelogs de ambos mods actualizados.
-- [ ] H. i18n/publisher actualizados si corresponde.
-- [ ] I. Recomendación SemVer reportada solo en chat.
+- [x] C. Rendimiento implementado y validado por build + perfilado manual donde no hay test puro.
+- [x] D. `dotnet test` completo en verde.
+- [x] E. `package-mods.ps1 -BuildOnly` exitoso.
+- [x] F. Zero Dead Code confirmado.
+- [x] G. Changelogs de ambos mods actualizados.
+- [x] H. i18n/publisher actualizados si corresponde (sin nuevas opciones ni mensajes visibles).
+- [x] I. Recomendación SemVer reportada solo en chat.
 
 ## Notas
 

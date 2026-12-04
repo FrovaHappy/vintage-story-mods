@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using SeraphQoL.Network;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -11,6 +12,8 @@ namespace SeraphQoL.Inventory;
 public sealed class FavoritesManager
 {
     public const string FavoritesAttributeKey = "seraphQolFavorites";
+
+    private static readonly ConditionalWeakTable<CollectibleObject, string> ItemCodeCache = new();
 
     public bool IsFavoriteModeActive { get; set; }
 
@@ -77,5 +80,10 @@ public sealed class FavoritesManager
         });
     }
 
-    public static string GetItemKey(ItemStack stack) => stack.Collectible.Code.ToString();
+    public static string GetItemKey(ItemStack stack)
+    {
+        CollectibleObject? collectible = stack.Collectible;
+        if (collectible?.Code == null) return string.Empty;
+        return ItemCodeCache.GetValue(collectible, static value => value.Code?.ToString() ?? string.Empty);
+    }
 }

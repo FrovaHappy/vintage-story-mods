@@ -84,6 +84,11 @@ public sealed class SeraphQoLModSystem : ModSystem
     private int _clientTickCounter;
     private bool _suppressConfigLibEvents;
     private readonly PlayerRequestThrottle _serverRequestThrottle = new();
+    private long _serverConfigTickListenerId;
+    private bool _serverPolicyApplyDirty;
+    private long _lastServerConfigChangeMs;
+    private bool _clientConfigUiDirty;
+    private long _lastClientConfigChangeMs;
 
     public SeraphQoLClientConfig ClientConfig { get; private set; } = new();
     public SeraphQoLServerConfig ServerConfig { get; private set; } = new();
@@ -215,6 +220,7 @@ public sealed class SeraphQoLModSystem : ModSystem
         _projectileTrackerServer = new ProjectileTrackerServer(api, _serverChannel, () => EffectivePolicy);
         _projectileTrackerServer.Start();
 
+        _serverConfigTickListenerId = api.Event.RegisterGameTickListener(OnServerConfigDebounceTick, 100);
         api.Event.SaveGameLoaded += RefreshEffectivePolicy;
         api.Event.PlayerJoin += OnServerPlayerJoin;
         api.Event.PlayerNowPlaying += OnServerPlayerNowPlaying;
@@ -340,6 +346,7 @@ public sealed class SeraphQoLModSystem : ModSystem
         {
             _hotbarRefillMonitor?.Tick();
             _itemActivityMonitor?.Tick();
+            OnClientConfigDebounceTick();
             if (++_clientTickCounter >= 20)
             {
                 _clientTickCounter = 0;
@@ -507,18 +514,14 @@ public sealed class SeraphQoLModSystem : ModSystem
         _slotIndicatorRenderer?.RenderBeforeItem(render, slot, posX, posY, size);
     }
 
-    public void OnRenderSlotItemAfterScissor(IRenderAPI render)
-    {
-        _slotIndicatorRenderer?.RenderAfterScissor(render);
-    }
-
     public void OnRenderSlotGrid(GuiElementItemSlotGridBase grid, IInventory inventory)
     {
         if (_buttonsComposer == null || _capi?.World?.Player == null) return;
 
         IPlayer player = _capi.World.Player;
-        string? hoveredCode = (player.InventoryManager.CurrentHoveredSlot?.Itemstack
-            ?? player.InventoryManager.MouseItemSlot?.Itemstack)?.Collectible?.Code?.ToString();
+        ItemStack? hoveredStack = player.InventoryManager.CurrentHoveredSlot?.Itemstack
+            ?? player.InventoryManager.MouseItemSlot?.Itemstack;
+        string? hoveredCode = hoveredStack == null ? null : FavoritesManager.GetItemKey(hoveredStack);
 
         bool isPlayerSlots = SlotProtectionPolicy.IsPlayerBackpack(inventory)
             || SlotProtectionPolicy.IsPlayerHotbar(inventory);
@@ -553,9 +556,9 @@ public sealed class SeraphQoLModSystem : ModSystem
                 _buttonsComposer.DrawInactiveSlotHatch(slotBounds);
             }
 
-            if (showMatching && !slot.Empty)
+            if (showMatching && !slot.Empty && slot.Itemstack != null)
             {
-                string? slotCode = slot.Itemstack?.Collectible?.Code?.ToString();
+                string slotCode = FavoritesManager.GetItemKey(slot.Itemstack);
                 if (MatchingItemHighlightPolicy.ShouldHighlightSlot(hoveredCode, slotCode, featureEnabled: true))
                 {
                     _buttonsComposer.DrawMatchingHighlight(slotBounds);
@@ -1105,8 +1108,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             {
                 _alloyDepositService?.ClearScanCache();
             }
-            RefreshResourceParticles();
-            ReloadOpenInventoryDialogs();
+            MarkClientConfigUiDirty();
 
             if (string.Equals(setting, nameof(SeraphQoLClientConfig.ItemActivityNotifierEnabled), StringComparison.Ordinal))
             {
@@ -1124,8 +1126,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             ClientConfig = loaded;
             ApplyItemActivityMasterSwitch(ClientConfig.ItemActivityNotifierEnabled);
         }
-        RefreshResourceParticles();
-        ReloadOpenInventoryDialogs();
+        MarkClientConfigUiDirty();
     }
 
     private void RefreshResourceParticles()
@@ -1172,7 +1173,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             TryPushSingleConfigLibSetting(_sapi, nameof(SeraphQoLServerConfig.BackpackPreset), ServerConfig.BackpackPreset.ToString(), persistJson: persistCombined);
         }
 
-        ApplyUpdatedServerPolicyLive(_sapi);
+        MarkServerPolicyDirty();
     }
 
     private void OnServerConfigLibSaved(string eventName, ref EnumHandling handling, IAttribute data)
@@ -1225,7 +1226,44 @@ public sealed class SeraphQoLModSystem : ModSystem
             }
         }
 
+        MarkServerPolicyDirty();
+    }
+
+    private void MarkServerPolicyDirty()
+    {
+        if (_sapi == null) return;
+        _serverPolicyApplyDirty = true;
+        _lastServerConfigChangeMs = _sapi.World.ElapsedMilliseconds;
+    }
+
+    private void OnServerConfigDebounceTick(float deltaTime)
+    {
+        if (_sapi == null || !_serverPolicyApplyDirty) return;
+
+        long nowMs = _sapi.World.ElapsedMilliseconds;
+        if (nowMs >= _lastServerConfigChangeMs && nowMs - _lastServerConfigChangeMs < 300) return;
+
+        _serverPolicyApplyDirty = false;
         ApplyUpdatedServerPolicyLive(_sapi);
+    }
+
+    private void MarkClientConfigUiDirty()
+    {
+        if (_capi == null) return;
+        _clientConfigUiDirty = true;
+        _lastClientConfigChangeMs = _capi.World?.ElapsedMilliseconds ?? 0;
+    }
+
+    private void OnClientConfigDebounceTick()
+    {
+        if (_capi == null || !_clientConfigUiDirty) return;
+
+        long nowMs = _capi.World?.ElapsedMilliseconds ?? 0;
+        if (nowMs >= _lastClientConfigChangeMs && nowMs - _lastClientConfigChangeMs < 300) return;
+
+        _clientConfigUiDirty = false;
+        RefreshResourceParticles();
+        ReloadOpenInventoryDialogs();
     }
 
     private void ApplyUpdatedServerPolicyLive(ICoreServerAPI sapi)
@@ -1488,6 +1526,11 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     public override void Dispose()
     {
+        if (_sapi != null && _serverConfigTickListenerId != 0)
+        {
+            _sapi.Event.UnregisterGameTickListener(_serverConfigTickListenerId);
+            _serverConfigTickListenerId = 0;
+        }
         if (_capi != null && _clientTickListenerId != 0)
         {
             _capi.Event.UnregisterGameTickListener(_clientTickListenerId);

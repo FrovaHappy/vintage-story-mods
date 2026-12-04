@@ -37,6 +37,27 @@ public class ItemActivityItemMetadataCacheTests
     }
 
     [Fact]
+    public void Cache_EvictsLeastRecentlyUsedEntries()
+    {
+        var cache = new ItemActivityItemMetadataCache(capacity: 2);
+        var flintCode = new AssetLocation("game", "flint");
+        var flint = new ItemIdentity(101, "item", flintCode.ToShortString());
+        var stick = new ItemIdentity(102, "item", "game:stick");
+        var stone = new ItemIdentity(103, "block", "game:stone");
+
+        cache.CacheIdentity(flint, flintCode);
+        cache.CacheIdentity(stick, null);
+        Assert.True(cache.TryGetIdentity(101, "item", flintCode, out _));
+
+        cache.CacheIdentity(stone, null);
+
+        Assert.True(cache.TryGetIdentity(101, "item", flintCode, out _));
+        Assert.False(cache.TryGetIdentity(102, "item", null, out _));
+        Assert.True(cache.TryGetIdentity(103, "block", null, out _));
+        Assert.Equal(2, cache.IdentityCount);
+    }
+
+    [Fact]
     public void Clear_DropsAllCachedMetadata()
     {
         var cache = new ItemActivityItemMetadataCache();

@@ -33,21 +33,13 @@ public readonly record struct SlotIndicatorInput(
     float? FoodContainerFillRatio,
     float? NightVisionFuelRatio);
 
-public enum SlotBarPosition
-{
-    Top,
-    Middle,
-    Background
-}
-
 public readonly record struct SlotIndicatorResult(
     SlotIndicatorKind Kind,
     float FillRatio,
     bool IsMolten,
-    bool IsUrgent,
-    SlotBarPosition BarPosition = SlotBarPosition.Top)
+    bool IsUrgent)
 {
-    public static SlotIndicatorResult None => new(SlotIndicatorKind.None, 0f, false, false, SlotBarPosition.Top);
+    public static SlotIndicatorResult None => new(SlotIndicatorKind.None, 0f, false, false);
 }
 
 /// <summary>
@@ -88,7 +80,7 @@ public static class SlotIndicatorPlanner
 
         if (options.ShowLiquid && input.LiquidFillRatio is float liquid && liquid > 0.001f)
         {
-            return new SlotIndicatorResult(SlotIndicatorKind.LiquidVolume, Math.Clamp(liquid, 0f, 1f), false, false, SlotBarPosition.Background);
+            return new SlotIndicatorResult(SlotIndicatorKind.LiquidVolume, Math.Clamp(liquid, 0f, 1f), false, false);
         }
 
         if (options.ShowFoodContainer && input.FoodContainerFillRatio is float food && food > 0.001f)
@@ -104,7 +96,7 @@ public static class SlotIndicatorPlanner
         if (options.ShowFreshness && input.PerishRatioRemaining is float fresh)
         {
             float clamped = Math.Clamp(fresh, 0f, 1f);
-            return new SlotIndicatorResult(SlotIndicatorKind.Freshness, clamped, false, clamped <= 0.30f, SlotBarPosition.Background);
+            return new SlotIndicatorResult(SlotIndicatorKind.Freshness, clamped, false, clamped <= 0.30f);
         }
 
         if (options.ShowDurability && input.DurabilityRatioRemaining is float dur && dur < 0.999f)

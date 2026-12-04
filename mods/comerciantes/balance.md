@@ -102,11 +102,28 @@ Parámetros por defecto recomendados:
 | `50 GEV` (~12–13 hachas) | **13%** (`0.13x`) | Farmeo fuertemente desincentivado |
 | `80+ GEV` (~20+ hachas) | **10%** (`0.10x`, piso) | Piso mínimo alcanzado |
 
+> La tabla describe la curva de precio. Los cupos de unidades/GEV se aplican además de esta curva y pueden bloquear antes de alcanzar el piso.
+
 ### Propagación a Comerciantes Cercanos (`NearbyPartial` por defecto)
 - **Radio**: `1500` bloques (`SaturationSpilloverRadius`).
 - **Factor máximo de contagio**: `0.35` (`SaturationSpilloverFactor = 35%`), atenuado linealmente por distancia:
   $$\Delta S_{\text{vecino}} = \Delta S \times 0.35 \times \max\left(0,\; 1 - \frac{\text{distancia}}{1500}\right)$$
 - **Recuperación diaria (`RecoveryPerDay`)**: **`8.0` GEV/día** por comerciante (recupera `25 GEV` en ~`3.1` días de juego).
+
+### Tope de ventas por unidades y GEV
+Además de la caída de precio, cada ítem/grupo tiene dos cupos independientes:
+
+| Cupo | Default | Alcance | Cálculo |
+| :--- | :---: | :--- | :--- |
+| Unidades | `2` (rango `0–20`) | Local por comerciante | `MaxUnits` (0 = sin límite) |
+| GEV | Auto | Global compartido | `ValorBase × MaxUnits × SellPayoutMultiplier` |
+
+- El GEV máximo se calcula automáticamente con el valor base estimado del juego, las unidades máximas y el multiplicador de venta. Un `MaxVolumeGev` explícito en JSON reemplaza la fórmula; `0` desactiva el cupo GEV.
+- Los overrides se declaran en `SaturationCaps` (asset + `ModConfig`) con patrones exactos o wildcards, por ejemplo `"game:clay-vessel-*": { "MaxUnits": 2 }`.
+- Un campo omitido hereda el default; `MaxUnits = 0` desactiva unidades y `MaxVolumeGev = 0` desactiva GEV.
+- Se bloquea al alcanzar cualquiera de los dos cupos. Si un lote cruza el cupo, se permite **un lote extra** y luego se detiene.
+- Unidades y GEV usan una ventana móvil configurable (`SaturationCapWindowDays`, default `3` días). Las unidades se cuentan por comerciante; el GEV se comparte globalmente.
+- La agrupación de precio sigue usando `SaturationGroups`; los cupos usan `SaturationCaps` con la misma sintaxis de patrones.
 
 ---
 
@@ -116,8 +133,12 @@ Parámetros por defecto recomendados:
    - **Durabilidad**: $\text{Restante} / \text{Máxima}$. Ítems por debajo del **80%** de durabilidad se rechazan (o aplican valor `0` para evitar vender herramientas muy desgastadas).
    - **Perecederos**: Escala linealmente según frescura restante; comida podrida (`rot`) = Tier 0 (`0 ⚙`).
 2. **Regla Anti-Arbitraje**:
-   - Si el comerciante tiene actualmente ese mismo ítem en sus `SellingSlots` a precio $P_{\text{venta}}$, su precio máximo de compra queda acotado a:
-     $$P_{\text{compra\_max}} = \lfloor P_{\text{venta}} \times 0.85 \rfloor$$
+   - El precio de venta del comerciante se normaliza por `StackSize` para obtener el precio unitario raw.
+   - Si hay varias ofertas del mismo ítem, se usa la más restrictiva.
+   - La compra efectiva es `rawUnitPrice × BuyPriceMultiplier`.
+   - El payout final de venta queda acotado a:
+     $$P_{\text{final\_max}} = \lfloor P_{\text{compra\_efectiva}} \times 0.85 \times \text{unidades vendidas} \rfloor$$
+   - Esto evita el bucle "comprar barato y vender de vuelta caro" incluso con multiplicadores de compra y venta independientes.
 3. **Billetera Finita del Comerciante (`MoneySlot`)**:
    - Se respeta el fondo de engranajes del comerciante (`20–50 ⚙` por ciclo según `TradeProps.Money`), incrementándose cuando el jugador **compra** mercancía al comerciante y recargándose en el refresco periódico de `7.0` días.
 4. **Lote Mínimo Entero Estandarizado**:
@@ -139,3 +160,22 @@ Supongamos un **`axe-felling-tinbronze`** con **`ValorBase = 4 ⚙`** (100% dura
   - $4 \times 0.50 \times 1.00 \times 1.00 = 2.0 \rightarrow$ **`2 ⚙`** (`▼ -50%`).
 - **Caso 5 — Ítem barato: `feather` (`ValorBase = 0.0625 ⚙`, `16x = 1 ⚙`)**:
   - En `commodities` sin saturación: `16x → 1 ⚙`; al acumular ventas y subir la saturación pasa por múltiplos de 4 (`20x`, `24x`, ..., `64x → 1 ⚙`), y si supera `64x` queda bloqueado.
+
+---
+
+## 8. Multiplicadores de Economía y Presets
+
+`EconomyMode` conserva los presets `Stingy`, `Balanced` y `Businessman`, y agrega `Custom`. Los multiplicadores son independientes:
+
+| Preset | `BuyPriceMultiplier` | `SellPayoutMultiplier` |
+| :--- | :---: | :---: |
+| `Stingy` | `1.25` | `0.75` |
+| `Balanced` | `1.00` | `1.00` |
+| `Businessman` | `1.00` | `1.20` |
+| `Custom` | manual | manual |
+
+- `BuyPriceMultiplier` se aplica al precio raw del comerciante (lo que paga el jugador).
+- `SellPayoutMultiplier` se aplica al payout final del slot, después de sumar y redondear los lotes; el mínimo es `1 ⚙` si hubo venta.
+- Rango de ambos: `0.1–20.0`. Un valor `5.0` equivale a **×5**.
+- Editar un multiplicador en ConfigLib detecta el preset correspondiente o pasa a `Custom`; cambiar el preset actualiza los valores vinculados en vivo.
+- Al cargar una configuración antigua sin los campos nuevos, se siembran desde el preset activo; si los campos existen, se respetan los valores manuales.

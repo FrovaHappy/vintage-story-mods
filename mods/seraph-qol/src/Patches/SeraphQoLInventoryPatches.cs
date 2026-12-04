@@ -86,17 +86,9 @@ public static class SeraphQoLClientPatches
         nameof(IRenderAPI.RenderItemstackToGui),
         [typeof(ItemSlot), typeof(double), typeof(double), typeof(double), typeof(float), typeof(int), typeof(float), typeof(bool), typeof(bool), typeof(bool)]);
 
-    private static readonly MethodInfo? TargetPopScissorMethod = AccessTools.Method(
-        typeof(IRenderAPI),
-        nameof(IRenderAPI.PopScissor));
-
     private static readonly MethodInfo? HookRenderItemstackMethod = AccessTools.Method(
         typeof(SeraphQoLClientPatches),
         nameof(RenderItemstackWithIndicator));
-
-    private static readonly MethodInfo? HookPopScissorMethod = AccessTools.Method(
-        typeof(SeraphQoLClientPatches),
-        nameof(PopScissorWithIndicator));
 
     public static SeraphQoLModSystem? ClientInstance { get; set; }
 
@@ -116,18 +108,30 @@ public static class SeraphQoLClientPatches
                 continue;
             }
 
-            if (inst.opcode == OpCodes.Callvirt && TargetPopScissorMethod != null && inst.Calls(TargetPopScissorMethod) && HookPopScissorMethod != null)
-            {
-                yield return new CodeInstruction(OpCodes.Call, HookPopScissorMethod)
-                {
-                    labels = inst.labels,
-                    blocks = inst.blocks
-                };
-                continue;
-            }
-
             yield return inst;
         }
+    }
+
+    [HarmonyPrefix]
+    [HarmonyPatch(typeof(GuiElementItemSlotGridBase), "ComposeSlotOverlays")]
+    public static bool PrefixComposeSlotOverlays(GuiElementItemSlotGridBase __instance, ItemSlot slot, int slotIndex, ref bool __result)
+    {
+        SeraphQoLModSystem? mod = ClientInstance;
+        if (mod == null || slot?.Itemstack?.Collectible == null) return true;
+
+        SeraphQoLClientConfig cfg = mod.ClientConfig;
+        if (!cfg.EnableSlotIndicators || !cfg.ShowSlotDurabilityIndicator) return true;
+        if (!slot.Itemstack.Collectible.ShouldDisplayItemDamage(slot.Itemstack)) return true;
+
+        // El relleno de fondo reemplaza la barra de durabilidad nativa
+        LoadedTexture[]? textures = __instance.slotQuantityTextures;
+        if (textures != null && slotIndex >= 0 && slotIndex < textures.Length)
+        {
+            textures[slotIndex]?.Dispose();
+        }
+
+        __result = true;
+        return false;
     }
 
     public static void RenderItemstackWithIndicator(
@@ -145,12 +149,6 @@ public static class SeraphQoLClientPatches
     {
         ClientInstance?.OnRenderSlotItemBefore(renderer, slot, posX, posY, size);
         renderer.RenderItemstackToGui(slot, posX, posY, posZ, size, color, dt, shading, rotate, showStackSize);
-    }
-
-    public static void PopScissorWithIndicator(IRenderAPI renderer)
-    {
-        renderer.PopScissor();
-        ClientInstance?.OnRenderSlotItemAfterScissor(renderer);
     }
 
     [HarmonyPostfix]
