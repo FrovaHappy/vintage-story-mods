@@ -16,9 +16,14 @@
 - **Idiomas soportados:** `en`, `es-es`, `es-419`, `ru`
 - **Canales de configuración:** `ModConfig/seraphqol.json` (cliente), `ModConfig/seraphqol-server.json` (servidor) y **ConfigLib**
 
-## Resumen corto (ModDB Tagline)
->
-> Modular Quality-of-Life suite for Vintage Story: inventory sorting & protection, item activity & pickup/drop notifier with history, optional server AutoLoot, top-center beehive HUD, data-driven loot profile presets, improved handbook recipes, configurable stack sizes, expandable backpacks & saddlebags, alloy calculator, radial menus, slot & livestock badges, entity health bars, hotbar refill, tracking, and fauna rebalance.
+## Short Description (ModDB Tagline, EN, ≤150 chars)
+> QoL suite: inventory sorting, locks & refill, alloy calculator, radial menus, health bars, item tracking, bigger backpacks and fauna rebalance.
+
+## Vanilla-First Defaults
+
+- Fauna starts on the `Vanilla` preset: `EnableFaunaRebalance` is off and all health/drop multipliers are `1.0`. Animal balance only changes after selecting another preset or editing multipliers manually.
+- Stack sizes, backpack capacity, AutoLoot and loot profiles remain opt-in and disabled by default, so a fresh install keeps vanilla inventory and loot behavior until those modules are enabled.
+- ConfigLib presents settings in contiguous feature groups: inventory/UI, crafting, world awareness, server policy/balance and diagnostics.
 
 ## Loot & Accessibility Integrations
 

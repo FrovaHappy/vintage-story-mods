@@ -43,7 +43,7 @@
   "config-slot-night-vision": "Night-vision fuel fill",
   "config-slot-night-vision-comment": "Show remaining temporal fuel charge on night-vision devices.",
 
-  "config-section-refill": "4. Hotbar Refill & Equip Light (Alt+L)",
+  "config-section-refill": "5. Hotbar Refill & Equip Light (Alt+L)",
   "config-enable-hotbar-refill": "Enable Hotbar Refill (Alt+L for Light)",
   "config-enable-hotbar-refill-comment": "Automatically refill depleted hotbar stacks from unlocked backpack slots. Press Alt+L anytime to swap the brightest light source into/out of your offhand (rebindable in Controls).",
   "config-refill-consumables": "Refill consumables",
@@ -59,7 +59,7 @@
   "config-prefer-smallest-refill": "Prefer smallest stack",
   "config-prefer-smallest-refill-comment": "Take the smallest matching stack from your backpack first to keep storage tidy.",
 
-  "config-section-radial-menus": "5. Radial Menus (F Tool Mode | Alt+F Quick-Swap)",
+  "config-section-radial-menus": "6. Radial Menus (F Tool Mode | Alt+F Quick-Swap)",
   "config-enable-radial-tool-mode": "Enable Radial Tool Menu (F)",
   "config-enable-radial-tool-mode-comment": "Replace the default grid tool mode menu (F key) with a circular radial wheel. Scroll the mouse wheel if there are more than 10 options.",
   "config-tool-mode-select-release": "Tool Menu: select on key release",
@@ -71,7 +71,7 @@
   "config-radial-tool-mode-radius": "Radial menu radius (px)",
   "config-radial-tool-mode-radius-comment": "Outer radius in pixels shared by both the Tool Mode (F) and Quick-Swap (Alt+F) radial wheels.",
 
-  "config-section-alloy-calculator": "6. Alloy Calculator (Firepit with Crucible)",
+  "config-section-alloy-calculator": "7. Alloy Calculator (Firepit with Crucible)",
   "config-enable-alloy-calculator": "Enable Alloy Calculator",
   "config-enable-alloy-calculator-comment": "Automatically attaches an alloy, nugget and fuel planner panel alongside firepits containing a fired crucible, using native inventory transfers.",
   "config-alloy-units-per-nugget": "Default units per nugget",
@@ -81,7 +81,7 @@
   "config-alloy-search-radius": "Nearby material search radius (blocks)",
   "config-alloy-search-radius-comment": "Search radius in blocks (4 to 10) around the firepit when nearby container search is enabled.",
 
-  "config-section-exploration": "7. Exploration: Ground Items (Sneak) & Projectiles",
+  "config-section-exploration": "9. Exploration: Ground Items (Sneak) & Projectiles",
   "config-enable-ground-highlight": "Highlight ground items on sneak",
   "config-enable-ground-highlight-comment": "Hold Sneak (Shift) to highlight dropped items around you; stays visible briefly after standing up (no hotkey required).",
   "config-always-highlight-ground": "Always highlight ground items",
@@ -97,7 +97,7 @@
   "config-projectile-waypoint-timeout": "Projectile waypoint timeout (s)",
   "config-projectile-waypoint-timeout-comment": "Seconds before a projectile map marker auto-expires if not picked up (default: 300s = 5 min; 0 = never).",
 
-  "config-section-resource-particles": "8. Resource Particles (World Blocks)",
+  "config-section-resource-particles": "10. Resource Particles (World Blocks)",
   "config-enable-resource-particles": "Enable Resource Particles",
   "config-enable-resource-particles-comment": "Attach subtle native particles directly onto selected exploration blocks (takes effect live without restarting).",
   "config-highlight-resin": "Resin log particles",
@@ -107,7 +107,7 @@
   "config-highlight-meteoric-iron": "Meteoric iron particles (4+ blocks tall)",
   "config-highlight-meteoric-iron-comment": "Emit tall iron-ember sparks rising 4+ blocks without collision so buried meteorites are spottable from the surface.",
 
-  "config-section-animal-indicators": "9. Animal Sex, Pregnancy & Gen (Sneak)",
+  "config-section-animal-indicators": "11. Animal Sex, Pregnancy & Gen (Sneak)",
   "config-enable-animal-sex-indicators": "Animal sex & generation markers (Sneak)",
   "config-enable-animal-sex-indicators-comment": "Hold Sneak (Shift) to show sex, pregnancy (♂ / ♀ / ♀+) and Roman numeral generation (I, II, III...) above nearby animals.",
   "config-animal-indicator-wild": "Include wild animals (Gen 0)",
@@ -119,7 +119,7 @@
   "config-animal-indicator-scale": "Animal marker scale",
   "config-animal-indicator-scale-comment": "Size multiplier for the 3D animal status badges.",
 
-  "config-section-health-bars": "9b. Entity Health Bars (Client)",
+  "config-section-health-bars": "12. Entity Health Bars (Client)",
   "config-enable-entity-health-bars": "Enable Entity Health Bars",
   "config-enable-entity-health-bars-comment": "Render a retro framed health bar above nearby living entities (with animal badges stacked neatly above the bar).",
   "config-healthbar-hostiles": "HP Bar: Hostiles & Predators",
@@ -141,7 +141,7 @@
   "config-healthbar-range": "Entity health bar range (blocks)",
   "config-healthbar-range-comment": "Maximum distance in blocks from the camera to render entity health bars.",
 
-  "config-section-handbook": "9c. Handbook Recipes (Client)",
+  "config-section-handbook": "8. Handbook Recipes (Client)",
   "config-enable-handbook-recipes": "Enable Improved Handbook Recipes",
   "config-enable-handbook-recipes-comment": "Master switch for handbook variant scrolling, crafting grid auto-fill buttons, tool indicators and max stack tooltips.",
   "config-enable-handbook-variant-scroll": "Handbook: scroll recipe variants",
@@ -163,11 +163,11 @@
   "config-handbook-search-radius": "Handbook: nearby chest radius (blocks)",
   "config-handbook-search-radius-comment": "Search radius in blocks (4 to 10) around the player when searching nearby containers for handbook recipes.",
 
-  "config-section-fauna": "10. Fauna QoL Rebalance (Server Only)",
+  "config-section-fauna": "15. Fauna QoL Rebalance (Server Only)",
   "config-fauna-preset": "Fauna Preset (Prefab)",
-  "config-fauna-preset-comment": "Quickly apply balanced wild animal HP & butchering presets, or pick Custom when tuning multipliers manually (server-side).",
+  "config-fauna-preset-comment": "Vanilla is the default. Quickly apply balanced wild animal HP & butchering presets, or pick Custom when tuning multipliers manually (server-side).",
   "config-enable-fauna-rebalance": "Enable Fauna Rebalance",
-  "config-enable-fauna-rebalance-comment": "Server master switch for wild animal health and harvesting drop scaling.",
+  "config-enable-fauna-rebalance-comment": "Server master switch for wild animal health and harvesting drop scaling. Disabled by default (Vanilla).",
   "config-small-prey-health": "Small prey HP multiplier",
   "config-small-prey-health-comment": "Health multiplier for small wildlife (hares, roosters, hens, etc.).",
   "config-medium-large-prey-health": "Medium/large prey HP multiplier",
@@ -189,7 +189,7 @@
   "config-include-aquatic-fauna": "Include aquatic fauna",
   "config-include-aquatic-fauna-comment": "Include aquatic animals in fauna rebalancing.",
 
-  "config-section-server-policy": "11. Server Policies & World Rules (Server Only)",
+  "config-section-server-policy": "14. Server Policies & World Rules (Server Only)",
   "config-enable-inventory-management": "Enable inventory QoL features",
   "config-enable-inventory-management-comment": "Server switch authorizing sorting, Quick Store and Store Nearby across connected players.",
   "config-enable-store-nearby": "Enable Store Nearby (Shift+G)",
@@ -205,7 +205,7 @@
   "config-allow-handbook-nearby": "Allow Handbook nearby chest crafting",
   "config-allow-handbook-nearby-comment": "Server switch allowing clients to scan and pull crafting ingredients from nearby closed containers via the Handbook.",
 
-  "config-section-stack-sizes": "12. Stack Sizes (Server Only)",
+  "config-section-stack-sizes": "16. Stack Sizes (Server Only)",
   "config-stack-size-preset": "Stack Size Preset",
   "config-stack-size-preset-comment": "Quickly apply a stack size profile (Vanilla, P1nksBalanced, Double2x, Builder4x), or switch to Custom when editing values manually (server-side).",
   "config-enable-stack-size-modifier": "Enable Stack Size Modifier",
@@ -231,7 +231,7 @@
   "config-max-stack-size-cap": "Global max stack cap",
   "config-max-stack-size-cap-comment": "Upper limit applied to any modified stack size (excluding protected liquids).",
 
-  "config-section-backpacks": "Server Policy - Backpacks & Saddlebags",
+  "config-section-backpacks": "17. Backpacks & Saddlebags (Server Only)",
   "config-backpack-preset": "Backpack capacity preset",
   "config-backpack-preset-comment": "Quick preset for backpack and saddlebag slots (Vanilla, Balanced 1.5x, Bigger Backpacks 2x, Explorer 3x, Custom). Warning: reducing capacity drops overflow items onto the ground.",
   "config-enable-backpack-expansion": "Enable backpack capacity modifier",
@@ -288,7 +288,7 @@
   "handbook-tooltip-tool-durability": "\nRecipe will use {0} durability.\n",
   "handbook-tooltip-max-stack": "\nMax stack size: {0}\n",
 
-  "config-section-item-activity": "Item Activity & Pickup/Drop Notifier",
+  "config-section-item-activity": "4. Item Activity & Pickup/Drop Notifier",
   "config-item-activity-enabled": "Enable Activity Notifier",
   "config-item-activity-enabled-comment": "Master switch for Item Activity monitoring, pickup/drop/container history, and the on-screen overlay.",
   "config-item-activity-track-drops": "Track Dropped Items",
@@ -319,7 +319,7 @@
   "itemactivity-clear": "Clear History",
   "itemactivity-total": "total",
 
-  "config-section-loot": "Server Policy - AutoLoot & Loot Profile",
+  "config-section-loot": "18. AutoLoot & Loot Profile (Server Only)",
   "config-enable-auto-loot": "Enable server AutoLoot",
   "config-enable-auto-loot-comment": "Automatically move harvestable loot into your backpack when you interact with a carcass. Server-authoritative.",
   "config-auto-loot-require-sneak": "Require sneaking",
@@ -333,7 +333,7 @@
   "config-loot-profile-id": "Loot profile",
   "config-loot-profile-id-comment": "Built-in presets: betterloot-inspired (balanced), low-tier-resources, high-tier-resources. Custom files are read from seraphqol/config/loot-profiles (without .json).",
 
-  "config-section-beehive-alert": "14. Beehive HUD (Accessibility)",
+  "config-section-beehive-alert": "13. Beehive HUD (Accessibility)",
   "config-enable-beehive-alert": "Enable Beehive HUD",
   "config-enable-beehive-alert-comment": "Show a top-center bee icon that fades from transparent to orange-yellow while a radial pulse expands behind it. Movement freezes the animation briefly; it resumes after standing still.",
   "config-beehive-alert-radius": "Horizontal radius (blocks)",
@@ -350,7 +350,7 @@
   "config-beehive-alert-show-distance-comment": "Display the distance in meters below the beehive icon. Disabled by default.",
   "beehive-distance": "{0} m",
 
-  "config-section-debug": "15. Debug & Diagnostics",
+  "config-section-debug": "19. Debug & Diagnostics",
   "config-enable-debug-logging": "Enable Debug Logging",
   "config-enable-debug-logging-comment": "Writes diagnostics to client-main.log; repeated scan and render details stay out of chat, while warnings may be echoed there."
 }

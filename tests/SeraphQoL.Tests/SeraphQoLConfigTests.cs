@@ -265,22 +265,23 @@ public sealed class SeraphQoLConfigTests
     }
 
     [Fact]
-    public void ServerConfig_HasTacticalBalancedFaunaAndStoreNearbyDefaults()
+    public void ServerConfig_HasVanillaFaunaAndStoreNearbyDefaults()
     {
         var cfg = new SeraphQoLServerConfig();
 
-        Assert.True(cfg.EnableFaunaRebalance);
-        Assert.Equal(1.5, cfg.SmallPreyHealthMultiplier);
-        Assert.Equal(2.0, cfg.MediumLargePreyHealthMultiplier);
-        Assert.Equal(2.5, cfg.PredatorHealthMultiplier);
+        Assert.Equal(FaunaPreset.Vanilla, cfg.FaunaPreset);
+        Assert.False(cfg.EnableFaunaRebalance);
+        Assert.Equal(1.0, cfg.SmallPreyHealthMultiplier);
+        Assert.Equal(1.0, cfg.MediumLargePreyHealthMultiplier);
+        Assert.Equal(1.0, cfg.PredatorHealthMultiplier);
 
-        Assert.Equal(1.75, cfg.MeatDropMultiplier);
-        Assert.Equal(1.75, cfg.FatDropMultiplier);
-        Assert.Equal(1.5, cfg.HideDropMultiplier);
-        Assert.Equal(1.5, cfg.ByproductDropMultiplier);
+        Assert.Equal(1.0, cfg.MeatDropMultiplier);
+        Assert.Equal(1.0, cfg.FatDropMultiplier);
+        Assert.Equal(1.0, cfg.HideDropMultiplier);
+        Assert.Equal(1.0, cfg.ByproductDropMultiplier);
 
         Assert.False(cfg.ScaleDomesticatedHealth);
-        Assert.True(cfg.ScaleDomesticatedDrops);
+        Assert.False(cfg.ScaleDomesticatedDrops);
         Assert.False(cfg.IncludeAquaticFauna);
 
         Assert.True(cfg.EnableInventoryManagement);
@@ -374,7 +375,7 @@ public sealed class SeraphQoLConfigTests
     public void ServerConfig_ApplyPreset_AndManualEditsUpdatePresetState()
     {
         var cfg = new SeraphQoLServerConfig();
-        Assert.Equal(FaunaPreset.BalancedTactical, cfg.FaunaPreset);
+        Assert.Equal(FaunaPreset.Vanilla, cfg.FaunaPreset);
 
         Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.FaunaPreset), new StringAttribute("RealisticHunt")));
         Assert.Equal(FaunaPreset.RealisticHunt, cfg.FaunaPreset);

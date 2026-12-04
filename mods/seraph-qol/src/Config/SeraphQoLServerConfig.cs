@@ -65,21 +65,21 @@ public sealed class SeraphQoLServerConfig
     public const int MinAutoLootDistance = 1;
     public const int MaxAutoLootDistance = 12;
 
-    // Fauna QoL (Balanceado tactico por defecto)
+    // Fauna QoL (Vanilla por defecto; los presets se aplican manualmente)
     [JsonConverter(typeof(StringEnumConverter))]
-    public FaunaPreset FaunaPreset { get; set; } = FaunaPreset.BalancedTactical;
-    public bool EnableFaunaRebalance { get; set; } = true;
-    public double SmallPreyHealthMultiplier { get; set; } = 1.5;
-    public double MediumLargePreyHealthMultiplier { get; set; } = 2.0;
-    public double PredatorHealthMultiplier { get; set; } = 2.5;
+    public FaunaPreset FaunaPreset { get; set; } = FaunaPreset.Vanilla;
+    public bool EnableFaunaRebalance { get; set; } = false;
+    public double SmallPreyHealthMultiplier { get; set; } = 1.0;
+    public double MediumLargePreyHealthMultiplier { get; set; } = 1.0;
+    public double PredatorHealthMultiplier { get; set; } = 1.0;
 
-    public double MeatDropMultiplier { get; set; } = 1.75;
-    public double FatDropMultiplier { get; set; } = 1.75;
-    public double HideDropMultiplier { get; set; } = 1.5;
-    public double ByproductDropMultiplier { get; set; } = 1.5;
+    public double MeatDropMultiplier { get; set; } = 1.0;
+    public double FatDropMultiplier { get; set; } = 1.0;
+    public double HideDropMultiplier { get; set; } = 1.0;
+    public double ByproductDropMultiplier { get; set; } = 1.0;
 
     public bool ScaleDomesticatedHealth { get; set; } = false;
-    public bool ScaleDomesticatedDrops { get; set; } = true;
+    public bool ScaleDomesticatedDrops { get; set; } = false;
     public bool IncludeAquaticFauna { get; set; } = false;
 
     public HashSet<string> FaunaWhitelist { get; set; } = new(StringComparer.OrdinalIgnoreCase);

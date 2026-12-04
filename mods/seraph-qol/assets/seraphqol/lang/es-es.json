@@ -43,7 +43,7 @@
   "config-slot-night-vision": "Relleno de visión nocturna",
   "config-slot-night-vision-comment": "Muestra la carga restante de combustible temporal en gafas de visión nocturna.",
 
-  "config-section-refill": "4. Hotbar Refill y Equipar Luz (Alt+L)",
+  "config-section-refill": "5. Hotbar Refill y Equipar Luz (Alt+L)",
   "config-enable-hotbar-refill": "Activar Hotbar Refill (Luz con Alt+L)",
   "config-enable-hotbar-refill-comment": "Repone automáticamente stacks agotados de la barra rápida desde mochilas no bloqueadas. Pulsa Alt+L para equipar o guardar la luz más brillante en mano secundaria (reconfigurable en Controles).",
   "config-refill-consumables": "Reponer consumibles",
@@ -59,7 +59,7 @@
   "config-prefer-smallest-refill": "Preferir stack más pequeño",
   "config-prefer-smallest-refill-comment": "Toma primero el stack coincidente más pequeño de la mochila.",
 
-  "config-section-radial-menus": "5. Menús Radiales (F Modos | Alt+F Quick-Swap)",
+  "config-section-radial-menus": "6. Menús Radiales (F Modos | Alt+F Quick-Swap)",
   "config-enable-radial-tool-mode": "Activar Menú Radial de Modos (F)",
   "config-enable-radial-tool-mode-comment": "Reemplaza el menú de modos de herramienta (tecla F) por un anillo radial. Usa la rueda del ratón si hay más de 10 opciones.",
   "config-tool-mode-select-release": "Modos (F): elegir al soltar tecla",
@@ -71,7 +71,7 @@
   "config-radial-tool-mode-radius": "Radio de menús radiales (px)",
   "config-radial-tool-mode-radius-comment": "Radio exterior en píxeles compartido por ambos menús radiales (F y Alt+F).",
 
-  "config-section-alloy-calculator": "6. Calculadora de Aleaciones (Fogata con Crisol)",
+  "config-section-alloy-calculator": "7. Calculadora de Aleaciones (Fogata con Crisol)",
   "config-enable-alloy-calculator": "Activar Calculadora de Aleaciones",
   "config-enable-alloy-calculator-comment": "Se acopla automáticamente al abrir una fogata con crisol para calcular proporciones sin desperdicio, combustible y depositar con transferencias nativas.",
   "config-alloy-units-per-nugget": "Unidades por pepita",
@@ -81,7 +81,7 @@
   "config-alloy-search-radius": "Radio de búsqueda cercana (bloques)",
   "config-alloy-search-radius-comment": "Radio de búsqueda en bloques (4 a 10) alrededor de la fogata cuando está activa la búsqueda en contenedores cercanos.",
 
-  "config-section-exploration": "7. Exploración: Ítems en Suelo (Agacharse) y Proyectiles",
+  "config-section-exploration": "9. Exploración: Ítems en Suelo (Agacharse) y Proyectiles",
   "config-enable-ground-highlight": "Resaltar objetos al agacharse",
   "config-enable-ground-highlight-comment": "Mantén Agacharse (Shift) para resaltar objetos tirados cercanos; permanecen visibles unos segundos al levantarte (sin tecla extra).",
   "config-always-highlight-ground": "Resaltar suelo siempre activo",
@@ -97,7 +97,7 @@
   "config-projectile-waypoint-timeout": "Duración de marca de proyectil (s)",
   "config-projectile-waypoint-timeout-comment": "Segundos antes de borrar automáticamente la marca del mapa si no se recoge (por defecto 300s = 5 min; 0 = nunca).",
 
-  "config-section-resource-particles": "8. Partículas de Recursos (Bloques del Mundo)",
+  "config-section-resource-particles": "10. Partículas de Recursos (Bloques del Mundo)",
   "config-enable-resource-particles": "Activar partículas de recursos",
   "config-enable-resource-particles-comment": "Adjunta partículas nativas sobre bloques clave de exploración (se aplican al instante sin reiniciar).",
   "config-highlight-resin": "Partículas de resina",
@@ -107,7 +107,7 @@
   "config-highlight-meteoric-iron": "Partículas de hierro meteórico (+4 bloques)",
   "config-highlight-meteoric-iron-comment": "Emite chispas cálidas en tono óxido-hierro que superan los 4 bloques de altura para localizar meteoritos enterrados.",
 
-  "config-section-animal-indicators": "9. Indicadores en Animales (Agacharse)",
+  "config-section-animal-indicators": "11. Indicadores en Animales (Agacharse)",
   "config-enable-animal-sex-indicators": "Sexo, preñez y generación (al agacharse)",
   "config-enable-animal-sex-indicators-comment": "Al mantener Agacharse (Shift), muestra símbolo de sexo/gestación (♂ / ♀ / ♀+) y la generación en números romanos (I, II, III...) sobre el animal.",
   "config-animal-indicator-wild": "Mostrar en animales salvajes (Gen 0)",
@@ -119,7 +119,7 @@
   "config-animal-indicator-scale": "Escala de marcadores animales",
   "config-animal-indicator-scale-comment": "Multiplicador de tamaño de los distintivos 3D sobre los animales.",
 
-  "config-section-health-bars": "9b. Barras de Vida de Entidades (Cliente)",
+  "config-section-health-bars": "12. Barras de Vida de Entidades (Cliente)",
   "config-enable-entity-health-bars": "Activar barras de vida",
   "config-enable-entity-health-bars-comment": "Muestra una barra de vida estilo retro sobre las entidades cercanas (con los cuadrados de animales encima de la barra).",
   "config-healthbar-hostiles": "Barra HP: Hostiles y Depredadores",
@@ -141,7 +141,7 @@
   "config-healthbar-range": "Rango de barra de vida (bloques)",
   "config-healthbar-range-comment": "Distancia máxima en bloques desde la cámara para mostrar las barras de vida.",
 
-  "config-section-handbook": "9c. Recetas del Manual (Cliente)",
+  "config-section-handbook": "8. Recetas del Manual (Cliente)",
   "config-enable-handbook-recipes": "Activar mejoras de recetas del Manual",
   "config-enable-handbook-recipes-comment": "Interruptor maestro para desplazamiento por variantes, botones de autorrelleno, indicadores de herramientas y tamaño de pila.",
   "config-enable-handbook-variant-scroll": "Manual: rueda para cambiar variantes",
@@ -163,11 +163,11 @@
   "config-handbook-search-radius": "Manual: radio de cofres cercanos (bloques)",
   "config-handbook-search-radius-comment": "Radio de búsqueda en bloques (4 a 10) alrededor del jugador para buscar materiales en cofres cercanos.",
 
-  "config-section-fauna": "10. Rebalanceo de Fauna QoL (Solo Servidor)",
+  "config-section-fauna": "15. Rebalanceo de Fauna QoL (Solo Servidor)",
   "config-fauna-preset": "Prefab de Fauna (Preset)",
-  "config-fauna-preset-comment": "Aplica rápidamente un perfil de vida y botín animal, o pasa a Custom si editas multiplicadores manualmente (lado servidor).",
+  "config-fauna-preset-comment": "Vanilla es el valor por defecto. Aplica rápidamente perfiles de vida y botín animal, o pasa a Custom si editas multiplicadores manualmente (lado servidor).",
   "config-enable-fauna-rebalance": "Activar rebalanceo de fauna",
-  "config-enable-fauna-rebalance-comment": "Interruptor del servidor para escalar vida y carneado.",
+  "config-enable-fauna-rebalance-comment": "Interruptor del servidor para escalar vida y carneado. Desactivado por defecto (Vanilla).",
   "config-small-prey-health": "Vida de presas pequeñas (x)",
   "config-small-prey-health-comment": "Multiplicador de vida para fauna pequeña (liebres, gallinas, etc.).",
   "config-medium-large-prey-health": "Vida de presas medianas/grandes (x)",
@@ -189,7 +189,7 @@
   "config-include-aquatic-fauna": "Incluir fauna acuática",
   "config-include-aquatic-fauna-comment": "Incluye animales acuáticos en el rebalanceo de fauna.",
 
-  "config-section-server-policy": "11. Políticas de Servidor y Permisos (Solo Servidor)",
+  "config-section-server-policy": "14. Políticas de Servidor y Permisos (Solo Servidor)",
   "config-enable-inventory-management": "Activar QoL de inventario",
   "config-enable-inventory-management-comment": "Interruptor del servidor que habilita ordenar, descarga rápida y guardar cerca para todos los jugadores.",
   "config-enable-store-nearby": "Activar Guardar Cerca (Shift+G)",
@@ -205,7 +205,7 @@
   "config-allow-handbook-nearby": "Permitir crafteo del Manual desde cofres cercanos",
   "config-allow-handbook-nearby-comment": "Interruptor del servidor que permite a los clientes escanear y extraer ingredientes desde contenedores cerrados cercanos mediante el Manual.",
 
-  "config-section-stack-sizes": "12. Tamaño de Stacks (Solo Servidor)",
+  "config-section-stack-sizes": "16. Tamaño de Stacks (Solo Servidor)",
   "config-stack-size-preset": "Preset de Stack",
   "config-stack-size-preset-comment": "Aplica rápidamente un perfil de tamaño de stack (Vanilla, P1nksBalanced, Double2x, Builder4x), o pasa a Custom si editas valores manualmente (lado servidor).",
   "config-enable-stack-size-modifier": "Activar modificador de stacks",
@@ -231,7 +231,7 @@
   "config-max-stack-size-cap": "Límite máximo global de stack",
   "config-max-stack-size-cap-comment": "Tope superior aplicado a cualquier stack modificado (excluye líquidos protegidos).",
 
-  "config-section-backpacks": "Política del Servidor - Mochilas y Alforjas",
+  "config-section-backpacks": "17. Mochilas y Alforjas (Solo Servidor)",
   "config-backpack-preset": "Preset de capacidad de mochilas",
   "config-backpack-preset-comment": "Preajuste rápido para los huecos de mochilas y alforjas (Vanilla, Balanced 1.5x, Bigger Backpacks 2x, Explorer 3x, Custom). Aviso: reducir la capacidad soltará los objetos excedentes al suelo.",
   "config-enable-backpack-expansion": "Activar modificador de mochilas",
@@ -288,7 +288,7 @@
   "handbook-tooltip-tool-durability": "\nLa receta usará {0} de durabilidad.\n",
   "handbook-tooltip-max-stack": "\nTamaño máximo de pila: {0}\n",
 
-  "config-section-item-activity": "Notificador e Historial de Ítems",
+  "config-section-item-activity": "4. Notificador e Historial de Ítems",
   "config-item-activity-enabled": "Activar Notificador de Actividad",
   "config-item-activity-enabled-comment": "Activa o desactiva todo Item Activity: monitor, historial de recogidas, descartes y contenedores, y notificaciones en pantalla.",
   "config-item-activity-track-drops": "Rastrear Ítems Tirados",
@@ -319,7 +319,7 @@
   "itemactivity-clear": "Limpiar Historial",
   "itemactivity-total": "total",
 
-  "config-section-loot": "Política del servidor: AutoLoot y perfil de loot",
+  "config-section-loot": "18. AutoLoot y perfil de loot (Solo Servidor)",
   "config-enable-auto-loot": "Activar AutoLoot del servidor",
   "config-enable-auto-loot-comment": "Mueve automáticamente el loot cosechable a tu mochila al interactuar con un cadáver. Autoritativo en el servidor.",
   "config-auto-loot-require-sneak": "Requerir agacharse",
@@ -333,7 +333,7 @@
   "config-loot-profile-id": "Perfil de loot",
   "config-loot-profile-id-comment": "Presets integrados: betterloot-inspired (equilibrado), low-tier-resources, high-tier-resources. Los archivos personalizados se leen desde seraphqol/config/loot-profiles (sin .json).",
 
-  "config-section-beehive-alert": "14. HUD de colmenas (Accesibilidad)",
+  "config-section-beehive-alert": "13. HUD de colmenas (Accesibilidad)",
   "config-enable-beehive-alert": "Activar HUD de colmenas",
   "config-enable-beehive-alert-comment": "Muestra un icono de abeja en el centro superior que pasa de transparente a naranja-amarillo mientras un pulso radial se expande por detrás. Al moverte la animación se congela y se reanuda tras quedarte quieto.",
   "config-beehive-alert-radius": "Radio horizontal (bloques)",
@@ -350,7 +350,7 @@
   "config-beehive-alert-show-distance-comment": "Muestra la distancia en metros bajo el icono de colmena. Desactivado por defecto.",
   "beehive-distance": "{0} m",
 
-  "config-section-debug": "15. Depuración y Diagnóstico",
+  "config-section-debug": "19. Depuración y Diagnóstico",
   "config-enable-debug-logging": "Activar registros de depuración",
   "config-enable-debug-logging-comment": "Escribe diagnósticos en client-main.log; los detalles repetidos de escaneo y render no aparecen en el chat, aunque las advertencias pueden mostrarse allí."
 }

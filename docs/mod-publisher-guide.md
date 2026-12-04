@@ -44,14 +44,14 @@ Campos mínimos requeridos y buenas prácticas:
 - `version`: **SemVer** (`MAJOR.MINOR.PATCH`, p. ej. `0.1.0`), alineado con la release en ModDB.
 - `side`: `"Client"`, `"Server"` o `"Universal"` según su alcance real.
 - `authors` y `contributors`: atribución explícita de autoría e inspiraciones/referencias.
-- `description`: resumen breve y claro en una sola frase para el listado del Gestor de Mods.
+- `description`: una sola frase en inglés, precisa y de máximo 150 caracteres, para el listado del Gestor de Mods.
 - `iconPath`: `"modicon.png"` (junto al archivo `modicon.png` copiado a la raíz del `.zip` compilado).
 - `dependencies`: incluir `"game": "1.22.0"` y `"survival": "1.22.0"` (si aplica). Las mods de este monorepo ya no dependen de `seraphui`; `modules/ui` se compila en cada proyecto.
 
 ### 2.2. `publisher/metadata.md` (Datos de ficha en ModDB)
 Todo mod debe tener completos y revisados los siguientes campos antes de publicar:
 - **Mod Name & `modid`**
-- **Tagline / Summary** (máx. ~160 caracteres para tarjeta de ModDB)
+- **Tagline / Summary** (inglés, máx. 150 caracteres para tarjeta de ModDB; usar la misma frase que `modinfo.json`)
 - **Side** (`Client` / `Server` / `Universal`) & **Supported Game Versions**
 - **Category & Tags** (máx. 5–8 tags relevantes, p. ej. `QoL`, `Inventory`, `UI`, `Economy`, `Library`)
 - **Dependencies & Compatibility** (incluyendo enlaces reales a ModDB en reemplazo de placeholders como `#SERAPH_UI_MODDB_URL`)
