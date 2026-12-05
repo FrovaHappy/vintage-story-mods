@@ -271,6 +271,7 @@
   "tooltip-stack-perishables": "Объединять еду (усредняет свежесть)",
 
   "error-sort-rollback": "Seraph QoL: Ошибка сортировки, инвентарь безопасно восстановлен.",
+  "error-sort-no-space": "Seraph QoL: Недостаточно свободных слотов для сортировки без потери предметов. Сортировка отменена.",
   "warning-backpack-shrink-dropped": "Seraph QoL: Вместимость рюкзака уменьшена; лишние стаки предметов ({0}) выброшены на землю.",
   "info-store-nearby-result": "Seraph QoL: Перемещено стаков: {0} в ближайших контейнеров: {1}.",
   "waypoint-projectile-desc": "Упавший снаряд (временная)",

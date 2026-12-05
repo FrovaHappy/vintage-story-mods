@@ -101,7 +101,8 @@ public static class InventorySortPlanner
             }
         }
 
-        return new SortPlan(result);
+        int unplacedBucketCount = Math.Max(0, ordered.Count - sortableIndices.Count);
+        return new SortPlan(result, unplacedBucketCount);
     }
 
     private static void AddToBuckets(List<MutableBucket> buckets, SortSlotSnapshot slot, bool stackPerishables)

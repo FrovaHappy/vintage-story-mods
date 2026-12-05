@@ -103,6 +103,41 @@ public sealed class InventorySortPlannerTests
     }
 
     [Fact]
+    public void Plan_WhenBucketsExceedSortableSlots_ReportsUnplacedBuckets()
+    {
+        // A 256 stack that no longer fits its lowered max stack size (64) needs four slots,
+        // but only one slot is sortable because the other two are locked.
+        var slots = new[]
+        {
+            Slot(0, "game:stone-granite", 256, maxStackSize: 64, name: "Granite stone"),
+            Slot(1, "game:torch", 8, name: "Torch", isLocked: true),
+            Slot(2, "game:torch", 8, name: "Torch", isLocked: true)
+        };
+
+        SortPlan plan = InventorySortPlanner.BuildPlan(slots, SortOrder.Name, stackPerishables: false, skipFavorites: true);
+
+        Assert.Equal(3, plan.UnplacedBucketCount);
+        Assert.Equal(64, plan.Assignments.Where(a => a.ItemCode == "game:stone-granite").Sum(a => a.StackSize));
+    }
+
+    [Fact]
+    public void Plan_WhenOverflowBucketsFit_ReportsNoUnplacedBucketsAndConservesTotal()
+    {
+        var slots = new[]
+        {
+            Slot(0, "game:stone-granite", 256, maxStackSize: 64, name: "Granite stone"),
+            Slot(1, null),
+            Slot(2, null),
+            Slot(3, null)
+        };
+
+        SortPlan plan = InventorySortPlanner.BuildPlan(slots, SortOrder.Name, stackPerishables: false, skipFavorites: true);
+
+        Assert.Equal(0, plan.UnplacedBucketCount);
+        Assert.Equal(256, plan.Assignments.Sum(a => a.StackSize));
+    }
+
+    [Fact]
     public void Plan_SortByStackCountDescending_PlacesLargestAccumulatedCountFirst()
     {
         var slots = new[]

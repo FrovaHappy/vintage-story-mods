@@ -84,6 +84,12 @@ public sealed class ServerInventoryExecutor
                 packet.StackPerishables,
                 packet.SkipFavoritesWhenSorting);
 
+            if (!plan.Fits)
+            {
+                player.SendIngameError("seraphqol:sort-no-space", SeraphQoLLang.Get("error-sort-no-space"));
+                return;
+            }
+
             ApplySortPlan(player.Entity.World, targetSlots, snapshot, plan, isProtected);
         }
         catch (Exception ex)

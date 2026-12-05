@@ -271,6 +271,7 @@
   "tooltip-stack-perishables": "Merge perishables (blends spoilage)",
 
   "error-sort-rollback": "Seraph QoL: Sorting failed and inventory was rolled back safely.",
+  "error-sort-no-space": "Seraph QoL: Not enough free slots to sort without losing items. Sorting was cancelled.",
   "warning-backpack-shrink-dropped": "Seraph QoL: Backpack capacity was reduced; {0} overflow item stack(s) were dropped on the ground.",
   "info-store-nearby-result": "Seraph QoL: Stored {0} stack(s) into {1} nearby container(s).",
   "waypoint-projectile-desc": "Landed projectile (temporary)",

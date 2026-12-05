@@ -271,6 +271,7 @@
   "tooltip-stack-perishables": "Apilar perecederos (promedia deterioro)",
 
   "error-sort-rollback": "Seraph QoL: Falló el ordenamiento y el inventario se restauró de forma segura.",
+  "error-sort-no-space": "Seraph QoL: No hay suficientes espacios libres para ordenar sin perder objetos. Ordenamiento cancelado.",
   "warning-backpack-shrink-dropped": "Seraph QoL: Se redujo la capacidad de mochila; se soltaron {0} stack(s) de ítems excedentes al suelo.",
   "info-store-nearby-result": "Seraph QoL: Guardados {0} stack(s) en {1} contenedor(es) cercano(s).",
   "waypoint-projectile-desc": "Proyectil aterrizado (temporal)",

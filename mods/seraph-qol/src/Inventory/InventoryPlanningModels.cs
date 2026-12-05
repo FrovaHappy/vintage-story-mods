@@ -25,4 +25,9 @@ public sealed record SortSlotAssignment(
     double FreshnessRatio,
     IReadOnlyList<(int SourceSlotIndex, int Quantity)> Sources);
 
-public sealed record SortPlan(IReadOnlyList<SortSlotAssignment> Assignments);
+public sealed record SortPlan(
+    IReadOnlyList<SortSlotAssignment> Assignments,
+    int UnplacedBucketCount = 0)
+{
+    public bool Fits => UnplacedBucketCount == 0;
+}

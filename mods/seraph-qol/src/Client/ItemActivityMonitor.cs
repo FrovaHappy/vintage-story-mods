@@ -202,6 +202,7 @@ public sealed class ItemActivityMonitor
         TryAddTrackedInventory(target, mgr.GetOwnInventory(GlobalConstants.backpackInvClassName));
         TryAddTrackedInventory(target, mgr.GetOwnInventory(GlobalConstants.mousecursorInvClassName));
         TryAddTrackedInventory(target, mgr.GetOwnInventory(GlobalConstants.craftingInvClassName));
+        TryAddTrackedInventory(target, mgr.GetOwnInventory(GlobalConstants.characterInvClassName));
     }
 
     private static void TryAddTrackedInventory(HashSet<IInventory> target, IInventory? inventory)
@@ -212,13 +213,21 @@ public sealed class ItemActivityMonitor
         }
     }
 
-    private static bool IsTrackedInventory(IInventory inventory)
+    /// <summary>
+    /// Any inventory that lives on the player counts as possession, including modded hotbars,
+    /// pockets and reserved slots. Tracking them turns internal quick-swaps into net-zero
+    /// moves instead of false pickups or drops. External block containers are not tracked.
+    /// </summary>
+    internal static bool IsTrackedInventory(IInventory inventory)
     {
+        if (inventory is InventoryBasePlayer) return true;
+
         string? className = inventory.ClassName;
         return className == GlobalConstants.hotBarInvClassName ||
                className == GlobalConstants.backpackInvClassName ||
                className == GlobalConstants.mousecursorInvClassName ||
-               className == GlobalConstants.craftingInvClassName;
+               className == GlobalConstants.craftingInvClassName ||
+               className == GlobalConstants.characterInvClassName;
     }
 
     private void UnsubscribeAll()
@@ -581,18 +590,25 @@ public sealed class ItemActivityMonitor
 
         foreach (IInventory inventory in opened)
         {
-            string? className = inventory.ClassName;
-            if (className != GlobalConstants.hotBarInvClassName &&
-                className != GlobalConstants.backpackInvClassName &&
-                className != GlobalConstants.mousecursorInvClassName &&
-                className != GlobalConstants.craftingInvClassName &&
-                className != GlobalConstants.characterInvClassName)
+            if (IsExternalContainerInventory(inventory))
             {
-                return $"{className}:{inventory.InventoryID}";
+                return $"{inventory.ClassName}:{inventory.InventoryID}";
             }
         }
 
         return null;
+    }
+
+    internal static bool IsExternalContainerInventory(IInventory inventory)
+    {
+        if (inventory is InventoryBasePlayer) return false;
+
+        string? className = inventory.ClassName;
+        return className != GlobalConstants.hotBarInvClassName &&
+               className != GlobalConstants.backpackInvClassName &&
+               className != GlobalConstants.mousecursorInvClassName &&
+               className != GlobalConstants.craftingInvClassName &&
+               className != GlobalConstants.characterInvClassName;
     }
 
     public void Dispose()

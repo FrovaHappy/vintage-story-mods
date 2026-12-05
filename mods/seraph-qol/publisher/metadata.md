@@ -36,6 +36,7 @@
 
 - The master switch disables or resumes Item Activity monitoring, history, and the HUD overlay together.
 - Container transfers are tracked automatically whenever Item Activity is enabled; there is no separate container toggle. Older saved `ItemActivityTrackContainers` values are normalized to enabled.
+- All player-owned inventories, including modded hotbars, pockets and reserved slots, are tracked as possession; quick-swapping items through them produces no false pickup or drop entries.
 - The HUD defaults to 10 visible cards and supports all four screen corners plus X/Y offsets through ConfigLib.
 - When debug logging is enabled (or `SERAPHQOL_DEV_MODE=1`), diagnostics are written to `client-main.log` without echoing repeated scan/render details to chat. Scan summaries use `tick`, `dirty`, `scanned`, `totalSlots`, `fullScan`, `container`, `elapsed`, and `deltas`; item deltas include `event`, signed quantity, item code, possession total, source, slot scope, and merge state. Overlay summaries report queue/visible counts and texture-cache hits, misses, evictions, and size. Slow scans use `PERF` records and scans over 4 ms use `WARN` records.
 
