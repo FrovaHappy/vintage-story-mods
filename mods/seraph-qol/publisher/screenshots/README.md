@@ -8,3 +8,4 @@ Guarda aquí las capturas en formato 16:9 (`1920x1080` o `1376x768`, PNG o JPG, 
 4. `04-entity-healthbars-and-livestock.jpg` — Barras de vida retro y distintivos de sexo/preñez/generación sobre animales al agacharse.
 5. `05-ground-highlight-and-particles.jpg` — Resaltado de ítems en el suelo y partículas de recursos (resina, Terra Preta, hierro meteórico).
 6. `06-configlib-settings.jpg` — Secciones modulares editables desde ConfigLib.
+7. `07-compass-hud.jpg` — Brújula dorada minimalista en la parte superior con marcas de diamante, un waypoint proyectado con su icono y la distancia del waypoint centrado (p. ej. `512m`).

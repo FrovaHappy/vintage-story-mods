@@ -8,6 +8,7 @@ using SeraphQoL.Alloy;
 using SeraphQoL.Backpacks;
 using SeraphQoL.Client;
 using SeraphQoL.Common;
+using SeraphQoL.Compass;
 using SeraphQoL.Config;
 using SeraphQoL.Exploration;
 using SeraphQoL.Fauna;
@@ -62,6 +63,7 @@ public sealed class SeraphQoLModSystem : ModSystem
     private bool _autoLootBlockedByThirdParty;
     private bool _beehiveAlertBlockedByThirdParty;
     private BeehiveAlertRenderer? _beehiveAlertRenderer;
+    private CompassHudRenderer? _compassRenderer;
     private ProjectileTrackerServer? _projectileTrackerServer;
     private ProjectileTrackerClient? _projectileTrackerClient;
     private HotbarRefillMonitor? _hotbarRefillMonitor;
@@ -110,6 +112,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             ClientConfig = api.LoadModConfig<SeraphQoLClientConfig>(ClientConfigFile) ?? new SeraphQoLClientConfig();
             ClientConfig.Normalize();
             StoreMergedConfig(api, ClientConfigFile, ClientConfig);
+            UpdateCompassLayout();
             SeraphQoLClientPatches.ClientInstance = this;
             SeraphQoLHandbookPatches.ClientInstance = this;
             SeraphQoLCommonPatches.ClientInstance = this;
@@ -155,6 +158,10 @@ public sealed class SeraphQoLModSystem : ModSystem
             {
                 _harmony.CreateClassProcessor(typeof(SeraphQoLClientPatches)).Patch();
                 _harmony.CreateClassProcessor(typeof(SeraphQoLHandbookPatches)).Patch();
+                if (ShouldPatchCompassBlockInfoHud(api))
+                {
+                    _harmony.CreateClassProcessor(typeof(SeraphQoLCompassPatches)).Patch();
+                }
             }
         }
     }
@@ -265,6 +272,9 @@ public sealed class SeraphQoLModSystem : ModSystem
         _beehiveAlertRenderer = new BeehiveAlertRenderer(api, this);
         api.Event.RegisterRenderer(_beehiveAlertRenderer, EnumRenderStage.Ortho, "seraphqol-beehive-alert");
 
+        _compassRenderer = new CompassHudRenderer(api, this);
+        api.Event.RegisterRenderer(_compassRenderer, EnumRenderStage.Ortho, "seraphqol-compass");
+
         bool devMode = string.Equals(
             Environment.GetEnvironmentVariable("SERAPHQOL_DEV_MODE"),
             "1",
@@ -340,6 +350,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             _itemActivityHistoryDialog?.Reset();
             _itemActivityHistoryDialog?.TryClose();
             _beehiveAlertRenderer?.Reset();
+            _compassRenderer?.Reset();
         };
 
         _clientTickListenerId = api.Event.RegisterGameTickListener(_ =>
@@ -875,6 +886,7 @@ public sealed class SeraphQoLModSystem : ModSystem
     public void OnWaypointLayerRebuilt(Vintagestory.GameContent.WaypointMapLayer layer)
     {
         _projectileTrackerClient?.SyncWithLayer(layer);
+        _compassRenderer?.InvalidateWaypoints();
     }
 
     private void RefreshEffectivePolicy()
@@ -1114,6 +1126,13 @@ public sealed class SeraphQoLModSystem : ModSystem
             {
                 ApplyItemActivityMasterSwitch(ClientConfig.ItemActivityNotifierEnabled);
             }
+
+            if (string.Equals(setting, nameof(SeraphQoLClientConfig.EnableCompass), StringComparison.Ordinal)
+                || string.Equals(setting, nameof(SeraphQoLClientConfig.CompassVerticalOffset), StringComparison.Ordinal)
+                || string.Equals(setting, nameof(SeraphQoLClientConfig.CompassScale), StringComparison.Ordinal))
+            {
+                UpdateCompassLayout();
+            }
         }
     }
 
@@ -1125,8 +1144,41 @@ public sealed class SeraphQoLModSystem : ModSystem
             loaded.Normalize();
             ClientConfig = loaded;
             ApplyItemActivityMasterSwitch(ClientConfig.ItemActivityNotifierEnabled);
+            UpdateCompassLayout();
         }
         MarkClientConfigUiDirty();
+    }
+
+    private void UpdateCompassLayout()
+    {
+        double scale = CompassGeometry.NormalizeScale(ClientConfig.CompassScale);
+        SeraphQoLCompassPatches.CompassBlockInfoTopMargin = ClientConfig.EnableCompass
+            ? CompassGeometry.ComputeLineY(ClientConfig.CompassVerticalOffset, scale) + (56.0 * scale)
+            : 10.0;
+    }
+
+    private static bool ShouldPatchCompassBlockInfoHud(ICoreAPI api)
+    {
+        MethodInfo? target = AccessTools.Method(typeof(HudElementBlockAndEntityInfo), "ComposeBlockInfoHud");
+        if (target == null)
+        {
+            api.Logger.Warning("[SeraphQoL] Compass HUD: ComposeBlockInfoHud not found; the block info HUD will keep its vanilla position.");
+            return false;
+        }
+
+        HarmonyLib.Patches? patchInfo = Harmony.GetPatchInfo(target);
+        if (patchInfo != null && patchInfo.Transpilers.Count > 0)
+        {
+            api.Logger.Warning("[SeraphQoL] Compass HUD: another mod already transpiles ComposeBlockInfoHud; the block info HUD will not be offset.");
+            return false;
+        }
+
+        if (api.ModLoader.IsModEnabled("minimalcompass"))
+        {
+            api.Logger.Warning("[SeraphQoL] Compass HUD: MinimalCompass is loaded; both compass strips may overlap.");
+        }
+
+        return true;
     }
 
     private void RefreshResourceParticles()
@@ -1549,6 +1601,12 @@ public sealed class SeraphQoLModSystem : ModSystem
             _capi?.Event?.UnregisterRenderer(_beehiveAlertRenderer, EnumRenderStage.Ortho);
             _beehiveAlertRenderer.Dispose();
         }
+        if (_compassRenderer != null)
+        {
+            _capi?.Event?.UnregisterRenderer(_compassRenderer, EnumRenderStage.Ortho);
+            _compassRenderer.Dispose();
+        }
+        SeraphQoLCompassPatches.CompassBlockInfoTopMargin = 10.0;
         _lootProfileService?.Revert();
         _buttonsComposer?.Dispose();
         _handbookRecipeService?.Dispose();

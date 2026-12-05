@@ -17,7 +17,7 @@
 - **Canales de configuración:** `ModConfig/seraphqol.json` (cliente), `ModConfig/seraphqol-server.json` (servidor) y **ConfigLib**
 
 ## Short Description (ModDB Tagline, EN, ≤150 chars)
-> QoL suite: inventory sorting, locks & refill, alloy calculator, radial menus, health bars, item tracking, bigger backpacks and fauna rebalance.
+> QoL suite: inventory sorting, locks & refill, alloy calculator, radial menus, compass HUD, health bars, item tracking, bigger backpacks and fauna rebalance.
 
 ## Vanilla-First Defaults
 
@@ -28,7 +28,8 @@
 ## Loot & Accessibility Integrations
 
 - **AutoLoot** is opt-in and server-authoritative: it runs from a server-side harvest interaction postfix and moves slots through the existing rollback-safe executor. It respects locked slots, maximum distance, optional sneak, player-corpse protection, and a wildcard blacklist. When the carcass is emptied, the client closes its contents dialog automatically; leftover items keep it open. It is skipped automatically when `autolootreforged` is enabled.
-- **Beehive HUD** aggregates the nearest wild beehive into one silent top-center blue bee icon. The bee fades in and out while a filled blue pulse circle expands from the center and fades to fully transparent at full scale; the animation is continuous and fluid and never freezes or restarts while moving. The optional distance number is fixed in place, uses only a drop shadow (no box), and is disabled by default. Radius, vertical range, icon size (20 px default), distance font size and auto-hide delay are configurable. It is skipped automatically when `buzzwords` is enabled.
+- **Compass HUD** is a borderless, minimalist gold strip at the top of the screen: outward arrowheads, an SVG diamond for each cardinal/ordinal bearing, localized uppercase labels, and your own map waypoints projected below the line with their real icons and colors. The distance label is shown only for the waypoint closest to the center (within 6°). A bounded Harmony transpiler moves the vanilla block info HUD down while the compass is enabled; if another mod already patched that method, the transpiler is skipped with a console warning and the compass keeps working. Every element is configurable: ordinals, waypoints, unpinned waypoints, maximum waypoint distance, vertical offset, horizontal margin, scale and opacity.
+- **Beehive HUD** aggregates the nearest wild beehive into one silent bottom-center blue bee icon above the hotbar. The bee fades in and out while a filled blue pulse circle expands from the center and fades to fully transparent at full scale; the animation is continuous and fluid and never freezes or restarts while moving. The optional distance number is drawn above the icon, uses only a drop shadow (no box), and is disabled by default. Radius, vertical range, icon size (20 px default), distance font size and auto-hide delay are configurable. It is skipped automatically when `buzzwords` is enabled.
 - **Loot profiles** are disabled by default, load JSON from `seraphqol/config/loot-profiles/`, skip missing items and duplicates, and never index `harvestable` behaviors by position. Built-in presets: `betterloot-inspired` (balanced), `low-tier-resources` (surface/normal only), and `high-tier-resources` (deep/tainted/corrupt/nightmare and other high tiers). They are skipped when `betterloot` is enabled to avoid double patching.
 
 ## Item Activity Behavior and Diagnostics
@@ -46,7 +47,7 @@
 - [x] `publisher/images/external-logo.jpg` (`480x320` JPG — External Logo / social embeds)
 - [x] `publisher/images/icon.jpg` (`1024x1024` JPG)
 - [x] `publisher/images/cover.jpg` (`1376x768` JPG)
-- [x] `publisher/screenshots/` (6 capturas añadidas: inventario, calculadora de aleaciones, menú radial, barras de vida e insignias, partículas y ConfigLib)
+- [x] `publisher/screenshots/` (6 capturas añadidas: inventario, calculadora de aleaciones, menú radial, barras de vida e insignias, partículas y ConfigLib; `07-compass-hud.jpg` pendiente de captura manual)
 
 ## URLs y Placeholders pendientes antes de publicar
 

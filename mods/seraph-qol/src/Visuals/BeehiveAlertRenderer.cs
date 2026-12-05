@@ -8,7 +8,7 @@ using Vintagestory.API.MathTools;
 namespace SeraphQoL.Visuals;
 
 /// <summary>
-/// Aggregated, silent top-center HUD bee for nearby wild beehives.
+/// Aggregated, silent bottom-center HUD bee for nearby wild beehives, above the hotbar.
 /// </summary>
 public sealed class BeehiveAlertRenderer : IRenderer
 {
@@ -116,9 +116,9 @@ public sealed class BeehiveAlertRenderer : IRenderer
             config.BeehiveAlertIconSize,
             SeraphQoLClientConfig.MinBeehiveAlertIconSize,
             SeraphQoLClientConfig.MaxBeehiveAlertIconSize));
-        float margin = (float)GuiElement.scaled(12.0);
         float centerX = frameWidth * 0.5f;
-        float centerY = margin + (iconSize * 0.5f);
+        float iconBottom = frameHeight - (float)GuiElement.scaled(120.0);
+        float centerY = iconBottom - (iconSize * 0.5f);
 
         if (pulse.PulseAlpha > 0.001 && _pulseTexture.TextureId > 0)
         {
@@ -147,7 +147,7 @@ public sealed class BeehiveAlertRenderer : IRenderer
 
         if (config.BeehiveAlertShowDistance)
         {
-            RenderDistance(alert, config, nowMs, frameWidth, margin + iconSize);
+            RenderDistance(alert, config, nowMs, frameWidth, centerY - (iconSize * 0.5f));
         }
     }
 
@@ -156,7 +156,7 @@ public sealed class BeehiveAlertRenderer : IRenderer
         SeraphQoLClientConfig config,
         long nowMs,
         int frameWidth,
-        float iconBottom)
+        float iconTop)
     {
         int distance = (int)Math.Round(alert.Distance, MidpointRounding.AwayFromZero);
         string style = config.BeehiveAlertFontSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -180,7 +180,7 @@ public sealed class BeehiveAlertRenderer : IRenderer
 
         float gap = (float)GuiElement.scaled(8.0);
         float labelX = (frameWidth - _distanceTexture.Width) * 0.5f;
-        float labelY = iconBottom + gap;
+        float labelY = iconTop - gap - _distanceTexture.Height;
         _capi.Render.Render2DTexturePremultipliedAlpha(
             _distanceTexture.TextureId,
             labelX,

@@ -1000,6 +1000,117 @@
 
     {
       "type": "separator",
+      "title": "seraphqol:config-section-compass",
+      "weight": 13.950
+    },
+    {
+      "code": "EnableCompass",
+      "name": "EnableCompass",
+      "ingui": "seraphqol:config-enable-compass",
+      "comment": "seraphqol:config-enable-compass-comment",
+      "type": "boolean",
+      "default": true,
+      "clientSide": true,
+      "weight": 13.951
+    },
+    {
+      "code": "CompassShowOrdinals",
+      "name": "CompassShowOrdinals",
+      "ingui": "seraphqol:config-compass-show-ordinals",
+      "comment": "seraphqol:config-compass-show-ordinals-comment",
+      "type": "boolean",
+      "default": true,
+      "clientSide": true,
+      "weight": 13.955
+    },
+    {
+      "code": "CompassShowWaypoints",
+      "name": "CompassShowWaypoints",
+      "ingui": "seraphqol:config-compass-show-waypoints",
+      "comment": "seraphqol:config-compass-show-waypoints-comment",
+      "type": "boolean",
+      "default": true,
+      "clientSide": true,
+      "weight": 13.959
+    },
+    {
+      "code": "CompassShowDistance",
+      "name": "CompassShowDistance",
+      "ingui": "seraphqol:config-compass-show-distance",
+      "comment": "seraphqol:config-compass-show-distance-comment",
+      "type": "boolean",
+      "default": true,
+      "clientSide": true,
+      "weight": 13.963
+    },
+    {
+      "code": "CompassShowUnpinned",
+      "name": "CompassShowUnpinned",
+      "ingui": "seraphqol:config-compass-show-unpinned",
+      "comment": "seraphqol:config-compass-show-unpinned-comment",
+      "type": "boolean",
+      "default": false,
+      "clientSide": true,
+      "weight": 13.967
+    },
+    {
+      "code": "CompassMaxWaypointDistance",
+      "name": "CompassMaxWaypointDistance",
+      "ingui": "seraphqol:config-compass-max-waypoint-distance",
+      "comment": "seraphqol:config-compass-max-waypoint-distance-comment",
+      "type": "integer",
+      "default": 0,
+      "range": { "min": 0, "max": 100000, "step": 500 },
+      "clientSide": true,
+      "weight": 13.971
+    },
+    {
+      "code": "CompassVerticalOffset",
+      "name": "CompassVerticalOffset",
+      "ingui": "seraphqol:config-compass-vertical-offset",
+      "comment": "seraphqol:config-compass-vertical-offset-comment",
+      "type": "integer",
+      "default": 72,
+      "range": { "min": 32, "max": 400, "step": 1 },
+      "clientSide": true,
+      "weight": 13.975
+    },
+    {
+      "code": "CompassHorizontalMargin",
+      "name": "CompassHorizontalMargin",
+      "ingui": "seraphqol:config-compass-horizontal-margin",
+      "comment": "seraphqol:config-compass-horizontal-margin-comment",
+      "type": "integer",
+      "default": 25,
+      "range": { "min": 0, "max": 45, "step": 1 },
+      "clientSide": true,
+      "weight": 13.979
+    },
+    {
+      "code": "CompassScale",
+      "name": "CompassScale",
+      "ingui": "seraphqol:config-compass-scale",
+      "comment": "seraphqol:config-compass-scale-comment",
+      "type": "float",
+      "default": 1.0,
+      "range": { "min": 0.6, "max": 2.0, "step": 0.05 },
+      "clientSide": true,
+      "weight": 13.983
+    },
+    {
+      "code": "CompassOpacity",
+      "name": "CompassOpacity",
+      "ingui": "seraphqol:config-compass-opacity",
+      "comment": "seraphqol:config-compass-opacity-comment",
+      "type": "float",
+      "default": 0.92,
+      "range": { "min": 0.2, "max": 1.0, "step": 0.05 },
+      "clientSide": true,
+      "weight": 13.987
+    },
+
+    {
+      "type": "separator",
       "title": "seraphqol:config-section-server-policy",
       "weight": 14.0
     },

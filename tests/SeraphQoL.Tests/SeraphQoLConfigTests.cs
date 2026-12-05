@@ -713,6 +713,86 @@ public sealed class SeraphQoLConfigTests
         Assert.Equal(4242, restored.EntityId);
     }
 
+    [Fact]
+    public void ClientConfig_CompassDefaultsAreSafe()
+    {
+        var cfg = new SeraphQoLClientConfig();
+
+        Assert.True(cfg.EnableCompass);
+        Assert.True(cfg.CompassShowOrdinals);
+        Assert.True(cfg.CompassShowWaypoints);
+        Assert.True(cfg.CompassShowDistance);
+        Assert.False(cfg.CompassShowUnpinned);
+        Assert.Equal(0, cfg.CompassMaxWaypointDistance);
+        Assert.Equal(72, cfg.CompassVerticalOffset);
+        Assert.Equal(25, cfg.CompassHorizontalMargin);
+        Assert.Equal(1.0, cfg.CompassScale, 3);
+        Assert.Equal(0.92, cfg.CompassOpacity, 3);
+    }
+
+    [Fact]
+    public void ClientConfig_Normalize_ClampsCompassBounds()
+    {
+        var cfg = new SeraphQoLClientConfig
+        {
+            CompassMaxWaypointDistance = -10,
+            CompassVerticalOffset = 9999,
+            CompassHorizontalMargin = -1,
+            CompassScale = 99.0,
+            CompassOpacity = 0.0
+        };
+
+        cfg.Normalize();
+
+        Assert.Equal(SeraphQoLClientConfig.MinCompassMaxWaypointDistance, cfg.CompassMaxWaypointDistance);
+        Assert.Equal(SeraphQoLClientConfig.MaxCompassVerticalOffset, cfg.CompassVerticalOffset);
+        Assert.Equal(SeraphQoLClientConfig.MinCompassHorizontalMargin, cfg.CompassHorizontalMargin);
+        cfg.CompassHorizontalMargin = 9999;
+        cfg.Normalize();
+        Assert.Equal(SeraphQoLClientConfig.MaxCompassHorizontalMargin, cfg.CompassHorizontalMargin);
+        Assert.Equal(SeraphQoLClientConfig.MaxCompassScale, cfg.CompassScale, 3);
+        Assert.Equal(SeraphQoLClientConfig.MinCompassOpacity, cfg.CompassOpacity, 3);
+    }
+
+    [Fact]
+    public void ClientConfig_ApplySetting_UpdatesCompassOptions()
+    {
+        var cfg = new SeraphQoLClientConfig();
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.EnableCompass), new BoolAttribute(false)));
+        Assert.False(cfg.EnableCompass);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassShowOrdinals), new BoolAttribute(false)));
+        Assert.False(cfg.CompassShowOrdinals);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassShowWaypoints), new BoolAttribute(false)));
+        Assert.False(cfg.CompassShowWaypoints);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassShowDistance), new BoolAttribute(false)));
+        Assert.False(cfg.CompassShowDistance);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassShowUnpinned), new BoolAttribute(true)));
+        Assert.True(cfg.CompassShowUnpinned);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassMaxWaypointDistance), new IntAttribute(999999)));
+        Assert.Equal(SeraphQoLClientConfig.MaxCompassMaxWaypointDistance, cfg.CompassMaxWaypointDistance);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassVerticalOffset), new IntAttribute(10)));
+        Assert.Equal(SeraphQoLClientConfig.MinCompassVerticalOffset, cfg.CompassVerticalOffset);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassHorizontalMargin), new IntAttribute(9999)));
+        Assert.Equal(SeraphQoLClientConfig.MaxCompassHorizontalMargin, cfg.CompassHorizontalMargin);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassScale), new DoubleAttribute(5.0)));
+        Assert.Equal(SeraphQoLClientConfig.MaxCompassScale, cfg.CompassScale, 3);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassScale), new DoubleAttribute(double.NaN)));
+        Assert.Equal(1.0, cfg.CompassScale, 3);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassOpacity), new DoubleAttribute(0.0)));
+        Assert.Equal(SeraphQoLClientConfig.MinCompassOpacity, cfg.CompassOpacity, 3);
+    }
+
     private static T RoundTrip<T>(T packet)
     {
         using var ms = new MemoryStream();

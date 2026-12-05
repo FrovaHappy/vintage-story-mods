@@ -74,6 +74,16 @@ public sealed class SeraphQoLClientConfig
     public const int MaxBeehiveAlertIconSize = 96;
     public const int MinBeehiveAlertCooldownMs = 0;
     public const int MaxBeehiveAlertCooldownMs = 30000;
+    public const int MinCompassVerticalOffset = 32;
+    public const int MaxCompassVerticalOffset = 400;
+    public const int MinCompassHorizontalMargin = 0;
+    public const int MaxCompassHorizontalMargin = 45;
+    public const int MinCompassMaxWaypointDistance = 0;
+    public const int MaxCompassMaxWaypointDistance = 100000;
+    public const double MinCompassScale = 0.6;
+    public const double MaxCompassScale = 2.0;
+    public const double MinCompassOpacity = 0.2;
+    public const double MaxCompassOpacity = 1.0;
 
     [JsonConverter(typeof(StringEnumConverter))]
     public SortOrder SortOrder { get; set; } = SortOrder.Category;
@@ -191,6 +201,18 @@ public sealed class SeraphQoLClientConfig
     public int BeehiveAlertCooldownMs { get; set; } = 3000;
     public bool BeehiveAlertShowDistance { get; set; } = false;
 
+    // Fase 7: Brújula HUD
+    public bool EnableCompass { get; set; } = true;
+    public bool CompassShowOrdinals { get; set; } = true;
+    public bool CompassShowWaypoints { get; set; } = true;
+    public bool CompassShowDistance { get; set; } = true;
+    public bool CompassShowUnpinned { get; set; } = false;
+    public int CompassMaxWaypointDistance { get; set; } = 0;
+    public int CompassVerticalOffset { get; set; } = 72;
+    public int CompassHorizontalMargin { get; set; } = 25;
+    public double CompassScale { get; set; } = 1.0;
+    public double CompassOpacity { get; set; } = 0.92;
+
     // Diagnostico y depuracion
     public bool EnableDebugLogging { get; set; } = false;
 
@@ -224,6 +246,11 @@ public sealed class SeraphQoLClientConfig
         BeehiveAlertIconSize = Math.Clamp(BeehiveAlertIconSize, MinBeehiveAlertIconSize, MaxBeehiveAlertIconSize);
         BeehiveAlertFontSize = Math.Clamp(BeehiveAlertFontSize, MinBeehiveAlertFontSize, MaxBeehiveAlertFontSize);
         BeehiveAlertCooldownMs = Math.Clamp(BeehiveAlertCooldownMs, MinBeehiveAlertCooldownMs, MaxBeehiveAlertCooldownMs);
+        CompassMaxWaypointDistance = Math.Clamp(CompassMaxWaypointDistance, MinCompassMaxWaypointDistance, MaxCompassMaxWaypointDistance);
+        CompassVerticalOffset = Math.Clamp(CompassVerticalOffset, MinCompassVerticalOffset, MaxCompassVerticalOffset);
+        CompassHorizontalMargin = Math.Clamp(CompassHorizontalMargin, MinCompassHorizontalMargin, MaxCompassHorizontalMargin);
+        CompassScale = Math.Clamp(double.IsNaN(CompassScale) ? 1.0 : CompassScale, MinCompassScale, MaxCompassScale);
+        CompassOpacity = Math.Clamp(double.IsNaN(CompassOpacity) ? 0.92 : CompassOpacity, MinCompassOpacity, MaxCompassOpacity);
     }
 
     public SortOrder CycleSortOrder(int step = 1)
@@ -491,6 +518,31 @@ case nameof(ItemActivityTrackContainers):
                 return false;
             case nameof(BeehiveAlertShowDistance):
                 return ConfigValueParser.TryBool(raw, v => BeehiveAlertShowDistance = v);
+            case nameof(EnableCompass):
+                return ConfigValueParser.TryBool(raw, v => EnableCompass = v);
+            case nameof(CompassShowOrdinals):
+                return ConfigValueParser.TryBool(raw, v => CompassShowOrdinals = v);
+            case nameof(CompassShowWaypoints):
+                return ConfigValueParser.TryBool(raw, v => CompassShowWaypoints = v);
+            case nameof(CompassShowDistance):
+                return ConfigValueParser.TryBool(raw, v => CompassShowDistance = v);
+            case nameof(CompassShowUnpinned):
+                return ConfigValueParser.TryBool(raw, v => CompassShowUnpinned = v);
+            case nameof(CompassMaxWaypointDistance):
+                if (ConfigValueParser.TryInt(raw, v => CompassMaxWaypointDistance = v)) { Normalize(); return true; }
+                return false;
+            case nameof(CompassVerticalOffset):
+                if (ConfigValueParser.TryInt(raw, v => CompassVerticalOffset = v)) { Normalize(); return true; }
+                return false;
+            case nameof(CompassHorizontalMargin):
+                if (ConfigValueParser.TryInt(raw, v => CompassHorizontalMargin = v)) { Normalize(); return true; }
+                return false;
+            case nameof(CompassScale):
+                if (ConfigValueParser.TryDouble(raw, v => CompassScale = v)) { Normalize(); return true; }
+                return false;
+            case nameof(CompassOpacity):
+                if (ConfigValueParser.TryDouble(raw, v => CompassOpacity = v)) { Normalize(); return true; }
+                return false;
             case nameof(EnableDebugLogging):
                 return ConfigValueParser.TryBool(raw, v => EnableDebugLogging = v);
             default:
