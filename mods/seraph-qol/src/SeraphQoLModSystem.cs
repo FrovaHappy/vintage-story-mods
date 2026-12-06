@@ -158,6 +158,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             {
                 _harmony.CreateClassProcessor(typeof(SeraphQoLClientPatches)).Patch();
                 _harmony.CreateClassProcessor(typeof(SeraphQoLHandbookPatches)).Patch();
+                _harmony.CreateClassProcessor(typeof(SeraphQoLItemActivityPatches)).Patch();
                 if (ShouldPatchCompassBlockInfoHud(api))
                 {
                     _harmony.CreateClassProcessor(typeof(SeraphQoLCompassPatches)).Patch();
@@ -857,7 +858,25 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     private void OnClientAutoLootCompleted(AutoLootCompletedPacket packet)
     {
-        if (_capi?.Gui?.OpenedGuis == null) return;
+        if (packet.Items != null)
+        {
+            foreach (AutoLootedItemPacket item in packet.Items)
+            {
+                if (item.Quantity <= 0 || item.ItemId <= 0) continue;
+
+                _itemActivityMonitor?.RecordDirectActivity(
+                    new ItemIdentity(
+                        item.ItemId,
+                        item.ItemClass,
+                        item.Code,
+                        AttributesBase64: item.AttributesBase64),
+                    item.Quantity,
+                    ItemActivityType.PickedUp,
+                    "autoloot");
+            }
+        }
+
+        if (!packet.CloseGui || _capi?.Gui?.OpenedGuis == null) return;
 
         foreach (GuiDialog dialog in _capi.Gui.OpenedGuis.ToArray())
         {
@@ -904,22 +923,40 @@ public sealed class SeraphQoLModSystem : ModSystem
 
         try
         {
-            int moved = _autoLootService.TryLoot(player, behavior, EffectivePolicy);
-            if (moved > 0)
+            IReadOnlyList<AutoLootedStack> looted = _autoLootService.TryLoot(player, behavior, EffectivePolicy);
+            if (looted.Count > 0)
             {
                 long entityId = behavior.entity?.EntityId ?? 0;
-                if (entityId != 0 && behavior.Inventory?.Empty == true)
+                var packet = new AutoLootCompletedPacket
                 {
-                    _serverChannel?.SendPacket(new AutoLootCompletedPacket { EntityId = entityId }, player);
-                }
+                    EntityId = entityId,
+                    CloseGui = behavior.Inventory?.Empty == true,
+                    Items = looted.Select(stack => new AutoLootedItemPacket
+                    {
+                        ItemId = stack.Item.ItemId,
+                        ItemClass = stack.Item.ItemClass,
+                        Code = stack.Item.Code,
+                        Quantity = stack.Quantity,
+                        AttributesBase64 = stack.Item.AttributesBase64
+                    }).ToList()
+                };
 
-                ModDebug.Log("AutoLoot", $"Looted {moved} stacks for {player.PlayerName}.", echoToChat: false);
+                _serverChannel?.SendPacket(packet, player);
+                ModDebug.Log("AutoLoot", $"Looted {looted.Count} stacks for {player.PlayerName}.", echoToChat: false);
             }
         }
         catch (Exception ex)
         {
             _sapi?.Logger.Warning("[SeraphQoL] AutoLoot failed for {0}: {1}", player.PlayerName, ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Called from the client DropItem patch when the local player really drops an item.
+    /// </summary>
+    public void RecordPlayerDrop(ItemIdentity item, int quantity)
+    {
+        _itemActivityMonitor?.RecordDirectActivity(item, quantity, ItemActivityType.Dropped, "drop-hook");
     }
 
     private void RegisterHotkeys(ICoreClientAPI api)

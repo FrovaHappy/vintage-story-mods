@@ -53,6 +53,7 @@ public sealed class ServerPolicySyncPacket
     [ProtoMember(44)] public bool AutoLootSkipPlayerCorpses { get; set; }
     [ProtoMember(45)] public int AutoLootMaxDistance { get; set; } = 6;
     [ProtoMember(46)] public List<string> AutoLootBlacklist { get; set; } = new();
+    [ProtoMember(47)] public bool AllowSortingRuinedContainers { get; set; }
 
     public static ServerPolicySyncPacket FromPolicy(EffectiveServerPolicy policy)
     {
@@ -106,7 +107,8 @@ public sealed class ServerPolicySyncPacket
             AutoLootRequireSneak = policy.AutoLootRequireSneak,
             AutoLootSkipPlayerCorpses = policy.AutoLootSkipPlayerCorpses,
             AutoLootMaxDistance = policy.AutoLootMaxDistance,
-            AutoLootBlacklist = policy.AutoLootBlacklist.ToList()
+            AutoLootBlacklist = policy.AutoLootBlacklist.ToList(),
+            AllowSortingRuinedContainers = policy.AllowSortingRuinedContainers
         };
     }
 
@@ -164,7 +166,8 @@ public sealed class ServerPolicySyncPacket
             AutoLootRequireSneak,
             AutoLootSkipPlayerCorpses,
             AutoLootMaxDistance,
-            new HashSet<string>(AutoLootBlacklist, StringComparer.OrdinalIgnoreCase));
+            new HashSet<string>(AutoLootBlacklist, StringComparer.OrdinalIgnoreCase),
+            AllowSortingRuinedContainers);
     }
 
     private static (List<string> Patterns, List<int> Values) SplitOverrideDictionary(IReadOnlyDictionary<string, int> source)
@@ -350,7 +353,19 @@ public sealed class HandbookFillResultPacket
 }
 
 [ProtoContract]
+public sealed class AutoLootedItemPacket
+{
+    [ProtoMember(1)] public int ItemId { get; set; }
+    [ProtoMember(2)] public string ItemClass { get; set; } = "item";
+    [ProtoMember(3)] public string? Code { get; set; }
+    [ProtoMember(4)] public int Quantity { get; set; }
+    [ProtoMember(5)] public string? AttributesBase64 { get; set; }
+}
+
+[ProtoContract]
 public sealed class AutoLootCompletedPacket
 {
     [ProtoMember(1)] public long EntityId { get; set; }
+    [ProtoMember(2)] public List<AutoLootedItemPacket> Items { get; set; } = new();
+    [ProtoMember(3)] public bool CloseGui { get; set; }
 }

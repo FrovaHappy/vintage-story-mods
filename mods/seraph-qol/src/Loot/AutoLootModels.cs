@@ -1,3 +1,5 @@
+using SeraphQoL.Inventory;
+
 namespace SeraphQoL.Loot;
 
 public enum AutoLootReason
@@ -26,3 +28,8 @@ public sealed record AutoLootPlan(bool ShouldLoot, IReadOnlyList<int> SlotIndice
 {
     public static AutoLootPlan None(AutoLootReason reason) => new(false, Array.Empty<int>(), reason);
 }
+
+/// <summary>
+/// One stack that was actually moved from a harvestable inventory into the player.
+/// </summary>
+public readonly record struct AutoLootedStack(ItemIdentity Item, int Quantity);

@@ -198,6 +198,8 @@
   "config-store-nearby-radius-comment": "Radio máximo en bloques (1-16) para buscar cofres con Guardar Cerca.",
   "config-require-land-claim": "Respetar permisos de claims",
   "config-require-land-claim-comment": "Exige permisos válidos del terreno antes de depositar en contenedores cercanos.",
+  "config-allow-sorting-ruined-containers": "Permitir ordenar contenedores arruinados",
+  "config-allow-sorting-ruined-containers-comment": "Desactivado por defecto: los contenedores arruinados, derrumbados y otros de solo extracción no se pueden ordenar. Actívalo solo si quieres que Seraph QoL reordene su contenido.",
   "config-allow-hotbar-refill": "Permitir Hotbar Refill",
   "config-allow-hotbar-refill-comment": "Interruptor del servidor que autoriza la recarga automática de barra rápida.",
   "config-allow-projectile-tracker": "Permitir Rastreo de Proyectiles",
@@ -272,6 +274,7 @@
 
   "error-sort-rollback": "Seraph QoL: Falló el ordenamiento y el inventario se restauró de forma segura.",
   "error-sort-no-space": "Seraph QoL: No hay suficientes espacios libres para ordenar sin perder objetos. Ordenamiento cancelado.",
+  "error-sort-ruined-container": "Seraph QoL: Este contenedor está arruinado o es de solo extracción, así que el ordenamiento está bloqueado. Activa 'Permitir ordenar contenedores arruinados' en la configuración del servidor si quieres ordenarlo de todos modos.",
   "warning-backpack-shrink-dropped": "Seraph QoL: Se redujo la capacidad de mochila; se soltaron {0} stack(s) de ítems excedentes al suelo.",
   "info-store-nearby-result": "Seraph QoL: Guardados {0} stack(s) en {1} contenedor(es) cercano(s).",
   "waypoint-projectile-desc": "Proyectil aterrizado (temporal)",

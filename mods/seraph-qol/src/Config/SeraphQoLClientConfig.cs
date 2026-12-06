@@ -64,6 +64,12 @@ public sealed class SeraphQoLClientConfig
     public const int MaxActivityMaxVisibleEntries = 20;
     public const int MinActivityScanIntervalMs = 50;
     public const int MaxActivityScanIntervalMs = 500;
+    public const int MinWorldCorrelationRadius = 2;
+    public const int MaxWorldCorrelationRadius = 32;
+    public const int MinWorldCorrelationWindowMs = 5000;
+    public const int MaxWorldCorrelationWindowMs = 10000;
+    public const int MinWorldCorrelationGraceMs = 3000;
+    public const int MaxWorldCorrelationGraceMs = 8000;
     public const int MinBeehiveAlertRadius = 4;
     public const int MaxBeehiveAlertRadius = 40;
     public const int MinBeehiveAlertVerticalRange = 1;
@@ -192,6 +198,29 @@ public sealed class SeraphQoLClientConfig
     public int ItemActivityMaxVisibleEntries { get; set; } = 10;
     public int ItemActivityScanIntervalMs { get; set; } = 100;
 
+    // Inventarios moddeados que deben contar como posesion aunque no hereden de InventoryBasePlayer.
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public HashSet<string> ItemActivityAdditionalTrackedInventories { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    // Inventarios que deben ignorarse aunque hereden de InventoryBasePlayer (transitorios/de sistema).
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public HashSet<string> ItemActivityIgnoredInventories { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    // Corroboracion con entidades de item del mundo: solo se registra un drop/pickup si hay
+    // una entidad compatible apareciendo/desapareciendo cerca del jugador.
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public bool ItemActivityWorldCorrelationEnabled { get; set; } = true;
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public int ItemActivityWorldCorrelationRadius { get; set; } = 8;
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public int ItemActivityWorldCorrelationWindowMs { get; set; } = 5000;
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public int ItemActivityWorldCorrelationGraceMs { get; set; } = 3000;
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public bool ItemActivityUncorroboratedPickups { get; set; } = false;
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public bool ItemActivityUncorroboratedDrops { get; set; } = false;
+
     // Fase 6: HUD de colmenas (accesibilidad)
     public bool EnableBeehiveAlert { get; set; } = true;
     public int BeehiveAlertRadius { get; set; } = 12;
@@ -241,6 +270,24 @@ public sealed class SeraphQoLClientConfig
         ItemActivityMaxVisibleEntries = Math.Clamp(ItemActivityMaxVisibleEntries, MinActivityMaxVisibleEntries, MaxActivityMaxVisibleEntries);
         ItemActivityScanIntervalMs = Math.Clamp(ItemActivityScanIntervalMs, MinActivityScanIntervalMs, MaxActivityScanIntervalMs);
         ItemActivityTrackContainers = true;
+        ItemActivityAdditionalTrackedInventories = new HashSet<string>(
+            ItemActivityAdditionalTrackedInventories ?? new HashSet<string>(),
+            StringComparer.OrdinalIgnoreCase);
+        ItemActivityIgnoredInventories = new HashSet<string>(
+            ItemActivityIgnoredInventories ?? new HashSet<string>(),
+            StringComparer.OrdinalIgnoreCase);
+        ItemActivityWorldCorrelationRadius = Math.Clamp(
+            ItemActivityWorldCorrelationRadius,
+            MinWorldCorrelationRadius,
+            MaxWorldCorrelationRadius);
+        ItemActivityWorldCorrelationWindowMs = Math.Clamp(
+            ItemActivityWorldCorrelationWindowMs,
+            MinWorldCorrelationWindowMs,
+            MaxWorldCorrelationWindowMs);
+        ItemActivityWorldCorrelationGraceMs = Math.Clamp(
+            ItemActivityWorldCorrelationGraceMs,
+            MinWorldCorrelationGraceMs,
+            MaxWorldCorrelationGraceMs);
         BeehiveAlertRadius = Math.Clamp(BeehiveAlertRadius, MinBeehiveAlertRadius, MaxBeehiveAlertRadius);
         BeehiveAlertVerticalRange = Math.Clamp(BeehiveAlertVerticalRange, MinBeehiveAlertVerticalRange, MaxBeehiveAlertVerticalRange);
         BeehiveAlertIconSize = Math.Clamp(BeehiveAlertIconSize, MinBeehiveAlertIconSize, MaxBeehiveAlertIconSize);

@@ -324,18 +324,6 @@
       "weight": 4.811
     },
     {
-      "code": "ItemActivityScanIntervalMs",
-      "name": "ItemActivityScanIntervalMs",
-      "ingui": "seraphqol:config-item-activity-scan-interval",
-      "comment": "seraphqol:config-item-activity-scan-interval-comment",
-      "type": "integer",
-      "default": 100,
-      "range": { "min": 50, "max": 500, "step": 10 },
-      "clientSide": true,
-      "weight": 4.900
-    },
-
-    {
       "type": "separator",
       "title": "seraphqol:config-section-refill",
       "weight": 5.0
@@ -1122,6 +1110,15 @@
       "type": "boolean",
       "default": true,
       "weight": 14.100
+    },
+    {
+      "code": "AllowSortingRuinedContainers",
+      "name": "AllowSortingRuinedContainers",
+      "ingui": "seraphqol:config-allow-sorting-ruined-containers",
+      "comment": "seraphqol:config-allow-sorting-ruined-containers-comment",
+      "type": "boolean",
+      "default": false,
+      "weight": 14.167
     },
     {
       "code": "EnableStoreNearby",

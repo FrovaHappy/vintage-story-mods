@@ -90,6 +90,7 @@ public sealed class SeraphQoLServerConfig
     public bool EnableStoreNearby { get; set; } = true;
     public int StoreNearbyRadius { get; set; } = 6;
     public bool RequireLandClaimPermission { get; set; } = true;
+    public bool AllowSortingRuinedContainers { get; set; } = false;
 
     // Fase 2: Refill y Exploracion
     public bool AllowHotbarRefill { get; set; } = true;
@@ -489,6 +490,7 @@ public sealed class SeraphQoLServerConfig
         EnableStoreNearby = source.EnableStoreNearby;
         StoreNearbyRadius = source.StoreNearbyRadius;
         RequireLandClaimPermission = source.RequireLandClaimPermission;
+        AllowSortingRuinedContainers = source.AllowSortingRuinedContainers;
         AllowHotbarRefill = source.AllowHotbarRefill;
         AllowProjectileTracker = source.AllowProjectileTracker;
         AllowHandbookNearbyCrafting = source.AllowHandbookNearbyCrafting;
@@ -612,6 +614,7 @@ public sealed class SeraphQoLServerConfig
             nameof(EnableStoreNearby) => ConfigValueParser.TryBool(raw, v => EnableStoreNearby = v),
             nameof(StoreNearbyRadius) => ConfigValueParser.TryInt(raw, v => StoreNearbyRadius = v),
             nameof(RequireLandClaimPermission) => ConfigValueParser.TryBool(raw, v => RequireLandClaimPermission = v),
+            nameof(AllowSortingRuinedContainers) => ConfigValueParser.TryBool(raw, v => AllowSortingRuinedContainers = v),
             nameof(AllowHotbarRefill) => ConfigValueParser.TryBool(raw, v => AllowHotbarRefill = v),
             nameof(AllowProjectileTracker) => ConfigValueParser.TryBool(raw, v => AllowProjectileTracker = v),
             nameof(AllowHandbookNearbyCrafting) => ConfigValueParser.TryBool(raw, v => AllowHandbookNearbyCrafting = v),

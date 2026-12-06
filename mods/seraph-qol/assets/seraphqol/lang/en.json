@@ -198,6 +198,8 @@
   "config-store-nearby-radius-comment": "Maximum search radius in blocks (1-16) for Store Nearby.",
   "config-require-land-claim": "Require land claim permission",
   "config-require-land-claim-comment": "Enforce Vintage Story land claim access checks before depositing into nearby containers.",
+  "config-allow-sorting-ruined-containers": "Allow sorting ruined containers",
+  "config-allow-sorting-ruined-containers-comment": "Off by default: ruined, collapsed and other retrieve-only containers cannot be sorted. Enable only if you want Seraph QoL to reorder their contents.",
   "config-allow-hotbar-refill": "Allow Hotbar Refill",
   "config-allow-hotbar-refill-comment": "Server switch allowing automatic hotbar refills and preventive tool swaps.",
   "config-allow-projectile-tracker": "Allow Projectile Tracker",
@@ -272,6 +274,7 @@
 
   "error-sort-rollback": "Seraph QoL: Sorting failed and inventory was rolled back safely.",
   "error-sort-no-space": "Seraph QoL: Not enough free slots to sort without losing items. Sorting was cancelled.",
+  "error-sort-ruined-container": "Seraph QoL: This container is ruined or retrieve-only, so sorting is blocked. Enable 'Allow sorting ruined containers' in the server config if you want to sort it anyway.",
   "warning-backpack-shrink-dropped": "Seraph QoL: Backpack capacity was reduced; {0} overflow item stack(s) were dropped on the ground.",
   "info-store-nearby-result": "Seraph QoL: Stored {0} stack(s) into {1} nearby container(s).",
   "waypoint-projectile-desc": "Landed projectile (temporary)",

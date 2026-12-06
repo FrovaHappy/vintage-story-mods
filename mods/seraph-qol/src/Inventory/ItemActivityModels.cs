@@ -40,7 +40,7 @@ public readonly record struct ItemIdentity(
 /// Immutable snapshot of a single slot for delta reconciliation.
 /// </summary>
 public sealed record InventorySlotSnapshot(
-    string InventoryClassName,
+    string InventoryId,
     int SlotId,
     ItemIdentity Item,
     int StackSize,

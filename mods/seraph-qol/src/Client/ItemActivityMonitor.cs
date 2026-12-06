@@ -6,6 +6,7 @@ using SeraphQoL.Inventory;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
+using Vintagestory.API.MathTools;
 
 namespace SeraphQoL.Client;
 
@@ -25,25 +26,36 @@ public readonly record struct ItemActivityMonitorPerfSnapshot(
 public sealed class ItemActivityMonitor
 {
     private const double ScanBudgetMs = 2.0;
-    private const int InventoryCheckIntervalMs = 1000;
+    private const int InventoryCheckIntervalMs = 200;
+    internal const int ActivitySettleDelayMs = 100;
+    private const long PickupDedupWindowMs = 2000;
+    private const long DroppedPickupWindowMs = 600_000;
 
     private readonly ICoreClientAPI _capi;
     private readonly SeraphQoLClientConfig _config;
     private readonly ItemActivityTracker _tracker;
     private readonly ItemActivitySlotState _slotState = new();
     private readonly ItemActivityItemMetadataCache _metadata = new();
+    private readonly WorldItemLedger _worldLedger;
+    private readonly List<PendingCorrelatedDelta> _pendingCorrelation = new();
 
     private readonly Dictionary<IInventory, Action<int>> _subscriptions = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<IInventory, int> _inventorySlotCounts = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<IInventory> _currentInventories = new(ReferenceEqualityComparer.Instance);
     private readonly List<IInventory> _removedSubscriptions = new();
+    private readonly List<IInventory> _staleSlotCounts = new();
     private readonly List<ItemActivityPendingSlot> _pendingSlots = new();
     private readonly HashSet<ItemActivityPendingSlot> _pendingSet = new();
     private readonly HashSet<ItemActivitySlotKey> _seenSlots = new();
+    private readonly List<RecentPickup> _recentDirectPickups = new();
+    private readonly List<RecentPickup> _recentDeltaPickups = new();
+    private readonly List<RecentPickup> _recentDrops = new();
 
     private bool _initialized;
     private bool _inventorySetChanged;
     private bool _hasScanned;
     private long _lastScanMs;
+    private long _lastActivityChangeMs;
     private long _lastInventoryCheckMs;
     private long _lastPerfLogMs;
     private long _lastWarningLogMs;
@@ -64,6 +76,7 @@ public sealed class ItemActivityMonitor
         _capi = capi;
         _config = config;
         _tracker = tracker;
+        _worldLedger = new WorldItemLedger(capi, config);
     }
 
     public void Initialize()
@@ -73,6 +86,9 @@ public sealed class ItemActivityMonitor
         {
             return;
         }
+
+        _worldLedger.ItemPickedUp += OnWorldItemPickedUp;
+        _worldLedger.Start();
     }
 
     public ItemActivityMonitorPerfSnapshot GetPerfSnapshot()
@@ -89,7 +105,13 @@ public sealed class ItemActivityMonitor
 
     public void Reset()
     {
+        _worldLedger.ItemPickedUp -= OnWorldItemPickedUp;
+        _worldLedger.Stop();
+        _recentDirectPickups.Clear();
+        _recentDeltaPickups.Clear();
+        _recentDrops.Clear();
         UnsubscribeAll();
+        _pendingCorrelation.Clear();
         _slotState.Clear();
         _metadata.Clear();
         _pendingSlots.Clear();
@@ -97,10 +119,13 @@ public sealed class ItemActivityMonitor
         _seenSlots.Clear();
         _currentInventories.Clear();
         _removedSubscriptions.Clear();
+        _inventorySlotCounts.Clear();
+        _staleSlotCounts.Clear();
         _initialized = false;
         _inventorySetChanged = false;
         _hasScanned = false;
         _lastScanMs = 0;
+        _lastActivityChangeMs = 0;
         _lastInventoryCheckMs = 0;
         _lastPerfLogMs = 0;
         _lastWarningLogMs = 0;
@@ -172,20 +197,55 @@ public sealed class ItemActivityMonitor
             changed = true;
         }
 
+        // Drop slot-count bookkeeping for inventories that are no longer tracked.
+        _staleSlotCounts.Clear();
+        foreach (IInventory inventory in _inventorySlotCounts.Keys)
+        {
+            if (!_currentInventories.Contains(inventory))
+            {
+                _staleSlotCounts.Add(inventory);
+            }
+        }
+        foreach (IInventory inventory in _staleSlotCounts)
+        {
+            _inventorySlotCounts.Remove(inventory);
+        }
+
         foreach (IInventory inventory in _currentInventories)
         {
-            if (_subscriptions.ContainsKey(inventory)) continue;
+            int slotCount = SafeInventoryCount(inventory);
+
+            if (_subscriptions.ContainsKey(inventory))
+            {
+                // A mod may resize a player inventory at runtime (e.g. xSkills Strong Back).
+                // Treat it like a set change so deltas from the resize are silently discarded.
+                if (_inventorySlotCounts.TryGetValue(inventory, out int previousCount))
+                {
+                    if (previousCount != slotCount)
+                    {
+                        _inventorySlotCounts[inventory] = slotCount;
+                        changed = true;
+                    }
+                }
+                else
+                {
+                    _inventorySlotCounts[inventory] = slotCount;
+                    changed = true;
+                }
+                continue;
+            }
 
             Action<int> handler = slotId => OnSlotModified(inventory, slotId);
             inventory.SlotModified += handler;
             _subscriptions[inventory] = handler;
+            _inventorySlotCounts[inventory] = slotCount;
             changed = true;
         }
 
         return changed;
     }
 
-    private static void CollectTrackedInventories(IClientPlayer player, HashSet<IInventory> target)
+    private void CollectTrackedInventories(IClientPlayer player, HashSet<IInventory> target)
     {
         var mgr = player.InventoryManager;
         if (mgr == null) return;
@@ -203,32 +263,88 @@ public sealed class ItemActivityMonitor
         TryAddTrackedInventory(target, mgr.GetOwnInventory(GlobalConstants.mousecursorInvClassName));
         TryAddTrackedInventory(target, mgr.GetOwnInventory(GlobalConstants.craftingInvClassName));
         TryAddTrackedInventory(target, mgr.GetOwnInventory(GlobalConstants.characterInvClassName));
+        TryAddTrackedInventory(target, mgr.GetOwnInventory("xskillshotbar"));
+        TryAddTrackedInventory(target, mgr.GetOwnInventory("hunterbaginv"));
     }
 
-    private static void TryAddTrackedInventory(HashSet<IInventory> target, IInventory? inventory)
+    private void TryAddTrackedInventory(HashSet<IInventory> target, IInventory? inventory)
     {
-        if (inventory != null && IsTrackedInventory(inventory))
+        if (inventory == null) return;
+
+        if (IsTrackedInventory(
+                inventory,
+                _config.ItemActivityAdditionalTrackedInventories,
+                _config.ItemActivityIgnoredInventories))
         {
             target.Add(inventory);
         }
     }
 
-    /// <summary>
-    /// Any inventory that lives on the player counts as possession, including modded hotbars,
-    /// pockets and reserved slots. Tracking them turns internal quick-swaps into net-zero
-    /// moves instead of false pickups or drops. External block containers are not tracked.
-    /// </summary>
-    internal static bool IsTrackedInventory(IInventory inventory)
+    private static int SafeInventoryCount(IInventory inventory)
     {
-        if (inventory is InventoryBasePlayer) return true;
-
-        string? className = inventory.ClassName;
-        return className == GlobalConstants.hotBarInvClassName ||
-               className == GlobalConstants.backpackInvClassName ||
-               className == GlobalConstants.mousecursorInvClassName ||
-               className == GlobalConstants.craftingInvClassName ||
-               className == GlobalConstants.characterInvClassName;
+        try
+        {
+            return inventory.Count;
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
     }
+
+    // Vanilla player inventories that persist item possession across sessions.
+    private static readonly HashSet<string> DefaultPossessionClassNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        GlobalConstants.hotBarInvClassName,
+        GlobalConstants.backpackInvClassName,
+        GlobalConstants.mousecursorInvClassName,
+        GlobalConstants.craftingInvClassName,
+        GlobalConstants.characterInvClassName
+    };
+
+    // InventoryBasePlayer subclasses that must never count as possession or contribute to the
+    // displayed total. `creative` holds the whole catalogue, `ground` stages dropped entities,
+    // and the xSkills secondary hotbars would otherwise double-count items that are also in the
+    // main inventory (or move in/out when switching hotbars).
+    private static readonly HashSet<string> NonPossessionClassNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "creative",
+        "ground",
+        "xskillshotbar",
+        "hunterbaginv"
+    };
+
+    // Known modded persistent storages. Listed explicitly for documentation/future extensions.
+    internal static readonly HashSet<string> KnownModdedPossessionClassNames = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Classifies an inventory as persistent player possession. Modded player inventories are
+    /// tracked by default, except transient system inventories such as creative and ground.
+    /// External block containers are not tracked.
+    /// </summary>
+    internal static bool IsTrackedInventory(
+        IInventory inventory,
+        IReadOnlySet<string>? additionalTracked = null,
+        IReadOnlySet<string>? ignored = null)
+    {
+        string? className = inventory.ClassName;
+        if (!string.IsNullOrWhiteSpace(className))
+        {
+            if (ignored != null && ignored.Contains(className)) return false;
+            if (additionalTracked != null && additionalTracked.Contains(className)) return true;
+            if (NonPossessionClassNames.Contains(className)) return false;
+            if (DefaultPossessionClassNames.Contains(className)) return true;
+            if (KnownModdedPossessionClassNames.Contains(className)) return true;
+        }
+
+        if (!(inventory is InventoryBasePlayer)) return false;
+
+        string typeName = inventory.GetType().Name;
+        return typeName != "InventoryPlayerCreative" && typeName != "InventoryPlayerGround";
+    }
+
+    internal static bool HasSettled(long nowMs, long lastActivityChangeMs) =>
+        nowMs - lastActivityChangeMs >= ActivitySettleDelayMs;
 
     private void UnsubscribeAll()
     {
@@ -243,6 +359,7 @@ public sealed class ItemActivityMonitor
     {
         if (slotId < 0) return;
 
+        _lastActivityChangeMs = _capi.World?.ElapsedMilliseconds ?? 0;
         var pending = new ItemActivityPendingSlot(inventory, slotId);
         if (_pendingSet.Add(pending))
         {
@@ -260,6 +377,22 @@ public sealed class ItemActivityMonitor
         long nowMs = _capi.World?.ElapsedMilliseconds ?? 0;
         if (!EnsureReadyAndSubscribed(nowMs)) return;
 
+        _worldLedger.Prune(nowMs);
+        PruneRecent(_recentDirectPickups, nowMs, PickupDedupWindowMs);
+        PruneRecent(_recentDeltaPickups, nowMs, PickupDedupWindowMs);
+        PruneRecent(_recentDrops, nowMs, DroppedPickupWindowMs);
+
+        IClientPlayer? player = _capi.World?.Player;
+        if (player == null) return;
+
+        Vec3d? playerPos = player.Entity?.Pos?.XYZ;
+
+        // Resolve deltas that were waiting for a world entity to appear/disappear.
+        if (_pendingCorrelation.Count > 0)
+        {
+            ResolvePendingCorrelations(playerPos, nowMs);
+        }
+
         if (_inventorySetChanged)
         {
             int seededSlots = SeedFromTrackedInventories();
@@ -274,41 +407,56 @@ public sealed class ItemActivityMonitor
             return;
         }
 
-        if (_pendingSlots.Count == 0) return;
+        bool hasPendingSlots = _pendingSlots.Count > 0;
+        if (!hasPendingSlots && !_slotState.HasPendingDeltas) return;
 
-        int scanIntervalMs = Math.Clamp(
-            _config.ItemActivityScanIntervalMs,
-            SeraphQoLClientConfig.MinActivityScanIntervalMs,
-            SeraphQoLClientConfig.MaxActivityScanIntervalMs);
+        int dirtySlots = 0;
+        int scannedSlots = 0;
+        bool fullScan = false;
+        double elapsedMs = 0;
 
-        if (_hasScanned && nowMs - _lastScanMs < scanIntervalMs) return;
-
-        IClientPlayer? player = _capi.World?.Player;
-        if (player == null) return;
-
-        _lastScanMs = nowMs;
-        _hasScanned = true;
-
-        long started = Stopwatch.GetTimestamp();
-        int slotCount = _slotState.SlotCount;
-        int dirtySlots = _pendingSlots.Count;
-        bool fullScan = slotCount == 0 || _pendingSlots.Count * 2 > slotCount;
-        int scannedSlots;
-        if (fullScan)
+        if (hasPendingSlots)
         {
-            scannedSlots = FullScanTrackedInventories();
-            _fullScans++;
-        }
-        else
-        {
-            scannedSlots = ProcessPendingSlots(started);
+            int scanIntervalMs = Math.Clamp(
+                _config.ItemActivityScanIntervalMs,
+                SeraphQoLClientConfig.MinActivityScanIntervalMs,
+                SeraphQoLClientConfig.MaxActivityScanIntervalMs);
+
+            if (_hasScanned && nowMs - _lastScanMs < scanIntervalMs) return;
+
+            _lastScanMs = nowMs;
+            _hasScanned = true;
+
+            long started = Stopwatch.GetTimestamp();
+            int slotCount = _slotState.SlotCount;
+            dirtySlots = _pendingSlots.Count;
+            fullScan = slotCount == 0 || _pendingSlots.Count * 2 > slotCount;
+            if (fullScan)
+            {
+                scannedSlots = FullScanTrackedInventories();
+                _fullScans++;
+            }
+            else
+            {
+                scannedSlots = ProcessPendingSlots(started);
+            }
+
+            _scans++;
+            elapsedMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            _lastScanDurationMs = elapsedMs;
+
+            if (_pendingSlots.Count > 0)
+            {
+                _deferredScans++;
+                LogScan(nowMs, dirtySlots, scannedSlots, fullScan, elapsedMs, deltaCount: 0);
+                LogPerformance(nowMs, fullScan, dirtySlots, scannedSlots, elapsedMs, deltaCount: 0);
+                return;
+            }
         }
 
-        _scans++;
-        double elapsedMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        _lastScanDurationMs = elapsedMs;
-
-        if (_pendingSlots.Count > 0)
+        // Let other inventory mods finish multi-step quick-swaps before turning
+        // intermediate slot changes into pickup/drop history entries.
+        if (_slotState.HasPendingDeltas && !HasSettled(nowMs, _lastActivityChangeMs))
         {
             _deferredScans++;
             LogScan(nowMs, dirtySlots, scannedSlots, fullScan, elapsedMs, deltaCount: 0);
@@ -348,11 +496,252 @@ public sealed class ItemActivityMonitor
         }
         else
         {
-            EmitDeltas(deltas, nowMs);
+            EmitPossessionDeltas(deltas, openContainer != null, playerPos, nowMs);
         }
 
         LogScan(nowMs, dirtySlots, scannedSlots, fullScan, elapsedMs, deltas.Count);
         LogPerformance(nowMs, fullScan, dirtySlots, scannedSlots, elapsedMs, deltas.Count);
+    }
+
+    /// <summary>
+    /// World drops and pickups are recorded from direct events (the DropItem hook and the
+    /// WorldItemLedger pickup event), so net possession deltas are only used to classify
+    /// container transfers. Internal inventory moves produce no history at all.
+    /// </summary>
+    private void EmitPossessionDeltas(
+        IReadOnlyList<ItemActivityDelta> deltas,
+        bool containerOpen,
+        Vec3d? playerPos,
+        long nowMs)
+    {
+        if (!containerOpen)
+        {
+            // Fallback for pickups whose entity was unloaded before the player collected it:
+            // a positive possession delta still represents a real gain. Drops are handled by
+            // the DropItem hook, so negative deltas are not emitted here.
+            foreach (ItemActivityDelta delta in deltas)
+            {
+                if (delta.ActivityType != ItemActivityType.PickedUp) continue;
+
+                // Only re-pickups of items the player actually dropped are accepted. This
+                // filters out gains caused by secondary hotbars/modded inventories (xSkills)
+                // moving items around, which are not real world pickups.
+                int droppedQuantity = ConsumeRecent(
+                    _recentDrops,
+                    delta.Item,
+                    delta.QuantityDelta,
+                    nowMs,
+                    DroppedPickupWindowMs);
+
+                if (droppedQuantity <= 0) continue;
+
+                var adjusted = new ItemActivityDelta(
+                    delta.Item,
+                    droppedQuantity,
+                    ItemActivityType.PickedUp,
+                    delta.TotalRemainingInPossession);
+
+                EmitGainDelta(adjusted, nowMs, "inventory-delta");
+            }
+
+            return;
+        }
+
+        foreach (ItemActivityDelta delta in deltas)
+        {
+            if (delta.ActivityType is ItemActivityType.PickedUp or ItemActivityType.RetrievedFromContainer)
+            {
+                EmitGainDelta(delta, nowMs, "aggregated-inventory-slots");
+            }
+            else
+            {
+                EmitSingleDelta(
+                    delta.Item,
+                    delta.QuantityDelta,
+                    delta.ActivityType,
+                    delta.TotalRemainingInPossession,
+                    nowMs,
+                    "aggregated-inventory-slots");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Emits a gain, subtracting pickups already recorded directly from world events so a
+    /// single pickup is not reported twice (once from the entity and once from the delta).
+    /// </summary>
+    private void EmitGainDelta(ItemActivityDelta delta, long nowMs, string source)
+    {
+        int alreadyRecorded = ConsumeRecent(
+            _recentDirectPickups,
+            delta.Item,
+            delta.QuantityDelta,
+            nowMs,
+            PickupDedupWindowMs);
+        int remaining = delta.QuantityDelta - alreadyRecorded;
+        if (remaining <= 0) return;
+
+        EmitSingleDelta(
+            delta.Item,
+            remaining,
+            delta.ActivityType,
+            delta.TotalRemainingInPossession,
+            nowMs,
+            source);
+
+        AddRecent(_recentDeltaPickups, delta.Item, remaining, nowMs);
+    }
+
+    private static int ConsumeRecent(
+        List<RecentPickup> recent,
+        ItemIdentity item,
+        int quantity,
+        long nowMs,
+        long windowMs)
+    {
+        int consumed = 0;
+
+        for (int i = recent.Count - 1; i >= 0 && consumed < quantity; i--)
+        {
+            RecentPickup entry = recent[i];
+            if (nowMs - entry.TimestampMs > windowMs)
+            {
+                recent.RemoveAt(i);
+                continue;
+            }
+
+            if (!IsSameItem(entry.Item, item)) continue;
+
+            int take = Math.Min(entry.Remaining, quantity - consumed);
+            entry.Remaining -= take;
+            consumed += take;
+
+            if (entry.Remaining <= 0)
+            {
+                recent.RemoveAt(i);
+            }
+        }
+
+        return consumed;
+    }
+
+    private static void AddRecent(
+        List<RecentPickup> recent,
+        ItemIdentity item,
+        int quantity,
+        long nowMs)
+    {
+        recent.Add(new RecentPickup
+        {
+            Item = item,
+            Remaining = quantity,
+            TimestampMs = nowMs
+        });
+    }
+
+    private static void PruneRecent(List<RecentPickup> recent, long nowMs, long windowMs)
+    {
+        for (int i = recent.Count - 1; i >= 0; i--)
+        {
+            if (nowMs - recent[i].TimestampMs > windowMs)
+            {
+                recent.RemoveAt(i);
+            }
+        }
+    }
+
+    private static bool IsSameItem(ItemIdentity left, ItemIdentity right)
+    {
+        return left.ItemId == right.ItemId &&
+               string.Equals(left.ItemClass, right.ItemClass, StringComparison.OrdinalIgnoreCase) &&
+               string.Equals(left.Code, right.Code, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void ResolvePendingCorrelations(Vec3d? playerPos, long nowMs)
+    {
+        List<ItemActivityDelta>? resolved = null;
+
+        for (int i = _pendingCorrelation.Count - 1; i >= 0; i--)
+        {
+            PendingCorrelatedDelta pending = _pendingCorrelation[i];
+
+            if (TryCorrelate(pending.Delta, playerPos, nowMs))
+            {
+                _pendingCorrelation.RemoveAt(i);
+                (resolved ??= new List<ItemActivityDelta>()).Add(pending.Delta);
+            }
+            else if (nowMs >= pending.DeadlineMs)
+            {
+                _pendingCorrelation.RemoveAt(i);
+
+                if (ShouldEmitUncorroborated(pending.Delta))
+                {
+                    (resolved ??= new List<ItemActivityDelta>()).Add(pending.Delta);
+                }
+                else if (ModDebug.Enabled)
+                {
+                    string position = playerPos == null
+                        ? "none"
+                        : string.Format(
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            "{0:0.#},{1:0.#},{2:0.#}",
+                            playerPos.X,
+                            playerPos.Y,
+                            playerPos.Z);
+
+                    int available = 0;
+                    if (playerPos != null)
+                    {
+                        WorldItemObservationType type = pending.Delta.QuantityDelta > 0
+                            ? WorldItemObservationType.PickedUp
+                            : WorldItemObservationType.Spawned;
+                        available = _worldLedger.CountAvailable(
+                            pending.Delta.Item,
+                            playerPos.X,
+                            playerPos.Y,
+                            playerPos.Z,
+                            nowMs,
+                            type);
+                    }
+
+                    ModDebug.Log(
+                        "ItemActivity/World",
+                        $"suppressed type={pending.Delta.ActivityType} item={pending.Delta.Item.Code ?? pending.Delta.Item.ItemId.ToString()} qty={pending.Delta.QuantityDelta} available={available} tick={nowMs} pos={position}",
+                        echoToChat: false);
+                }
+            }
+        }
+
+        if (resolved != null)
+        {
+            EmitDeltas(resolved, nowMs);
+        }
+    }
+
+    private bool TryCorrelate(ItemActivityDelta delta, Vec3d? playerPos, long nowMs)
+    {
+        if (playerPos == null || !_worldLedger.IsStarted) return false;
+
+        WorldItemObservationType type = delta.QuantityDelta > 0
+            ? WorldItemObservationType.PickedUp
+            : WorldItemObservationType.Spawned;
+
+        int quantity = Math.Abs(delta.QuantityDelta);
+        return _worldLedger.TryConsume(
+            delta.Item,
+            quantity,
+            playerPos.X,
+            playerPos.Y,
+            playerPos.Z,
+            nowMs,
+            type);
+    }
+
+    private bool ShouldEmitUncorroborated(ItemActivityDelta delta)
+    {
+        return delta.QuantityDelta > 0
+            ? _config.ItemActivityUncorroboratedPickups
+            : _config.ItemActivityUncorroboratedDrops;
     }
 
     private int SeedFromTrackedInventories()
@@ -416,15 +805,27 @@ public sealed class ItemActivityMonitor
         return processed;
     }
 
+    /// <summary>
+    /// Stable identity for slot keys. InventoryID is unique per inventory instance, unlike
+    /// ClassName which can be shared by multiple bags or modded storages.
+    /// </summary>
+    private static string GetInventoryKey(IInventory inventory)
+    {
+        string? inventoryId = inventory.InventoryID;
+        if (!string.IsNullOrWhiteSpace(inventoryId)) return inventoryId;
+
+        return inventory.ClassName ?? string.Empty;
+    }
+
     private int ScanInventory(IInventory inventory, HashSet<ItemActivitySlotKey> seenSlots)
     {
-        string className = inventory.ClassName ?? string.Empty;
+        string inventoryId = GetInventoryKey(inventory);
         int count = inventory.Count;
 
         for (int slotId = 0; slotId < count; slotId++)
         {
             ApplySlot(inventory, slotId);
-            seenSlots.Add(new ItemActivitySlotKey(className, slotId));
+            seenSlots.Add(new ItemActivitySlotKey(inventoryId, slotId));
         }
 
         return count;
@@ -432,8 +833,8 @@ public sealed class ItemActivityMonitor
 
     private void ApplySlot(IInventory inventory, int slotId)
     {
-        string className = inventory.ClassName ?? string.Empty;
-        var key = new ItemActivitySlotKey(className, slotId);
+        string inventoryId = GetInventoryKey(inventory);
+        var key = new ItemActivitySlotKey(inventoryId, slotId);
 
         if (slotId < 0 || slotId >= inventory.Count)
         {
@@ -476,34 +877,100 @@ public sealed class ItemActivityMonitor
     {
         foreach (ItemActivityDelta delta in deltas)
         {
-            if (!_metadata.TryGetDisplayName(delta.Item, out string displayName))
-            {
-                displayName = ItemStackResolver.ResolveDisplayName(
-                    _capi.World,
-                    delta.Item.ItemClass,
-                    delta.Item.ItemId,
-                    delta.Item.Code,
-                    delta.Item.Code,
-                    delta.Item.AttributesBase64);
-                _metadata.CacheDisplayName(delta.Item, displayName);
-            }
-
-            _deltasEmitted++;
-            ItemActivityRecord record = _tracker.RecordActivity(
+            EmitSingleDelta(
                 delta.Item,
-                displayName,
                 delta.QuantityDelta,
                 delta.ActivityType,
-                nowMs,
                 delta.TotalRemainingInPossession,
-                out bool merged);
-            if (ModDebug.Enabled)
-            {
-                ModDebug.Log(
-                    "ItemActivity/Delta",
-                    ItemActivityLogFormatter.FormatDelta(record, merged, "aggregated-inventory-slots"),
-                    echoToChat: false);
-            }
+                nowMs,
+                "aggregated-inventory-slots");
+        }
+    }
+
+    /// <summary>
+    /// Records activity coming from a real world event (a ground pickup or a player drop)
+    /// instead of inferring it from net inventory deltas.
+    /// </summary>
+    public void RecordDirectActivity(
+        ItemIdentity item,
+        int quantity,
+        ItemActivityType type,
+        string source = "world-event")
+    {
+        if (!_config.ItemActivityNotifierEnabled || quantity <= 0 || !item.IsValid) return;
+
+        long nowMs = _capi.World?.ElapsedMilliseconds ?? 0;
+        int remaining = quantity;
+
+        if (type == ItemActivityType.PickedUp)
+        {
+            int alreadyRecorded = ConsumeRecent(
+                _recentDeltaPickups,
+                item,
+                quantity,
+                nowMs,
+                PickupDedupWindowMs);
+
+            remaining -= alreadyRecorded;
+            if (remaining <= 0) return;
+        }
+
+        int total = _slotState.GetTotal(item);
+        EmitSingleDelta(item, remaining, type, total, nowMs, source);
+
+        if (type == ItemActivityType.PickedUp)
+        {
+            AddRecent(_recentDirectPickups, item, remaining, nowMs);
+        }
+        else if (type == ItemActivityType.Dropped)
+        {
+            AddRecent(_recentDrops, item, remaining, nowMs);
+        }
+    }
+
+    private void OnWorldItemPickedUp(ItemIdentity item, int quantity)
+    {
+        RecordDirectActivity(item, quantity, ItemActivityType.PickedUp);
+    }
+
+    private void EmitSingleDelta(
+        ItemIdentity item,
+        int quantity,
+        ItemActivityType type,
+        int totalInPossession,
+        long nowMs,
+        string source)
+    {
+        if (quantity <= 0 || !item.IsValid) return;
+
+        if (!_metadata.TryGetDisplayName(item, out string displayName))
+        {
+            displayName = ItemStackResolver.ResolveDisplayName(
+                _capi.World,
+                item.ItemClass,
+                item.ItemId,
+                item.Code,
+                item.Code,
+                item.AttributesBase64);
+            _metadata.CacheDisplayName(item, displayName);
+        }
+
+        _deltasEmitted++;
+        ItemActivityRecord record = _tracker.RecordActivity(
+            item,
+            displayName,
+            quantity,
+            type,
+            nowMs,
+            totalInPossession,
+            out bool merged);
+
+        if (ModDebug.Enabled)
+        {
+            ModDebug.Log(
+                "ItemActivity/Delta",
+                ItemActivityLogFormatter.FormatDelta(record, merged, source),
+                echoToChat: false);
         }
     }
 
@@ -613,8 +1080,18 @@ public sealed class ItemActivityMonitor
 
     public void Dispose()
     {
+        _worldLedger.Dispose();
         UnsubscribeAll();
     }
 
     private readonly record struct ItemActivityPendingSlot(IInventory Inventory, int SlotId);
+
+    private readonly record struct PendingCorrelatedDelta(ItemActivityDelta Delta, long DeadlineMs);
+
+    private sealed class RecentPickup
+    {
+        public ItemIdentity Item;
+        public int Remaining;
+        public long TimestampMs;
+    }
 }

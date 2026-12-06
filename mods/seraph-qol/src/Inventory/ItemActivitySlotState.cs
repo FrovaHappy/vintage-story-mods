@@ -1,6 +1,6 @@
 namespace SeraphQoL.Inventory;
 
-public readonly record struct ItemActivitySlotKey(string InventoryClassName, int SlotId);
+public readonly record struct ItemActivitySlotKey(string InventoryId, int SlotId);
 
 /// <summary>
 /// Incremental possession state for Item Activity. Tracks one snapshot per inventory slot
@@ -16,6 +16,7 @@ public sealed class ItemActivitySlotState
 
     public int SlotCount => _slots.Count;
     public int TrackedItemCount => _totals.Count;
+    public bool HasPendingDeltas => _baselineTotals.Count > 0;
 
     public int GetTotal(ItemIdentity item) => _totals.GetValueOrDefault(item);
 
@@ -25,7 +26,7 @@ public sealed class ItemActivitySlotState
 
         foreach (InventorySlotSnapshot snapshot in snapshots)
         {
-            ItemActivitySlotKey key = new(snapshot.InventoryClassName, snapshot.SlotId);
+            ItemActivitySlotKey key = new(snapshot.InventoryId, snapshot.SlotId);
             if (_slots.TryGetValue(key, out InventorySlotSnapshot? previous))
             {
                 RemoveTotal(previous.Item, previous.StackSize);
@@ -67,7 +68,7 @@ public sealed class ItemActivitySlotState
 
         CaptureBaseline(item);
         AddTotal(item, stackSize);
-        _slots[key] = new InventorySlotSnapshot(key.InventoryClassName, key.SlotId, item, stackSize, durability);
+        _slots[key] = new InventorySlotSnapshot(key.InventoryId, key.SlotId, item, stackSize, durability);
         return true;
     }
 

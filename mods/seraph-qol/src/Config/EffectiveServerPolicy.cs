@@ -52,7 +52,8 @@ public sealed record EffectiveServerPolicy(
     bool AutoLootRequireSneak = false,
     bool AutoLootSkipPlayerCorpses = true,
     int AutoLootMaxDistance = 6,
-    IReadOnlySet<string>? AutoLootBlacklist = null)
+    IReadOnlySet<string>? AutoLootBlacklist = null,
+    bool AllowSortingRuinedContainers = false)
 {
     public IReadOnlySet<string> StackSizeBlacklist { get; init; } =
         StackSizeBlacklist ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -121,6 +122,7 @@ public sealed record EffectiveServerPolicy(
             server.AutoLootRequireSneak,
             server.AutoLootSkipPlayerCorpses,
             server.AutoLootMaxDistance,
-            new HashSet<string>(server.AutoLootBlacklist, StringComparer.OrdinalIgnoreCase));
+            new HashSet<string>(server.AutoLootBlacklist, StringComparer.OrdinalIgnoreCase),
+            server.AllowSortingRuinedContainers);
     }
 }

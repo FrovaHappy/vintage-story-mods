@@ -95,6 +95,12 @@ public sealed class SeraphQoLConfigTests
         Assert.Equal(0, cfg.ItemActivityOverlayOffsetY);
         Assert.Equal(10, cfg.ItemActivityMaxVisibleEntries);
         Assert.Equal(100, cfg.ItemActivityScanIntervalMs);
+        Assert.True(cfg.ItemActivityWorldCorrelationEnabled);
+        Assert.Equal(8, cfg.ItemActivityWorldCorrelationRadius);
+        Assert.Equal(5000, cfg.ItemActivityWorldCorrelationWindowMs);
+        Assert.Equal(3000, cfg.ItemActivityWorldCorrelationGraceMs);
+        Assert.False(cfg.ItemActivityUncorroboratedPickups);
+        Assert.False(cfg.ItemActivityUncorroboratedDrops);
         Assert.False(cfg.EnableDebugLogging);
     }
 
@@ -121,7 +127,10 @@ public sealed class SeraphQoLConfigTests
             ItemActivityOverlayOffsetY = -5000,
             ItemActivityMaxVisibleEntries = 99,
             ItemActivityScanIntervalMs = 9999,
-            ItemActivityTrackContainers = false
+            ItemActivityTrackContainers = false,
+            ItemActivityWorldCorrelationRadius = 999,
+            ItemActivityWorldCorrelationWindowMs = 1,
+            ItemActivityWorldCorrelationGraceMs = 99999
         };
 
         cfg.Normalize();
@@ -151,6 +160,9 @@ public sealed class SeraphQoLConfigTests
         cfg.ItemActivityScanIntervalMs = 1;
         cfg.Normalize();
         Assert.Equal(SeraphQoLClientConfig.MinActivityScanIntervalMs, cfg.ItemActivityScanIntervalMs);
+        Assert.Equal(SeraphQoLClientConfig.MaxWorldCorrelationRadius, cfg.ItemActivityWorldCorrelationRadius);
+        Assert.Equal(SeraphQoLClientConfig.MinWorldCorrelationWindowMs, cfg.ItemActivityWorldCorrelationWindowMs);
+        Assert.Equal(SeraphQoLClientConfig.MaxWorldCorrelationGraceMs, cfg.ItemActivityWorldCorrelationGraceMs);
     }
 
     [Fact]
@@ -291,6 +303,7 @@ public sealed class SeraphQoLConfigTests
         Assert.True(cfg.AllowHotbarRefill);
         Assert.True(cfg.AllowProjectileTracker);
         Assert.True(cfg.AllowHandbookNearbyCrafting);
+        Assert.False(cfg.AllowSortingRuinedContainers);
 
         Assert.Equal(StackSizePreset.Vanilla, cfg.StackSizePreset);
         Assert.False(cfg.EnableStackSizeModifier);
@@ -358,7 +371,8 @@ public sealed class SeraphQoLConfigTests
             EnableStoreNearby = false,
             StoreNearbyRadius = 99,
             AllowHotbarRefill = false,
-            AllowProjectileTracker = false
+            AllowProjectileTracker = false,
+            AllowSortingRuinedContainers = true
         };
 
         EffectiveServerPolicy effective = EffectiveServerPolicy.FromServerConfig(server);
@@ -369,6 +383,24 @@ public sealed class SeraphQoLConfigTests
         Assert.Equal(SeraphQoLServerConfig.MaxStoreNearbyRadius, effective.StoreNearbyRadius);
         Assert.False(effective.AllowHotbarRefill);
         Assert.False(effective.AllowProjectileTracker);
+        Assert.True(effective.AllowSortingRuinedContainers);
+    }
+
+    [Fact]
+    public void ServerConfig_AllowSortingRuinedContainers_DefaultsToBlockedAndRoundTrips()
+    {
+        var cfg = new SeraphQoLServerConfig();
+        Assert.False(cfg.AllowSortingRuinedContainers);
+
+        Assert.True(cfg.ApplySetting(
+            nameof(SeraphQoLServerConfig.AllowSortingRuinedContainers),
+            new BoolAttribute(true)));
+        Assert.True(cfg.AllowSortingRuinedContainers);
+
+        var decoded = RoundTrip(
+            ServerPolicySyncPacket.FromPolicy(EffectiveServerPolicy.FromServerConfig(cfg)));
+        Assert.True(decoded.AllowSortingRuinedContainers);
+        Assert.True(decoded.ToDisplayPolicy().AllowSortingRuinedContainers);
     }
 
     [Fact]
@@ -711,6 +743,43 @@ public sealed class SeraphQoLConfigTests
         AutoLootCompletedPacket restored = RoundTrip(new AutoLootCompletedPacket { EntityId = 4242 });
 
         Assert.Equal(4242, restored.EntityId);
+    }
+
+    [Fact]
+    public void AutoLootCompletedPacket_RoundTripsLootedItems()
+    {
+        var original = new AutoLootCompletedPacket
+        {
+            EntityId = 77,
+            CloseGui = true,
+            Items =
+            {
+                new AutoLootedItemPacket
+                {
+                    ItemId = 101,
+                    ItemClass = "item",
+                    Code = "game:gear-rusty",
+                    Quantity = 2,
+                    AttributesBase64 = "abc"
+                },
+                new AutoLootedItemPacket
+                {
+                    ItemId = 102,
+                    ItemClass = "block",
+                    Code = "game:stone-granite",
+                    Quantity = 5
+                }
+            }
+        };
+
+        AutoLootCompletedPacket restored = RoundTrip(original);
+
+        Assert.Equal(77, restored.EntityId);
+        Assert.True(restored.CloseGui);
+        Assert.Equal(2, restored.Items.Count);
+        Assert.Equal(2, restored.Items[0].Quantity);
+        Assert.Equal("game:gear-rusty", restored.Items[0].Code);
+        Assert.Equal("abc", restored.Items[0].AttributesBase64);
     }
 
     [Fact]

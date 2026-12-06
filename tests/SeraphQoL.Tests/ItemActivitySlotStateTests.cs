@@ -31,6 +31,21 @@ public class ItemActivitySlotStateTests
     }
 
     [Fact]
+    public void ConsumeDeltas_DistinguishesInventoriesByInventoryId()
+    {
+        var state = new ItemActivitySlotState();
+        state.Seed([
+            new InventorySlotSnapshot("backpack-uid-1", 0, Flint, 10),
+            new InventorySlotSnapshot("backpack-uid-2", 0, default, 0)
+        ]);
+
+        state.SetSlot(new ItemActivitySlotKey("backpack-uid-1", 0), default, 0);
+        state.SetSlot(new ItemActivitySlotKey("backpack-uid-2", 0), Flint, 10);
+
+        Assert.Empty(state.ConsumeDeltas(isExternalContainerOpen: false));
+    }
+
+    [Fact]
     public void ConsumeDeltas_WhenStackIsSplit_ProducesZeroDeltas()
     {
         var state = new ItemActivitySlotState();
@@ -172,6 +187,24 @@ public class ItemActivitySlotStateTests
         state.SetSlot(Hotbar0, Pickaxe, 1, durability: 99);
 
         Assert.Empty(state.ConsumeDeltas(isExternalContainerOpen: false));
+    }
+
+    [Fact]
+    public void HasPendingDeltas_TracksUnconsumedChangesUntilEmittedOrDiscarded()
+    {
+        var state = new ItemActivitySlotState();
+        state.Seed([new InventorySlotSnapshot("hotbar", 0, Flint, 10)]);
+        Assert.False(state.HasPendingDeltas);
+
+        state.SetSlot(Hotbar0, Flint, 7);
+        Assert.True(state.HasPendingDeltas);
+        Assert.Single(state.ConsumeDeltas(isExternalContainerOpen: false));
+        Assert.False(state.HasPendingDeltas);
+
+        state.SetSlot(Hotbar0, Stick, 2);
+        Assert.True(state.HasPendingDeltas);
+        state.DiscardPendingDeltas();
+        Assert.False(state.HasPendingDeltas);
     }
 
     [Fact]

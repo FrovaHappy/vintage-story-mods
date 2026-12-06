@@ -34,6 +34,12 @@ public sealed class ServerInventoryExecutor
         IInventory? targetInv = ResolveTargetInventory(player, packet.InventoryId, policy);
         if (targetInv == null) return;
 
+        if (!policy.AllowSortingRuinedContainers && IsRuinedContainer(player.Entity?.World, targetInv))
+        {
+            player.SendIngameError("seraphqol:sort-ruined-container", SeraphQoLLang.Get("error-sort-ruined-container"));
+            return;
+        }
+
         List<ItemSlot> targetSlots = CollectTargetSlots(player, targetInv, packet.SortHotbarWithBackpack);
         if (targetSlots.Count == 0) return;
 
@@ -255,6 +261,14 @@ public sealed class ServerInventoryExecutor
 
     private static bool MatchesInventoryId(IInventory inventory, string inventoryId) =>
         string.Equals(inventory.InventoryID, inventoryId, StringComparison.Ordinal);
+
+    internal static bool IsRuinedContainer(IWorldAccessor? world, IInventory inventory)
+    {
+        if (world == null || inventory is not InventoryBase { Pos: not null } baseInventory) return false;
+
+        return world.BlockAccessor.GetBlockEntity(baseInventory.Pos) is BlockEntityGenericTypedContainer container
+            && container.retrieveOnly;
+    }
 
     private static void SwapTwoPlayerSlots(ItemSlot a, ItemSlot b)
     {
