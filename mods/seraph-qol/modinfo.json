@@ -16,7 +16,7 @@
     "Kathanon & Gabone (Improved Handbook Recipes reference)"
   ],
   "description": "QoL suite: inventory sorting, locks & refill, alloy calculator, radial menus, health bars, item tracking, bigger backpacks and fauna rebalance.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "side": "Universal",
   "iconPath": "modicon.png",
   "dependencies": {
