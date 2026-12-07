@@ -737,6 +737,36 @@
       "clientSide": true,
       "weight": 10.900
     },
+    {
+      "code": "HighlightRuinedChestParticles",
+      "name": "HighlightRuinedChestParticles",
+      "ingui": "seraphqol:config-highlight-ruined-chest",
+      "comment": "seraphqol:config-highlight-ruined-chest-comment",
+      "type": "boolean",
+      "default": true,
+      "clientSide": true,
+      "weight": 10.925
+    },
+    {
+      "code": "HighlightCrackedVesselParticles",
+      "name": "HighlightCrackedVesselParticles",
+      "ingui": "seraphqol:config-highlight-cracked-vessel",
+      "comment": "seraphqol:config-highlight-cracked-vessel-comment",
+      "type": "boolean",
+      "default": true,
+      "clientSide": true,
+      "weight": 10.950
+    },
+    {
+      "code": "HighlightBonySoilParticles",
+      "name": "HighlightBonySoilParticles",
+      "ingui": "seraphqol:config-highlight-bony-soil",
+      "comment": "seraphqol:config-highlight-bony-soil-comment",
+      "type": "boolean",
+      "default": false,
+      "clientSide": true,
+      "weight": 10.975
+    },
 
     {
       "type": "separator",

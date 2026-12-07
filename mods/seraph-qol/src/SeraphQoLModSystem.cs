@@ -94,6 +94,18 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     public SeraphQoLClientConfig ClientConfig { get; private set; } = new();
     public SeraphQoLServerConfig ServerConfig { get; private set; } = new();
+
+    public ResourceParticlesOptions BuildResourceParticlesOptions()
+    {
+        bool enabled = ClientConfig.EnableResourceParticles;
+        return new ResourceParticlesOptions(
+            Resin: enabled && ClientConfig.HighlightResinParticles,
+            TerraPreta: enabled && ClientConfig.HighlightTerraPretaParticles,
+            MeteoricIron: enabled && ClientConfig.HighlightMeteoricIronParticles,
+            RuinedChest: enabled && ClientConfig.HighlightRuinedChestParticles,
+            CrackedVessel: enabled && ClientConfig.HighlightCrackedVesselParticles,
+            BonySoil: enabled && ClientConfig.HighlightBonySoilParticles);
+    }
     public EffectiveServerPolicy EffectivePolicy { get; private set; } =
         EffectiveServerPolicy.FromServerConfig(new SeraphQoLServerConfig());
 
@@ -116,6 +128,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             SeraphQoLClientPatches.ClientInstance = this;
             SeraphQoLHandbookPatches.ClientInstance = this;
             SeraphQoLCommonPatches.ClientInstance = this;
+            SeraphQoLResourceParticlePatches.ClientInstance = this;
         }
         else
         {
@@ -159,6 +172,7 @@ public sealed class SeraphQoLModSystem : ModSystem
                 _harmony.CreateClassProcessor(typeof(SeraphQoLClientPatches)).Patch();
                 _harmony.CreateClassProcessor(typeof(SeraphQoLHandbookPatches)).Patch();
                 _harmony.CreateClassProcessor(typeof(SeraphQoLItemActivityPatches)).Patch();
+                _harmony.CreateClassProcessor(typeof(SeraphQoLResourceParticlePatches)).Patch();
                 if (ShouldPatchCompassBlockInfoHud(api))
                 {
                     _harmony.CreateClassProcessor(typeof(SeraphQoLCompassPatches)).Patch();
@@ -1660,6 +1674,7 @@ public sealed class SeraphQoLModSystem : ModSystem
         {
             SeraphQoLClientPatches.ClientInstance = null;
             SeraphQoLHandbookPatches.ClientInstance = null;
+            SeraphQoLResourceParticlePatches.ClientInstance = null;
             if (ReferenceEquals(SeraphQoLCommonPatches.ClientInstance, this))
             {
                 SeraphQoLCommonPatches.ClientInstance = null;

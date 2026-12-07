@@ -106,6 +106,12 @@
   "config-highlight-terrapreta-comment": "Emit subtle dark earthy-brown spores over Terra Preta compost soil blocks.",
   "config-highlight-meteoric-iron": "Meteoric iron particles (4+ blocks tall)",
   "config-highlight-meteoric-iron-comment": "Emit tall iron-ember sparks rising 4+ blocks without collision so buried meteorites are spottable from the surface.",
+  "config-highlight-ruined-chest": "Ruined chest particles",
+  "config-highlight-ruined-chest-comment": "Emit faint golden dust up to 3 blocks above ruined chests and their empty rubble; the empty state also emits so it does not reveal whether loot remains.",
+  "config-highlight-cracked-vessel": "Cracked vessel particles",
+  "config-highlight-cracked-vessel-comment": "Emit subtle terracotta dust and ceramic shards up to 3 blocks above loot vessels buried in ruins.",
+  "config-highlight-bony-soil": "Bony soil particles (off by default)",
+  "config-highlight-bony-soil-comment": "Emit faint pale-bone dust up to 3 blocks above bony soil in ruins. Disabled by default.",
 
   "config-section-animal-indicators": "11. Animal Sex, Pregnancy & Gen (Sneak)",
   "config-enable-animal-sex-indicators": "Animal sex & generation markers (Sneak)",

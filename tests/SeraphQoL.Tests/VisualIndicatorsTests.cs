@@ -166,6 +166,46 @@ public sealed class VisualIndicatorsTests
     }
 
     [Fact]
+    public void ResourceBlockClassifier_MatchesBuriedLootCategories()
+    {
+        var allOn = new ResourceParticlesOptions(true, true, true, true, true, true);
+
+        // Ruined chests share their block code with normal chests; they are filtered by position instead.
+        Assert.Equal(ResourceCategory.None, ResourceBlockClassifier.Classify("game:chest-north", allOn));
+        Assert.Equal(ResourceCategory.None, ResourceBlockClassifier.Classify("game:stationarybasket-east", allOn));
+        Assert.Equal(ResourceCategory.None, ResourceBlockClassifier.Classify("game:clutter", allOn));
+
+        Assert.Equal(ResourceCategory.CrackedVessel, ResourceBlockClassifier.Classify("game:lootvessel-ore", allOn));
+        Assert.Equal(ResourceCategory.CrackedVessel, ResourceBlockClassifier.Classify("game:lootvessel-seed", allOn));
+        Assert.Equal(ResourceCategory.None, ResourceBlockClassifier.Classify("game:clayshattered-normal", allOn));
+
+        Assert.Equal(ResourceCategory.BonySoil, ResourceBlockClassifier.Classify("game:bonysoil", allOn));
+        Assert.Equal(ResourceCategory.None, ResourceBlockClassifier.Classify("game:bonysoil-7", allOn));
+
+        Assert.Equal(ResourceCategory.None, ResourceBlockClassifier.Classify("game:lootvessel-ore", allOn with { CrackedVessel = false }));
+        Assert.Equal(ResourceCategory.None, ResourceBlockClassifier.Classify("game:bonysoil", allOn with { BonySoil = false }));
+    }
+
+    [Theory]
+    [InlineData("collapsed1", true)]
+    [InlineData("collapsed2", true)]
+    [InlineData("collapsed3", true)]
+    [InlineData("collapsed4", true)]
+    [InlineData("aged", true)]
+    [InlineData("aged2", true)]
+    [InlineData("chestrubble", true)]
+    [InlineData("normal-aged", false)]
+    [InlineData("normal-generic", false)]
+    [InlineData("reed", false)]
+    [InlineData("papyrus", false)]
+    [InlineData("vine", false)]
+    [InlineData(null, false)]
+    public void ResourceParticlesPositionPolicy_MatchesOnlyRuinedChestTypes(string? type, bool expected)
+    {
+        Assert.Equal(expected, ResourceParticlesPositionPolicy.IsRuinedChestType(type));
+    }
+
+    [Fact]
     public void AnimalIndicatorFormatter_BuildSquareTokens_SeparatesSexPregnancyAndGeneration()
     {
         IReadOnlyList<AnimalSquareBadge> maleSquares = AnimalIndicatorFormatter.BuildSquareTokens(AnimalBiologicalState.Male, 4);

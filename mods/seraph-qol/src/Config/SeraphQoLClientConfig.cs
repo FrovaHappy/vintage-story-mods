@@ -170,6 +170,9 @@ public sealed class SeraphQoLClientConfig
     public bool HighlightResinParticles { get; set; } = true;
     public bool HighlightTerraPretaParticles { get; set; } = true;
     public bool HighlightMeteoricIronParticles { get; set; } = true;
+    public bool HighlightRuinedChestParticles { get; set; } = true;
+    public bool HighlightCrackedVesselParticles { get; set; } = true;
+    public bool HighlightBonySoilParticles { get; set; } = false;
 
     // Fase 4: Improved Handbook Recipes
     public bool EnableHandbookRecipeHelpers { get; set; } = true;
@@ -494,6 +497,12 @@ public sealed class SeraphQoLClientConfig
                 return ConfigValueParser.TryBool(raw, v => HighlightTerraPretaParticles = v);
             case nameof(HighlightMeteoricIronParticles):
                 return ConfigValueParser.TryBool(raw, v => HighlightMeteoricIronParticles = v);
+            case nameof(HighlightRuinedChestParticles):
+                return ConfigValueParser.TryBool(raw, v => HighlightRuinedChestParticles = v);
+            case nameof(HighlightCrackedVesselParticles):
+                return ConfigValueParser.TryBool(raw, v => HighlightCrackedVesselParticles = v);
+            case nameof(HighlightBonySoilParticles):
+                return ConfigValueParser.TryBool(raw, v => HighlightBonySoilParticles = v);
             case nameof(EnableHandbookRecipeHelpers):
                 return ConfigValueParser.TryBool(raw, v => EnableHandbookRecipeHelpers = v);
             case nameof(EnableHandbookVariantScroll):

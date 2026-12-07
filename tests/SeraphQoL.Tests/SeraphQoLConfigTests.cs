@@ -70,6 +70,9 @@ public sealed class SeraphQoLConfigTests
         Assert.Equal(2.5, cfg.HealthBarLingerSeconds, 3);
         Assert.Equal(18, cfg.HealthBarRange);
         Assert.True(cfg.EnableResourceParticles);
+        Assert.True(cfg.HighlightRuinedChestParticles);
+        Assert.True(cfg.HighlightCrackedVesselParticles);
+        Assert.False(cfg.HighlightBonySoilParticles);
 
         // Phase 4: Improved Handbook Recipes defaults
         Assert.True(cfg.EnableHandbookRecipeHelpers);
@@ -236,6 +239,15 @@ public sealed class SeraphQoLConfigTests
 
         Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.HealthBarLingerSeconds), new DoubleAttribute(4.0)));
         Assert.Equal(4.0, cfg.HealthBarLingerSeconds, 3);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.HighlightRuinedChestParticles), new BoolAttribute(false)));
+        Assert.False(cfg.HighlightRuinedChestParticles);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.HighlightCrackedVesselParticles), new BoolAttribute(false)));
+        Assert.False(cfg.HighlightCrackedVesselParticles);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.HighlightBonySoilParticles), new BoolAttribute(true)));
+        Assert.True(cfg.HighlightBonySoilParticles);
 
         Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityNotifierEnabled), new BoolAttribute(false)));
         Assert.False(cfg.ItemActivityNotifierEnabled);

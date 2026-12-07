@@ -1,3 +1,4 @@
+using Modules.Utils;
 using SeraphQoL.Config;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -26,10 +27,7 @@ public sealed class ResourceParticlesService
         if (_capi.World == null) return;
 
         SeraphQoLClientConfig cfg = _modSystem.ClientConfig;
-        var options = new ResourceParticlesOptions(
-            Resin: cfg.EnableResourceParticles && cfg.HighlightResinParticles,
-            TerraPreta: cfg.EnableResourceParticles && cfg.HighlightTerraPretaParticles,
-            MeteoricIron: cfg.EnableResourceParticles && cfg.HighlightMeteoricIronParticles);
+        ResourceParticlesOptions options = _modSystem.BuildResourceParticlesOptions();
 
         if (!_capturedOriginals)
         {
@@ -48,33 +46,60 @@ public sealed class ResourceParticlesService
 
         if (!cfg.EnableResourceParticles) return;
 
-        if (options.Resin) AttachToWildcard("log-resin-*", CreateResinParticles());
-        if (options.TerraPreta) AttachToWildcard("soil-compost-*", CreateSoilSmokeParticles(hue: 17f, sat: 195f, val: 42f));
-        if (options.MeteoricIron) AttachToWildcard("meteorite-*", CreateMeteoricSparks());
-    }
-
-    private void CaptureOriginals()
-    {
-        foreach (string wildcard in new[] { "log-resin-*", "soil-compost-*", "meteorite-*" })
+        foreach (ResourceParticleRule rule in ResourceParticleRules.All)
         {
-            Block[]? found = _capi.World.SearchBlocks(new AssetLocation("game", wildcard));
-            if (found == null) continue;
-            foreach (Block blk in found)
+            if (rule.IsEnabled(options))
             {
-                if (blk == null || blk.Id == 0) continue;
-                _originalParticles.TryAdd(blk.Id, blk.ParticleProperties);
+                AttachToWildcard(rule.Wildcard, CreateParticles(rule.Category), rule.Matches);
+            }
+        }
+
+        if (options.RuinedChest)
+        {
+            AdvancedParticleProperties[] ruinedChestParticles = CreateRuinedChestParticles();
+            foreach (string wildcard in ResourceParticlesPositionPolicy.RuinedChestWildcards)
+            {
+                AttachToWildcard(wildcard, ruinedChestParticles);
             }
         }
     }
 
-    private void AttachToWildcard(string wildcard, AdvancedParticleProperties[] extra)
+    private void CaptureOriginals()
+    {
+        foreach (ResourceParticleRule rule in ResourceParticleRules.All)
+        {
+            CaptureWildcard(rule.Wildcard);
+        }
+
+        foreach (string wildcard in ResourceParticlesPositionPolicy.RuinedChestWildcards)
+        {
+            CaptureWildcard(wildcard);
+        }
+    }
+
+    private void CaptureWildcard(string wildcard)
+    {
+        Block[]? found = _capi.World.SearchBlocks(new AssetLocation("game", wildcard));
+        ModDebug.Log("ResourceParticles", $"capture wildcard={wildcard} matched={found?.Length ?? 0}", echoToChat: false);
+        if (found == null) return;
+        foreach (Block blk in found)
+        {
+            if (blk == null || blk.Id == 0) continue;
+            _originalParticles.TryAdd(blk.Id, blk.ParticleProperties);
+        }
+    }
+
+    private void AttachToWildcard(string wildcard, AdvancedParticleProperties[] extra, System.Func<string, bool>? matches = null)
     {
         Block[]? blocks = _capi.World.SearchBlocks(new AssetLocation("game", wildcard));
+        ModDebug.Log("ResourceParticles", $"attach wildcard={wildcard} matched={blocks?.Length ?? 0}", echoToChat: false);
         if (blocks == null) return;
 
         foreach (Block blk in blocks)
         {
             if (blk == null || blk.Id == 0) continue;
+            if (matches != null && !matches(blk.Code.Path)) continue;
+
             AdvancedParticleProperties[]? orig = _originalParticles.TryGetValue(blk.Id, out AdvancedParticleProperties[]? saved)
                 ? saved
                 : blk.ParticleProperties;
@@ -83,6 +108,20 @@ public sealed class ResourceParticlesService
                 ? orig.Concat(extra).ToArray()
                 : extra;
         }
+    }
+
+    private static AdvancedParticleProperties[] CreateParticles(ResourceCategory category)
+    {
+        return category switch
+        {
+            ResourceCategory.Resin => CreateResinParticles(),
+            ResourceCategory.TerraPreta => CreateSoilSmokeParticles(hue: 17f, sat: 195f, val: 42f),
+            ResourceCategory.MeteoricIron => CreateMeteoricSparks(),
+            ResourceCategory.RuinedChest => CreateRuinedChestParticles(),
+            ResourceCategory.CrackedVessel => CreateCrackedVesselParticles(),
+            ResourceCategory.BonySoil => CreateBonySoilParticles(),
+            _ => Array.Empty<AdvancedParticleProperties>()
+        };
     }
 
     private static AdvancedParticleProperties[] CreateResinParticles()
@@ -212,4 +251,137 @@ public sealed class ResourceParticlesService
 
         return [p];
     }
+
+    private static AdvancedParticleProperties[] CreateRuinedChestParticles()
+    {
+        AdvancedParticleProperties dust = CreateRisingParticle(
+            new ParticleTint(40f, 5f, 170f, 25f, 190f, 25f, 140f, 30f),
+            quantity: 0.20f,
+            quantityVariance: 0.05f,
+            size: 0.18f,
+            sizeVariance: 0.04f,
+            model: EnumParticleModel.Quad,
+            spread: 0.30f);
+
+        AdvancedParticleProperties glint = CreateRisingParticle(
+            new ParticleTint(45f, 5f, 60f, 30f, 240f, 15f, 200f, 30f),
+            quantity: 0.025f,
+            quantityVariance: 0.008f,
+            size: 0.07f,
+            sizeVariance: 0.015f,
+            model: EnumParticleModel.Cube,
+            vertexFlags: 110,
+            spread: 0.20f);
+
+        return [dust, glint];
+    }
+
+    private static AdvancedParticleProperties[] CreateCrackedVesselParticles()
+    {
+        AdvancedParticleProperties dust = CreateRisingParticle(
+            new ParticleTint(22f, 5f, 150f, 25f, 155f, 20f, 140f, 30f),
+            quantity: 0.22f,
+            quantityVariance: 0.05f,
+            size: 0.19f,
+            sizeVariance: 0.04f,
+            model: EnumParticleModel.Quad,
+            spread: 0.25f);
+
+        AdvancedParticleProperties shards = CreateRisingParticle(
+            new ParticleTint(32f, 8f, 90f, 25f, 190f, 25f, 180f, 30f),
+            quantity: 0.04f,
+            quantityVariance: 0.012f,
+            size: 0.08f,
+            sizeVariance: 0.02f,
+            model: EnumParticleModel.Cube,
+            gravity: 0.05f,
+            shrink: true,
+            spread: 0.20f);
+
+        return [dust, shards];
+    }
+
+    private static AdvancedParticleProperties[] CreateBonySoilParticles()
+    {
+        AdvancedParticleProperties dust = CreateRisingParticle(
+            new ParticleTint(38f, 5f, 25f, 10f, 215f, 15f, 110f, 25f),
+            quantity: 0.18f,
+            quantityVariance: 0.04f,
+            size: 0.18f,
+            sizeVariance: 0.04f,
+            model: EnumParticleModel.Quad,
+            spread: 0.30f);
+
+        AdvancedParticleProperties flecks = CreateRisingParticle(
+            new ParticleTint(35f, 5f, 20f, 10f, 230f, 15f, 170f, 30f),
+            quantity: 0.025f,
+            quantityVariance: 0.008f,
+            size: 0.07f,
+            sizeVariance: 0.015f,
+            model: EnumParticleModel.Cube,
+            gravity: 0.02f,
+            shrink: true,
+            spread: 0.25f);
+
+        return [dust, flecks];
+    }
+
+    private static AdvancedParticleProperties CreateRisingParticle(
+        ParticleTint tint,
+        float quantity,
+        float quantityVariance,
+        float size,
+        float sizeVariance,
+        EnumParticleModel model,
+        float gravity = 0f,
+        bool shrink = false,
+        int vertexFlags = 0,
+        float spread = 0.28f)
+    {
+        return new AdvancedParticleProperties
+        {
+            HsvaColor =
+            [
+                NatFloat.createUniform(tint.Hue, tint.HueVariance),
+                NatFloat.createUniform(tint.Saturation, tint.SaturationVariance),
+                NatFloat.createUniform(tint.Value, tint.ValueVariance),
+                NatFloat.createUniform(tint.Alpha, tint.AlphaVariance)
+            ],
+            PosOffset =
+            [
+                NatFloat.createUniform(0f, spread),
+                NatFloat.createUniform(0.55f, 0.08f),
+                NatFloat.createUniform(0f, spread)
+            ],
+            OpacityEvolve = new EvolvingNatFloat(EnumTransformFunction.QUADRATIC, -14f),
+            GravityEffect = NatFloat.createUniform(gravity, 0f),
+            LifeLength = NatFloat.createUniform(1.0f, 0.1f),
+            Quantity = NatFloat.createUniform(quantity, quantityVariance),
+            Size = NatFloat.createUniform(size, sizeVariance),
+            SizeEvolve = new EvolvingNatFloat(
+                shrink ? EnumTransformFunction.QUADRATIC : EnumTransformFunction.LINEAR,
+                shrink ? 0.7f : 1.1f),
+            Velocity =
+            [
+                NatFloat.createUniform(0f, 0.08f),
+                NatFloat.createUniform(3.6f, 0.2f),
+                NatFloat.createUniform(0f, 0.08f)
+            ],
+            ParticleModel = model,
+            VertexFlags = vertexFlags,
+            TerrainCollision = false,
+            DieInLiquid = false,
+            WindAffectednes = 0.15f
+        };
+    }
+
+    private readonly record struct ParticleTint(
+        float Hue,
+        float HueVariance,
+        float Saturation,
+        float SaturationVariance,
+        float Value,
+        float ValueVariance,
+        float Alpha,
+        float AlphaVariance);
 }
