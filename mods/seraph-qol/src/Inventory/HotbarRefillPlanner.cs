@@ -100,6 +100,7 @@ public static class HotbarRefillPlanner
     {
         RefillItemKind.Block => options.RefillBlocks,
         RefillItemKind.Consumable => options.RefillConsumables,
+        RefillItemKind.Tool or RefillItemKind.Other => true,
         _ => false
     };
 

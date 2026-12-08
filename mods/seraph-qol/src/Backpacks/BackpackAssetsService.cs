@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Newtonsoft.Json.Linq;
+using SeraphQoL.Common;
 using SeraphQoL.Config;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -24,6 +25,12 @@ public sealed class BackpackAssetsService
     public void ApplyToCollectibles(ICoreAPI api, EffectiveServerPolicy policy)
     {
         if (api.World?.Collectibles == null) return;
+
+        if (AssetPolicyApplyGate.ShouldSkip(api))
+        {
+            api.Logger.Debug("[SeraphQoL] Backpack capacity policy left to the integrated server in single-player (shared collectibles).");
+            return;
+        }
 
         int updatedCount = 0;
         foreach (CollectibleObject collectible in api.World.Collectibles)

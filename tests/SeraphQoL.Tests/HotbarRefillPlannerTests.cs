@@ -92,4 +92,57 @@ public sealed class HotbarRefillPlannerTests
         Assert.Null(HotbarRefillPlanner.FindRefillPlan(unlockedPrev, unlockedCurr, backpack, DefaultRules(blacklist: "game:torch-*")));
         Assert.Null(HotbarRefillPlanner.FindRefillPlan(unlockedPrev, unlockedCurr, backpack, DefaultRules(blocks: false)));
     }
+
+    [Fact]
+    public void FindRefillPlan_WhenOtherItemDepletes_RefillsEvenIfBlockAndConsumableRefillDisabled()
+    {
+        var previousHotbar = new RefillSlotSnapshot("hotbar", 6, "game:firewood", RefillItemKind.Other, 1, 0, 0, false, false);
+        var currentHotbar = new RefillSlotSnapshot("hotbar", 6, null, RefillItemKind.None, 0, 0, 0, false, false);
+
+        var backpack = new List<RefillSlotSnapshot>
+        {
+            new("backpack", 4, "game:firewood", RefillItemKind.Other, 32, 0, 0, false, false)
+        };
+
+        RefillPlan? plan = HotbarRefillPlanner.FindRefillPlan(
+            previousHotbar, currentHotbar, backpack, DefaultRules(consumables: false, blocks: false, tools: false));
+
+        Assert.NotNull(plan);
+        Assert.Equal(4, plan!.SourceBackpackSlotIndex);
+        Assert.Equal(6, plan.TargetHotbarSlotIndex);
+        Assert.False(plan.IsPreventiveToolSwap);
+        Assert.Equal("game:firewood", plan.ItemCode);
+    }
+
+    [Fact]
+    public void FindRefillPlan_WhenToolStackDepletes_RefillsEvenIfPreventiveToolSwapDisabled()
+    {
+        var previousHotbar = new RefillSlotSnapshot("hotbar", 2, "game:pickaxe-copper", RefillItemKind.Tool, 1, 90, 250, false, false);
+        var currentHotbar = new RefillSlotSnapshot("hotbar", 2, null, RefillItemKind.None, 0, 0, 0, false, false);
+
+        var backpack = new List<RefillSlotSnapshot>
+        {
+            new("backpack", 1, "game:pickaxe-copper", RefillItemKind.Tool, 1, 220, 250, false, false)
+        };
+
+        RefillPlan? plan = HotbarRefillPlanner.FindRefillPlan(
+            previousHotbar, currentHotbar, backpack, DefaultRules(tools: false));
+
+        Assert.NotNull(plan);
+        Assert.Equal(1, plan!.SourceBackpackSlotIndex);
+        Assert.False(plan.IsPreventiveToolSwap);
+    }
+
+    [Fact]
+    public void FindRefillPlan_WhenKindIsNone_DoesNotRefill()
+    {
+        var previousHotbar = new RefillSlotSnapshot("hotbar", 0, "game:unknown", RefillItemKind.None, 1, 0, 0, false, false);
+        var currentHotbar = new RefillSlotSnapshot("hotbar", 0, null, RefillItemKind.None, 0, 0, 0, false, false);
+        var backpack = new List<RefillSlotSnapshot>
+        {
+            new("backpack", 0, "game:unknown", RefillItemKind.Other, 10, 0, 0, false, false)
+        };
+
+        Assert.Null(HotbarRefillPlanner.FindRefillPlan(previousHotbar, currentHotbar, backpack, DefaultRules()));
+    }
 }

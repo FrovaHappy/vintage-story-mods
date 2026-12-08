@@ -23,6 +23,7 @@
 
 - Fauna starts on the `Vanilla` preset: `EnableFaunaRebalance` is off and all health/drop multipliers are `1.0`. Animal balance only changes after selecting another preset or editing multipliers manually.
 - Stack sizes, backpack capacity, AutoLoot and loot profiles remain opt-in and disabled by default, so a fresh install keeps vanilla inventory and loot behavior until those modules are enabled.
+- Los límites de stack se calculan desde una base original inmutable por collectible: las resincronizaciones de política no duplican el máximo, por lo que los merges del cliente coinciden con el servidor y no dejan stacks fantasma. En single-player solo el servidor integrado aplica la política sobre los collectibles compartidos, evitando que el cliente vuelva a duplicar la base; la capacidad de mochila sigue la misma regla.
 - ConfigLib presents settings in contiguous feature groups: inventory/UI, crafting, world awareness, server policy/balance and diagnostics.
 
 ## Loot & Accessibility Integrations

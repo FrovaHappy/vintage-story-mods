@@ -47,7 +47,7 @@
       </tr>
       <tr>
         <td style="border: 1px solid #594734; padding: 9px 12px; font-weight: bold; color: #ffffff;">Hotbar Refill</td>
-        <td style="border: 1px solid #594734; padding: 9px 12px; color: #ffffff;">Automatically refills depleted blocks and consumables on your hotbar from unlocked backpack slots, with optional preventive tool swap before breaking, configurable delay, stack preference, and item blacklist.</td>
+        <td style="border: 1px solid #594734; padding: 9px 12px; color: #ffffff;">Automatically refills depleted hotbar stacks from unlocked backpack slots, including blocks, consumables, tools and other items such as firewood, with optional preventive tool swap before breaking, configurable delay, stack preference, and item blacklist. Ground items are never used.</td>
       </tr>
       <tr>
         <td style="border: 1px solid #594734; padding: 9px 12px; font-weight: bold; color: #ffffff;">Slot Status Indicators</td>
@@ -63,11 +63,11 @@
       </tr>
       <tr>
         <td style="border: 1px solid #594734; padding: 9px 12px; font-weight: bold; color: #ffffff;">Configurable Stack Sizes</td>
-        <td style="border: 1px solid #594734; padding: 9px 12px; color: #ffffff;">Server-authoritative, live-synced stack size modifier with 5 presets (<em>Vanilla</em>, <em>P1nksBalanced</em>, <em>Double2x</em>, <em>Builder4x</em>, <em>Custom</em>), per-category multipliers (<em>Building &amp; Blocks</em>, <em>Resources &amp; Metals</em>, <em>Food &amp; Agriculture</em>, <em>Misc</em>), safe caps for empty containers, furniture/utility and clothing, automatic protection for tools/armor/backpacks/liquids/populated skeps, plus JSON wildcard overrides and blacklists.</td>
+        <td style="border: 1px solid #594734; padding: 9px 12px; color: #ffffff;">Server-authoritative, live-synced stack size modifier with 5 presets (<em>Vanilla</em>, <em>P1nksBalanced</em>, <em>Double2x</em>, <em>Builder4x</em>, <em>Custom</em>), per-category multipliers (<em>Building &amp; Blocks</em>, <em>Resources &amp; Metals</em>, <em>Food &amp; Agriculture</em>, <em>Misc</em>), safe caps for empty containers, furniture/utility and clothing, automatic protection for tools/armor/backpacks/liquids/populated skeps, plus JSON wildcard overrides and blacklists. Limits are captured from each item's original value, and in single-player only the integrated server applies the policy to the shared item definitions, so live syncs never compound and client-side merges stay aligned with the server.</td>
       </tr>
       <tr>
         <td style="border: 1px solid #594734; padding: 9px 12px; font-weight: bold; color: #ffffff;">Bigger Backpacks &amp; Saddlebags</td>
-        <td style="border: 1px solid #594734; padding: 9px 12px; color: #ffffff;">Server-authoritative, live-synced bag slot expansion with 5 presets (<em>Vanilla</em>, <em>Balanced15x</em>, <em>BiggerBackpacks2x</em>, <em>Explorer3x</em>, <em>Custom</em>), per-category multipliers (<em>Standard Backpacks</em>, <em>Specialized Bags</em>, <em>Mount Saddlebags</em>, <em>Modded Backpacks</em>), automatic discovery across vanilla and third-party mods, safe overflow item dropping with chat warning when shrinking capacities, plus JSON wildcard overrides and blacklists.</td>
+        <td style="border: 1px solid #594734; padding: 9px 12px; color: #ffffff;">Server-authoritative, live-synced bag slot expansion with 5 presets (<em>Vanilla</em>, <em>Balanced15x</em>, <em>BiggerBackpacks2x</em>, <em>Explorer3x</em>, <em>Custom</em>), per-category multipliers (<em>Standard Backpacks</em>, <em>Specialized Bags</em>, <em>Mount Saddlebags</em>, <em>Modded Backpacks</em>), automatic discovery across vanilla and third-party mods, safe overflow item dropping with chat warning when shrinking capacities, plus JSON wildcard overrides and blacklists. In single-player the integrated server is the only side that rewrites shared bag definitions, preventing doubled capacities after policy syncs.</td>
       </tr>
       <tr>
         <td style="border: 1px solid #594734; padding: 9px 12px; font-weight: bold; color: #ffffff;">Improved Handbook Recipes</td>

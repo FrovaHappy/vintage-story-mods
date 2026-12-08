@@ -1,3 +1,4 @@
+using SeraphQoL.Common;
 using SeraphQoL.Config;
 using Vintagestory.API.Common;
 using Vintagestory.GameContent;
@@ -10,11 +11,16 @@ namespace SeraphQoL.StackSizes;
 public sealed class StackSizeAssetsService
 {
     private readonly StackSizeCalculator _calculator = new();
-    private readonly Dictionary<string, int> _baseMaxStackSizes = new(StringComparer.OrdinalIgnoreCase);
 
     public void ApplyToCollectibles(ICoreAPI api, EffectiveServerPolicy policy)
     {
         if (api.World?.Collectibles == null) return;
+
+        if (AssetPolicyApplyGate.ShouldSkip(api))
+        {
+            api.Logger.Debug("[SeraphQoL] Stack size policy left to the integrated server in single-player (shared collectibles).");
+            return;
+        }
 
         int updatedCount = 0;
         foreach (CollectibleObject collectible in api.World.Collectibles)
@@ -25,12 +31,7 @@ public sealed class StackSizeAssetsService
                 continue;
             }
 
-            if (!_baseMaxStackSizes.TryGetValue(code, out int vanillaMax))
-            {
-                vanillaMax = Math.Max(1, collectible.MaxStackSize);
-                _baseMaxStackSizes[code] = vanillaMax;
-            }
-
+            int vanillaMax = StackSizeBaseMaxCache.GetOrCapture(collectible);
             StackCollectibleDescriptor descriptor = BuildDescriptor(collectible, code, vanillaMax);
             int targetMax = _calculator.CalculateTargetMaxStackSize(descriptor, policy);
 

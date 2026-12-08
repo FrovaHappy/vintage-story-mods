@@ -1,5 +1,6 @@
 using SeraphQoL.Config;
 using SeraphQoL.StackSizes;
+using Vintagestory.API.Common;
 using Xunit;
 
 namespace SeraphQoL.Tests;
@@ -154,6 +155,29 @@ public sealed class StackSizeTests
         Assert.Equal(1, calculator.CalculateTargetMaxStackSize(MakeItem("game:bed-wood-head-north", 1, isBlock: true, className: "BlockBed"), policy));
         Assert.Equal(1, calculator.CalculateTargetMaxStackSize(MakeItem("game:clothes-upperbody-linen", 1, isWearable: true, className: "ItemWearable"), policy));
         Assert.Equal(128, calculator.CalculateTargetMaxStackSize(MakeItem("game:cobblestone-granite", 64, isBlock: true), policy));
+    }
+
+    [Fact]
+    public void BaseMaxCache_CapturesVanillaOnceAndKeepsP1nksIdempotent()
+    {
+        var collectible = new Item { MaxStackSize = 64 };
+        var calculator = new StackSizeCalculator();
+        EffectiveServerPolicy p1nks = PolicyFor(StackSizePreset.P1nksBalanced);
+
+        int vanillaMax = StackSizeBaseMaxCache.GetOrCapture(collectible);
+        collectible.MaxStackSize = calculator.CalculateTargetMaxStackSize(
+            MakeItem("game:cobblestone-granite", vanillaMax, isBlock: true),
+            p1nks);
+
+        Assert.Equal(128, collectible.MaxStackSize);
+
+        int vanillaAfterApply = StackSizeBaseMaxCache.GetOrCapture(collectible);
+        int targetAfterApply = calculator.CalculateTargetMaxStackSize(
+            MakeItem("game:cobblestone-granite", vanillaAfterApply, isBlock: true),
+            p1nks);
+
+        Assert.Equal(64, vanillaAfterApply);
+        Assert.Equal(128, targetAfterApply);
     }
 
     [Fact]
