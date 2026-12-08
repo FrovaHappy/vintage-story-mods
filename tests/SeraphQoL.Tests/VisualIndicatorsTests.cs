@@ -205,6 +205,51 @@ public sealed class VisualIndicatorsTests
         Assert.Equal(expected, ResourceParticlesPositionPolicy.IsRuinedChestType(type));
     }
 
+    // Sizes used by CreateRisingParticle callers: ruined chest dust/glint,
+    // cracked vessel dust (largest)/shards and bony soil dust/flecks.
+    [Theory]
+    [InlineData(0.18f, 0.04f)]
+    [InlineData(0.07f, 0.015f)]
+    [InlineData(0.19f, 0.04f)]
+    [InlineData(0.08f, 0.02f)]
+    public void ResourceParticleRiseCap_WorstCaseEnvelopeRise_StaysWithinCap(float size, float sizeVariance)
+    {
+        float worst = ResourceParticleRiseCap.WorstCaseEnvelopeRise(size, sizeVariance);
+
+        Assert.True(ResourceParticleRiseCap.IsWithinCap(worst), $"Worst-case rise {worst} exceeds the {ResourceParticleRiseCap.MaxRiseBlocks}-block cap.");
+        Assert.True(worst <= ResourceParticleRiseCap.MaxRiseBlocks);
+    }
+
+    [Fact]
+    public void ResourceParticleRiseCap_WorstCaseRise_UsesWorstCaseFormulaAndRejectsOldEnvelope()
+    {
+        Assert.Equal(1.5f, ResourceParticleRiseCap.MaxRiseBlocks);
+        Assert.Equal(0.20f, ResourceParticleRiseCap.PosOffsetY);
+        Assert.Equal(0.03f, ResourceParticleRiseCap.PosOffsetYVariance);
+        Assert.Equal(0.90f, ResourceParticleRiseCap.VelocityY);
+        Assert.Equal(0.10f, ResourceParticleRiseCap.VelocityYVariance);
+        Assert.Equal(0.65f, ResourceParticleRiseCap.LifeLength);
+        Assert.Equal(0.05f, ResourceParticleRiseCap.LifeLengthVariance);
+
+        // Closed envelope: 0.23 + 1.00 * 0.70 + 0.23 = 1.16 blocks.
+        float envelope = ResourceParticleRiseCap.WorstCaseRise(
+            posOffsetY: 0.20f, posOffsetYVariance: 0.03f,
+            velocityY: 0.90f, velocityYVariance: 0.10f,
+            lifeLength: 0.65f, lifeLengthVariance: 0.05f,
+            size: 0.19f, sizeVariance: 0.04f);
+        Assert.Equal(1.16f, envelope, 3);
+        Assert.True(ResourceParticleRiseCap.IsWithinCap(envelope));
+
+        // Previous envelope (0.55±0.08, 3.6±0.2, 1.0±0.1, size 0.19±0.04) rose ~5 blocks.
+        float oldEnvelope = ResourceParticleRiseCap.WorstCaseRise(
+            posOffsetY: 0.55f, posOffsetYVariance: 0.08f,
+            velocityY: 3.6f, velocityYVariance: 0.2f,
+            lifeLength: 1.0f, lifeLengthVariance: 0.1f,
+            size: 0.19f, sizeVariance: 0.04f);
+        Assert.Equal(5.04f, oldEnvelope, 3);
+        Assert.False(ResourceParticleRiseCap.IsWithinCap(oldEnvelope));
+    }
+
     [Fact]
     public void AnimalIndicatorFormatter_BuildSquareTokens_SeparatesSexPregnancyAndGeneration()
     {

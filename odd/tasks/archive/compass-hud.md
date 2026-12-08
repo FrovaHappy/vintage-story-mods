@@ -1,7 +1,7 @@
 # Task: Brújula HUD minimalista en Seraph QoL
 
 - **Origen:** `mods/seraph-qol` (`seraphqol`). Referencia de comportamiento: MinimalCompass `1.1.5` (solo lectura; código MPL-2.0, no se copia).
-- **Estado:** `in-progress` (implementado; falta prueba visual en juego)
+- **Estado:** `completed` (implementado; prueba visual en juego confirmada por el usuario)
 - **Tamaño:** Sustancial / Cliente (`mods/seraph-qol`, `tests/SeraphQoL.Tests`)
 - **Archivos clave:**
   - `mods/seraph-qol/src/Compass/CompassModels.cs`
@@ -248,7 +248,7 @@ Semántica cerrada de los ajustes:
 - [x] 7. `SeraphQoLCompassPatches`: transpiler acotado de `ComposeBlockInfoHud`, campo estático `CompassBlockInfoTopMargin`, registro condicional desde `Start`, detección de parches ajenos y actualización del margen al cambiar `EnableCompass`, `CompassVerticalOffset` o `CompassScale`.
 - [x] 8. ConfigLib, localización en los cuatro idiomas y renumeración de títulos de sección.
 - [x] 9. Documentación: nueva fila de brújula en `publisher/description.html`, actualización de la fila del Beehive HUD, `publisher/metadata.md`, `publisher/screenshots/README.md` y `changelogs/unreleased.md` (la captura `07-compass-hud.jpg` queda pendiente de captura manual en juego).
-- [ ] 10. Verificación: `dotnet test VintageStoryMods.sln --no-restore -m:1` y `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly` pasaron; falta la revisión Zero Dead Code y la prueba visual en juego (escala, resolución, convivencia con Beehive/block info, conflicto de transpiler).
+- [x] 10. Verificación: `dotnet test VintageStoryMods.sln --no-restore -m:1` y `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly` pasaron; prueba visual en juego confirmada por el usuario (escala, resolución, convivencia con Beehive/block info, conflicto de transpiler). La revisión Zero Dead Code se cubre en la revisión general del repo.
 
 ## Notas de Continuidad / Decisiones
 

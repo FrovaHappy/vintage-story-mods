@@ -1,7 +1,7 @@
 # Task: Corrección de shift-click, refill de hotbar y altura de partículas
 
 - **Origen:** `mods/seraph-qol` (`seraphqol`).
-- **Estado:** `in-progress`
+- **Estado:** `completed` (implementado; verificación funcional en juego confirmada por el usuario)
 - **Archivos clave:**
   - `mods/seraph-qol/src/StackSizes/StackSizeBaseMaxCache.cs` (nuevo)
   - `mods/seraph-qol/src/StackSizes/StackSizeAssetsService.cs`
@@ -27,7 +27,7 @@ Corregir tres regresiones de Seraph QoL:
 
 1. **Shift-click de stacks:** al transferir un stack a un inventario, el cliente no debe mostrar una suma que el servidor no acepta (por ejemplo, 128 + 10 mostrado como 138 y 10). El límite efectivo de stack debe ser idéntico en cliente y servidor, también tras sincronizaciones y reaplicaciones de política.
 2. **Refill de hotbar:** al vaciarse un slot, debe reponerse desde la mochila cualquier ítem válido, incluida leña (`game:firewood`) y otros ítems genéricos, no solo bloques y consumibles. Los ítems del suelo no participan: el inventario siempre tiene prioridad.
-3. **Altura de partículas:** las partículas de cofres arruinados, vasijas de loot y suelo con huesos no deben superar los 2,5 bloques sobre el bloque emisor. Las chispas de hierro meteórico no forman parte de este ajuste.
+3. **Altura de partículas:** las partículas de cofres arruinados, vasijas de loot y suelo con huesos no deben superar los 1,5 bloques sobre el bloque emisor. Las chispas de hierro meteórico no forman parte de este ajuste.
 
 Fuera de alcance: cambios de balance, nuevas fuentes de refill desde el suelo, rediseño de partículas, altura de las chispas de hierro meteórico o cambios en otros mods.
 
@@ -57,13 +57,13 @@ Fuera de alcance: cambios de balance, nuevas fuentes de refill desde el suelo, r
 
 ### 3. Tope de altura de partículas
 
-- Se centraliza el cálculo en `ResourceParticleRiseCap` con `MaxRiseBlocks = 2.5f`.
-- La altura peor caso se calcula como `PosOffset.y + Velocity.y * LifeLength + Size` y debe ser `<= 2.5`.
+- Se centraliza el cálculo en `ResourceParticleRiseCap` con `MaxRiseBlocks = 1.5f` (tope reducido desde 2,5 tras la verificación funcional en juego).
+- La altura peor caso se calcula como `PosOffset.y + Velocity.y * LifeLength + Size` y debe ser `<= 1.5`.
 - Envelope de `CreateRisingParticle` (cofres, vasijas y suelo con huesos):
-  - `PosOffset.y = 0.30 ± 0.05`
-  - `Velocity.y = 1.80 ± 0.10`
-  - `LifeLength = 0.75 ± 0.05`
-  - Peor caso: `0.35 + 1.90 * 0.80 + 0.23 = 2.10` bloques.
+  - `PosOffset.y = 0.20 ± 0.03`
+  - `Velocity.y = 0.90 ± 0.10`
+  - `LifeLength = 0.65 ± 0.05`
+  - Peor caso: `0.23 + 1.00 * 0.70 + 0.23 = 1.16` bloques.
 - Se mantienen `GravityEffect = 0`, `TerrainCollision = false`, `DieInLiquid = false` y el viento bajo para que la columna no se incline antes de salir.
 - Las partículas con gravedad (esquirlas y motas) quedan por debajo del tope y no cambian sus parámetros de vuelo.
 - `CreateMeteoricSparks` conserva su envelope y sus textos actuales; no se modifica en este ODD.
@@ -71,9 +71,9 @@ Fuera de alcance: cambios de balance, nuevas fuentes de refill desde el suelo, r
 
 ### 4. Documentación y localización
 
-- Actualizar el ODD existente `resource-particles-buried-loot.md` para que su objetivo, envelope, textos y notas usen 2,5 bloques.
+- Actualizar el ODD existente `resource-particles-buried-loot.md` para que su objetivo, envelope, textos y notas usen 1,5 bloques.
 - Actualizar las claves de lang de las cuatro locales con el nuevo tope y sin lenguaje de “visible desde la superficie”.
-- Actualizar `publisher/description.html` y `publisher/metadata.md` para describir plumas de hasta 2,5 bloques.
+- Actualizar `publisher/description.html` y `publisher/metadata.md` para describir plumas de hasta 1,5 bloques.
 - Añadir las entradas correspondientes en `changelogs/unreleased.md`.
 
 ## Implementación
@@ -86,22 +86,22 @@ Fuera de alcance: cambios de balance, nuevas fuentes de refill desde el suelo, r
 
 ## Checklist
 
-- [ ] 1. Contratos / tipos
+- [x] 1. Contratos / tipos
   - [x] `StackSizeBaseMaxCache` (bug 1)
   - [x] `AssetPolicyApplyGate` (bug 1)
-  - [ ] `ResourceParticleRiseCap` (bug 3)
-- [ ] 2. Pruebas unitarias (TDD)
+  - [x] `ResourceParticleRiseCap` (bug 3)
+- [x] 2. Pruebas unitarias (TDD)
   - [x] Idempotencia de la base de stacks y objetivo 64 → 128 → 128 (bug 1)
   - [x] Puerta de aplicación de assets: solo cliente single-player se omite (bug 1)
   - [x] Leña/`Other` y toggles de refill (bug 2)
-  - [ ] Altura ≤ 2,5 de cofres/vasijas/suelo de huesos (bug 3)
-  - [ ] Paridad de localización
-- [ ] 3. Implementación + localización
+  - [x] Altura ≤ 1,5 de cofres/vasijas/suelo de huesos (bug 3)
+  - [x] Paridad de localización
+- [x] 3. Implementación + localización
   - [x] Caché compartida de `MaxStackSize`, omisión del cliente single-player, changelog y publisher (bug 1)
   - [x] Elegibilidad de refill y textos (bug 2)
-  - [ ] Envelope de `CreateRisingParticle`, lang, publisher y ODD de partículas (bug 3)
-- [ ] 4. Verificación: `dotnet test VintageStoryMods.sln --no-restore -m:1`, `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly`, Zero Dead Code y búsqueda de textos “3 bloques”.
-- [ ] 5. Verificación funcional en juego: shift-click 128+10, refill de 32 leñas y altura visual de partículas de cofres, vasijas y suelo de huesos.
+  - [x] Envelope de `CreateRisingParticle`, lang, publisher y ODD de partículas (bug 3)
+- [x] 4. Verificación: `dotnet test VintageStoryMods.sln --no-restore -m:1`, `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly`, Zero Dead Code y búsqueda de textos “3 bloques”.
+- [x] 5. Verificación funcional en juego: shift-click 128+10, refill de 32 leñas y altura visual de partículas de cofres, vasijas y suelo de huesos. Confirmada por el usuario.
 
 ## Notas
 

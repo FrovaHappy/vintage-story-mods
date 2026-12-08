@@ -1,7 +1,7 @@
 # Task: Endurecimiento de seguridad y rendimiento
 
 - **Origen:** `mods/seraph-qol`, `mods/comerciantes`
-- **Estado:** `in-progress`
+- **Estado:** `completed` (checklist A-D y cierre en verde; se conserva como referencia de seguridad/rendimiento)
 - **Tamaño:** Sustancial / multi-módulo (`mods/seraph-qol`, `mods/comerciantes`, `tests/*`)
 - **Orden de ejecución:** Fase A (P0 seguridad) → Fase B (P1 seguridad) → Fase C (rendimiento) → Fase D (verificación)
 

@@ -338,6 +338,12 @@ public sealed class ResourceParticlesService
         int vertexFlags = 0,
         float spread = 0.28f)
     {
+        float worstCaseRise = ResourceParticleRiseCap.WorstCaseEnvelopeRise(size, sizeVariance);
+        if (!ResourceParticleRiseCap.IsWithinCap(worstCaseRise))
+        {
+            ModDebug.LogWarning("ResourceParticles", "rising particle worst-case rise {0} exceeds cap {1}", worstCaseRise, ResourceParticleRiseCap.MaxRiseBlocks);
+        }
+
         return new AdvancedParticleProperties
         {
             HsvaColor =
@@ -350,12 +356,12 @@ public sealed class ResourceParticlesService
             PosOffset =
             [
                 NatFloat.createUniform(0f, spread),
-                NatFloat.createUniform(0.55f, 0.08f),
+                NatFloat.createUniform(ResourceParticleRiseCap.PosOffsetY, ResourceParticleRiseCap.PosOffsetYVariance),
                 NatFloat.createUniform(0f, spread)
             ],
             OpacityEvolve = new EvolvingNatFloat(EnumTransformFunction.QUADRATIC, -14f),
             GravityEffect = NatFloat.createUniform(gravity, 0f),
-            LifeLength = NatFloat.createUniform(1.0f, 0.1f),
+            LifeLength = NatFloat.createUniform(ResourceParticleRiseCap.LifeLength, ResourceParticleRiseCap.LifeLengthVariance),
             Quantity = NatFloat.createUniform(quantity, quantityVariance),
             Size = NatFloat.createUniform(size, sizeVariance),
             SizeEvolve = new EvolvingNatFloat(
@@ -364,7 +370,7 @@ public sealed class ResourceParticlesService
             Velocity =
             [
                 NatFloat.createUniform(0f, 0.08f),
-                NatFloat.createUniform(3.6f, 0.2f),
+                NatFloat.createUniform(ResourceParticleRiseCap.VelocityY, ResourceParticleRiseCap.VelocityYVariance),
                 NatFloat.createUniform(0f, 0.08f)
             ],
             ParticleModel = model,

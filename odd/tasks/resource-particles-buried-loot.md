@@ -1,7 +1,7 @@
 # Task: Partículas sutiles para loot enterrado (cofres, vasijas y suelo con huesos)
 
 - **Origen:** `mods/seraph-qol` (`seraphqol`), sistema existente de partículas de recursos.
-- **Estado:** `in-progress` (implementado; falta verificación visual en juego)
+- **Estado:** `completed` (implementado; verificación visual confirmada por el usuario; ajuste final al tope de 1,5 bloques completado en `archive/seraphqol-inventory-and-particle-bugfixes.md`)
 - **Archivos clave:**
   - `mods/seraph-qol/src/Visuals/ResourceParticlesPolicy.cs`
   - `mods/seraph-qol/src/Visuals/ResourceParticlesService.cs`
@@ -19,7 +19,7 @@
 
 ## Objetivo y Alcance
 
-Añadir tres categorías de partículas nativas sutiles a bloques de exploración que suelen quedar enterrados, con un alcance efectivo de unos 3 bloques:
+Añadir tres categorías de partículas nativas sutiles a bloques de exploración que suelen quedar enterrados, con un alcance máximo de 1,5 bloques:
 
 - **Cofre arruinado:** cofres de madera y de junco en sus variantes arruinadas (`collapsed1..4`, `aged`, `aged2`) y el montón de restos vacío (`clutter` con tipo `chestrubble`). El estado vacío también emite para no delatar si el cofre conserva loot.
 - **Vasija de loot:** `lootvessel-*` (todas las variantes de `loottype`).
@@ -53,7 +53,7 @@ Todas las categorías quedan condicionadas por `EnableResourceParticles`.
 
 ### Envelope de partículas
 
-- Columna ascendente de ~3.6 bloques: `Velocity.y ≈ 3.6 ± 0.2`, `LifeLength ≈ 1.0 s`.
+- Columna ascendente de 1,5 bloques como máximo: `PosOffset.y ≈ 0.20 ± 0.03`, `Velocity.y ≈ 0.90 ± 0.10`, `LifeLength ≈ 0.65 ± 0.05`; el peor caso con tamaño incluido queda en ~1,2 bloques.
 - `GravityEffect = 0`, `TerrainCollision = false`, `DieInLiquid = false`.
 - `WindAffectednes ≈ 0.15` para que la columna no se incline antes de salir.
 - `OpacityEvolve` cuadrática negativa; desvanecimiento en el último tercio.
@@ -73,7 +73,7 @@ Todas las categorías quedan condicionadas por `EnableResourceParticles`.
 - `BonySoil` busca con wildcard `bonysoil*` y filtra con un matcher exacto para excluir las capas `bonysoil-1..7`.
 - Añadir las tres propiedades a `SeraphQoLClientConfig` y sus casos en `ApplySetting`.
 - Añadir los tres controles a `configlib-patches.json` con pesos entre `10.900` y `11.0`.
-- Añadir claves en los cuatro idiomas, mencionando el alcance de hasta 3 bloques y que el cofre vacío también emite.
+- Añadir claves en los cuatro idiomas, mencionando el alcance máximo de 1,5 bloques y que el cofre vacío también emite.
 - Actualizar changelog `unreleased.md`, `publisher/description.html` y `publisher/metadata.md`.
 
 ## Checklist
@@ -82,10 +82,13 @@ Todas las categorías quedan condicionadas por `EnableResourceParticles`.
 - [x] 2. Pruebas unitarias (TDD): clasificador por código, política de tipos arruinados, exclusión de `clayshattered-*`, defaults y `ApplySetting`, paridad de localización.
 - [x] 3. Implementación + localización: servicio, filtro por posición, ConfigLib, lang, changelog y publisher.
 - [x] 4. Verificación: `dotnet test VintageStoryMods.sln --no-restore -m:1`, `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly` y Zero Dead Code.
-- [ ] 5. Verificación visual en juego: partículas visibles, filtradas por tipo y sin emitir en cofres normales.
+- [x] 5. Verificación visual en juego: partículas visibles, filtradas por tipo y sin emitir en cofres normales. Confirmada por el usuario.
+- [x] 6. Reajuste del envelope y los textos al tope de 1,5 bloques completado en `archive/seraphqol-inventory-and-particle-bugfixes.md` (P0 cerrado).
 
 ## Notas
 
-- El alcance de 3 bloques es difuso por diseño: una partícula puede escapar desde un bloque algo más profundo, pero la emisión se extingue antes de ser visible desde la superficie a profundidades mayores.
+- El alcance máximo de 1,5 bloques es difuso por diseño: una partícula puede escapar desde un bloque algo más profundo, pero la emisión se extingue antes de ser visible desde la superficie a profundidades mayores.
 - El estado vacío del cofre de madera se consigue porque las variantes `collapsed1..4` cambian a `clutter` con tipo `chestrubble` al vaciarse.
 - Las vasijas de loot no tienen estado vacío persistente: al romperse/saquearse desaparecen.
+- Reconciliado con `archive/seraphqol-inventory-and-particle-bugfixes.md`: el nuevo tope de 1,5 bloques se aplica solo a cofres, vasijas y suelo con huesos; las chispas de hierro meteórico quedan fuera de alcance.
+- Esta ODD cierra la feature original. El ajuste final de envelope, textos y verificación funcional del tope de 1,5 bloques quedó completado en `archive/seraphqol-inventory-and-particle-bugfixes.md`.

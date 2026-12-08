@@ -97,6 +97,39 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void BuriedLootParticleComments_StateOneAndAHalfBlockCapInEveryLocale()
+    {
+        Dictionary<string, Dictionary<string, string>> langs = LoadAllLangFiles();
+        string[] keys =
+        [
+            "config-highlight-ruined-chest-comment",
+            "config-highlight-cracked-vessel-comment",
+            "config-highlight-bony-soil-comment"
+        ];
+        var expectedCapByLocale = new Dictionary<string, string>
+        {
+            ["en"] = "1.5",
+            ["es-es"] = "1,5",
+            ["es-419"] = "1,5",
+            ["ru"] = "1,5"
+        };
+        string[] forbidden = ["3 block", "3 bloque", "3 блок", "2.5 block", "2,5 bloque", "2,5 блок"];
+
+        foreach ((string locale, Dictionary<string, string> dict) in langs)
+        {
+            foreach (string key in keys)
+            {
+                string value = dict[key];
+                Assert.Contains(expectedCapByLocale[locale], value);
+                foreach (string text in forbidden)
+                {
+                    Assert.DoesNotContain(text, value);
+                }
+            }
+        }
+    }
+
+    [Fact]
     public void SeraphQoLLang_FallbackHandlesUnloadedRuntime()
     {
         Assert.Equal("custom-missing-key", SeraphQoLLang.Get("custom-missing-key"));
