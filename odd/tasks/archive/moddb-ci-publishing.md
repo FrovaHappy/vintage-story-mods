@@ -40,7 +40,8 @@ Publicar una release existente de cualquiera de los dos mods (`seraphqol`, `trad
 
 ### CI
 
-- Nuevo workflow manual **Publish to ModDB** (`workflow_dispatch`) con inputs `tag`, `update_description` y `allow_dev`.
+- Nuevo workflow manual **Publish to ModDB** (`workflow_dispatch`) con inputs `mod` y `tag` como desplegables (`choice`); el tag se valida contra el mod seleccionado. El workflow usa la descripción y `moddb.json` **actuales** de la rama por defecto, y toma del release solo el `.zip` y el changelog, así también sirve para tags antiguos.
+- Las opciones del desplegable de tags se regeneran en cada release con `scripts/update-publish-options.mjs` (últimos 10 tags por mod) y se incluyen en el commit de release, porque GitHub exige opciones estáticas en `workflow_dispatch`.
 - Descarga las notas del GitHub Release (`gh release view`) y el `.zip` (`gh release download`), y ejecuta el script. Se separa del build para poder reintentar sin crear otra release.
 - Usa el environment `release` para el secret `VSMODDB_COOKIE`.
 - `build.yml` ahora instala las dependencias Node (`npm ci`) y ejecuta `npm test` (incluye las pruebas del publicador).
@@ -52,13 +53,16 @@ Publicar una release existente de cualquiera de los dos mods (`seraphqol`, `trad
 - [x] 3. Implementar la actualización de descripción y la subida de release con changelog.
 - [x] 4. Añadir `publisher/moddb.json` a ambos mods y la validación de versiones.
 - [x] 5. Añadir pruebas unitarias y de integración con `fetch` simulado.
-- [x] 6. Crear el workflow manual `Publish to ModDB`.
-- [x] 7. Actualizar `build.yml`, documentación y `.gitignore`.
-- [x] 8. Verificar con `npm ci`, `npm test` y `--dry-run` contra la API real de ModDB.
+- [x] 6. Crear el workflow manual `Publish to ModDB` con selectores de mod y tag.
+- [x] 7. Generar automáticamente las opciones del selector de tags en cada release.
+- [x] 8. Actualizar `build.yml`, documentación y `.gitignore`.
+- [x] 9. Verificar con `npm ci`, `npm test` y `--dry-run` contra la API real de ModDB.
 
 ## Verificación
 
-- `npm ci` + `npm test`: 18 pruebas aprobadas.
+- `npm ci` + `npm test`: 24 pruebas aprobadas.
 - `node scripts/publish-moddb.mjs --tag seraphqol-v0.5.4 --dry-run`: resuelve ModDB id 13656 / assetid 80881 y las 10 versiones de juego.
 - `node scripts/publish-moddb.mjs --mod tradersoverhaul --version 0.3.1 --dry-run`: resuelve ModDB id 13657 / assetid 80884.
+- `node scripts/update-publish-options.mjs`: genera 11 tags ordenados (8 de Seraph QoL y 3 de Traders Overhaul) y `--check` confirma que el workflow está al día.
+- `node scripts/update-publish-options.mjs --manifest <manifest> --dry-run`: incluye los tags nuevos al principio de cada mod.
 - Los dos workflows se validaron con `ConvertFrom-Yaml`.

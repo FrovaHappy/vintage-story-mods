@@ -150,6 +150,9 @@ jobs:
             exit 1
           fi
 
+          node scripts/update-publish-options.mjs --manifest "$MANIFEST"
+          CHANGED_FILES+=(".github/workflows/publish-moddb.yml")
+
           git add -- "${CHANGED_FILES[@]}"
           COMMIT_MSG=$(jq -r '.commitMessage' "$MANIFEST")
           git commit -m "$COMMIT_MSG"

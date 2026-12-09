@@ -7,7 +7,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test scripts/bump-mods.test.mjs scripts/publish-moddb.test.mjs",
+    "test": "node --test scripts/bump-mods.test.mjs scripts/publish-moddb.test.mjs scripts/update-publish-options.test.mjs",
     "publish:moddb": "node scripts/publish-moddb.mjs"
   },
   "dependencies": {
