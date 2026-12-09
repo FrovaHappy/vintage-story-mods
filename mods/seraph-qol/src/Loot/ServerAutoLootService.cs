@@ -20,15 +20,15 @@ public sealed class ServerAutoLootService
         _lockedSlots = lockedSlots;
     }
 
-    public IReadOnlyList<AutoLootedStack> TryLoot(IServerPlayer player, EntityBehaviorHarvestable behavior, EffectiveServerPolicy policy)
+    public AutoLootAttempt TryLoot(IServerPlayer player, EntityBehaviorHarvestable behavior, EffectiveServerPolicy policy)
     {
-        if (!policy.EnableAutoLoot || player.Entity == null) return Array.Empty<AutoLootedStack>();
+        if (!policy.EnableAutoLoot || player.Entity == null) return new AutoLootAttempt(false, Array.Empty<AutoLootedStack>());
 
         Entity? entity = behavior.entity;
-        if (entity == null) return Array.Empty<AutoLootedStack>();
+        if (entity == null) return new AutoLootAttempt(false, Array.Empty<AutoLootedStack>());
 
         IInventory inventory = behavior.Inventory;
-        if (inventory == null) return Array.Empty<AutoLootedStack>();
+        if (inventory == null) return new AutoLootAttempt(false, Array.Empty<AutoLootedStack>());
 
         double distance = entity.Pos.XYZ.DistanceTo(player.Entity.Pos.XYZ);
         var sourceSlots = new List<AutoLootSourceSlot>(inventory.Count);
@@ -41,21 +41,14 @@ public sealed class ServerAutoLootService
                 slot?.StackSize ?? 0));
         }
 
-        var options = new AutoLootOptions(
-            policy.EnableAutoLoot,
-            policy.AutoLootRequireSneak,
-            policy.AutoLootSkipPlayerCorpses,
-            policy.AutoLootMaxDistance,
-            policy.AutoLootBlacklist);
-
         AutoLootPlan plan = AutoLootPlanner.BuildPlan(
             sourceSlots,
-            options,
+            AutoLootPlanner.FromPolicy(policy),
             player.Entity.Controls.Sneak,
             distance,
             entity is EntityPlayer);
 
-        if (!plan.ShouldLoot) return Array.Empty<AutoLootedStack>();
+        if (!plan.ShouldLoot) return new AutoLootAttempt(false, Array.Empty<AutoLootedStack>());
 
         IInventory? backpack = player.InventoryManager.GetOwnInventory(GlobalConstants.backpackInvClassName);
         IInventory? hotbar = player.InventoryManager.GetOwnInventory(GlobalConstants.hotBarInvClassName);
@@ -85,7 +78,7 @@ public sealed class ServerAutoLootService
             }
         }
 
-        return looted;
+        return new AutoLootAttempt(true, looted);
     }
 
     private void MoveToPlayer(IServerPlayer player, ItemSlot source, IInventory? backpack, IInventory? hotbar)

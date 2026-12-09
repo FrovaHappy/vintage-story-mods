@@ -48,6 +48,38 @@ public class ItemStackResolverTests
     }
 
     [Fact]
+    public void SerializeAttributes_UsesProvidedIgnoredKeys()
+    {
+        var attrs = new TreeAttribute();
+        attrs.SetString("type", "wood-oak");
+        attrs.SetBytes("transitionstate", [1, 2, 3]);
+        attrs.SetInt("durability", 80);
+
+        string? serialized = ItemStackResolver.SerializeAttributes(
+            attrs,
+            new HashSet<string>(StringComparer.Ordinal) { "transitionstate" });
+
+        Assert.False(string.IsNullOrEmpty(serialized));
+
+        var restored = new TreeAttribute();
+        restored.FromBytes(Convert.FromBase64String(serialized!));
+        Assert.Equal("wood-oak", restored.GetString("type"));
+        Assert.Equal(80, restored.GetInt("durability"));
+        Assert.False(restored.HasAttribute("transitionstate"));
+    }
+
+    [Fact]
+    public void SerializeAttributes_WhenAllKeysIgnored_ReturnsNull()
+    {
+        var attrs = new TreeAttribute();
+        attrs.SetBytes("transitionstate", [1, 2, 3]);
+
+        Assert.Null(ItemStackResolver.SerializeAttributes(
+            attrs,
+            new HashSet<string>(StringComparer.Ordinal) { "transitionstate" }));
+    }
+
+    [Fact]
     public void SerializeIdentityAttributes_PreservesVariantAttributesDeterministically()
     {
         var attrsA = new TreeAttribute();

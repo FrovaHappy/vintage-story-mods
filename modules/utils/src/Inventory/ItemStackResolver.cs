@@ -17,6 +17,11 @@ public static class ItemStackResolver
 
     public static string? SerializeIdentityAttributes(ITreeAttribute? attributes)
     {
+        return SerializeAttributes(attributes, TransientAttributeKeys);
+    }
+
+    public static string? SerializeAttributes(ITreeAttribute? attributes, IReadOnlySet<string>? ignoredKeys)
+    {
         if (attributes == null || attributes.Count == 0)
         {
             return null;
@@ -25,7 +30,7 @@ public static class ItemStackResolver
         List<KeyValuePair<string, IAttribute>>? entries = null;
         foreach (KeyValuePair<string, IAttribute> entry in attributes)
         {
-            if (TransientAttributeKeys.Contains(entry.Key) || entry.Value == null)
+            if ((ignoredKeys != null && ignoredKeys.Contains(entry.Key)) || entry.Value == null)
             {
                 continue;
             }

@@ -23,6 +23,7 @@ public sealed class WorldItemLedger : IDisposable
     private readonly List<long> _stalePending = new();
 
     private bool _started;
+    private bool _disposed;
 
     /// <summary>
     /// Raised when a ground item entity was collected by the local player (or very close to them).
@@ -35,13 +36,20 @@ public sealed class WorldItemLedger : IDisposable
         _correlator = new WorldItemCorrelator(
             config.ItemActivityWorldCorrelationWindowMs,
             config.ItemActivityWorldCorrelationRadius);
+
+        // Subscribe once here, outside entity dispatch: vanilla entity triggers enumerate
+        // their handler lists, so subscribing/unsubscribing from inside a spawn/load
+        // callback can throw "Collection was modified".
+        _capi.Event.OnEntitySpawn += OnEntitySpawn;
+        _capi.Event.OnEntityLoaded += OnEntityLoaded;
+        _capi.Event.OnEntityDespawn += OnEntityDespawn;
     }
 
     public bool IsStarted => _started;
 
     public void Start()
     {
-        if (_started) return;
+        if (_started || _disposed) return;
 
         _started = true;
         _correlator.Clear();
@@ -49,10 +57,6 @@ public sealed class WorldItemLedger : IDisposable
         _pendingItems.Clear();
 
         SeedLoadedItems();
-
-        _capi.Event.OnEntitySpawn += OnEntitySpawn;
-        _capi.Event.OnEntityLoaded += OnEntityLoaded;
-        _capi.Event.OnEntityDespawn += OnEntityDespawn;
 
         if (ModDebug.Enabled)
         {
@@ -68,9 +72,6 @@ public sealed class WorldItemLedger : IDisposable
         if (!_started) return;
 
         _started = false;
-        _capi.Event.OnEntitySpawn -= OnEntitySpawn;
-        _capi.Event.OnEntityLoaded -= OnEntityLoaded;
-        _capi.Event.OnEntityDespawn -= OnEntityDespawn;
         _correlator.Clear();
         _liveItems.Clear();
         _pendingItems.Clear();
@@ -151,7 +152,7 @@ public sealed class WorldItemLedger : IDisposable
 
     private void SeedLoadedItems()
     {
-        foreach (Entity entity in _capi.World.LoadedEntities.Values)
+        foreach (Entity entity in _capi.World.LoadedEntities.Values.ToArray())
         {
             if (entity is EntityItem item)
             {
@@ -162,6 +163,8 @@ public sealed class WorldItemLedger : IDisposable
 
     private void OnEntitySpawn(Entity entity)
     {
+        if (!_started) return;
+
         if (entity is EntityItem item)
         {
             QueueOrTrack(item, recordSpawn: true);
@@ -170,6 +173,8 @@ public sealed class WorldItemLedger : IDisposable
 
     private void OnEntityLoaded(Entity entity)
     {
+        if (!_started) return;
+
         if (entity is EntityItem item)
         {
             QueueOrTrack(item, recordSpawn: false);
@@ -338,7 +343,16 @@ public sealed class WorldItemLedger : IDisposable
         return true;
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        if (_disposed) return;
+
+        _disposed = true;
+        Stop();
+        _capi.Event.OnEntitySpawn -= OnEntitySpawn;
+        _capi.Event.OnEntityLoaded -= OnEntityLoaded;
+        _capi.Event.OnEntityDespawn -= OnEntityDespawn;
+    }
 
     private sealed class TrackedWorldItem
     {

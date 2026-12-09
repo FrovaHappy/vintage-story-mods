@@ -1,4 +1,5 @@
 using SeraphQoL.Common;
+using SeraphQoL.Config;
 
 namespace SeraphQoL.Loot;
 
@@ -7,6 +8,16 @@ namespace SeraphQoL.Loot;
 /// </summary>
 public static class AutoLootPlanner
 {
+    public static AutoLootOptions FromPolicy(EffectiveServerPolicy policy)
+    {
+        return new AutoLootOptions(
+            policy.EnableAutoLoot,
+            policy.AutoLootRequireSneak,
+            policy.AutoLootSkipPlayerCorpses,
+            policy.AutoLootMaxDistance,
+            policy.AutoLootBlacklist);
+    }
+
     public static AutoLootPlan BuildPlan(
         IReadOnlyList<AutoLootSourceSlot> slots,
         AutoLootOptions options,

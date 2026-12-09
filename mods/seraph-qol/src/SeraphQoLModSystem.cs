@@ -43,9 +43,6 @@ public sealed class SeraphQoLModSystem : ModSystem
     private const string ClientConfigFile = "seraphqol.json";
     private const string ServerConfigFile = "seraphqol-server.json";
 
-    private static readonly FieldInfo? CreatureContentsEntityField =
-        typeof(GuiDialogCreatureContents).GetField("owningEntity", BindingFlags.Instance | BindingFlags.NonPublic);
-
     private Harmony? _harmony;
     private string? _harmonyId;
     private bool _isClient;
@@ -61,6 +58,7 @@ public sealed class SeraphQoLModSystem : ModSystem
     private ServerAutoLootService? _autoLootService;
     private LootProfileService? _lootProfileService;
     private bool _autoLootBlockedByThirdParty;
+    private long _autoLootSuppressedEntityId;
     private bool _beehiveAlertBlockedByThirdParty;
     private BeehiveAlertRenderer? _beehiveAlertRenderer;
     private CompassHudRenderer? _compassRenderer;
@@ -366,6 +364,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             _itemActivityHistoryDialog?.TryClose();
             _beehiveAlertRenderer?.Reset();
             _compassRenderer?.Reset();
+            _autoLootSuppressedEntityId = 0;
         };
 
         _clientTickListenerId = api.Event.RegisterGameTickListener(_ =>
@@ -890,15 +889,22 @@ public sealed class SeraphQoLModSystem : ModSystem
             }
         }
 
-        if (!packet.CloseGui || _capi?.Gui?.OpenedGuis == null) return;
+        if (_autoLootSuppressedEntityId != packet.EntityId) return;
+        _autoLootSuppressedEntityId = 0;
+        if (packet.HasLeftovers) OpenCreatureContents(packet.EntityId);
+    }
 
-        foreach (GuiDialog dialog in _capi.Gui.OpenedGuis.ToArray())
-        {
-            if (dialog is not GuiDialogCreatureContents contents || !contents.IsOpened()) continue;
-            if (CreatureContentsEntityField?.GetValue(contents) is Entity entity && entity.EntityId != packet.EntityId) continue;
+    private void OpenCreatureContents(long entityId)
+    {
+        if (_capi?.World?.Player == null) return;
 
-            contents.TryClose();
-        }
+        Entity? entity = _capi.World.GetEntityById(entityId);
+        if (entity?.GetBehavior<EntityBehaviorHarvestable>()?.Inventory is not InventoryGeneric inventory) return;
+
+        var dialog = new GuiDialogCreatureContents(inventory, entity, _capi, "carcasscontents");
+        if (!dialog.TryOpen()) return;
+
+        _capi.Network.SendPacketClient(inventory.Open(_capi.World.Player));
     }
 
     public void OnFirepitGuiOpened(GuiDialogBlockEntityFirepit firepitDialog)
@@ -934,35 +940,98 @@ public sealed class SeraphQoLModSystem : ModSystem
     public void TryAutoLootHarvestable(EntityBehaviorHarvestable behavior, IServerPlayer player)
     {
         if (_autoLootService == null || player.Entity == null) return;
+        if (!EffectivePolicy.EnableAutoLoot) return;
+        // Vanilla only opens carcasses after they are harvested (cut). Closing an
+        // unharvested corpse would trigger EntityBehaviorDeadDecay and make it vanish.
+        if (!behavior.IsHarvested) return;
 
         try
         {
-            IReadOnlyList<AutoLootedStack> looted = _autoLootService.TryLoot(player, behavior, EffectivePolicy);
-            if (looted.Count > 0)
-            {
-                long entityId = behavior.entity?.EntityId ?? 0;
-                var packet = new AutoLootCompletedPacket
-                {
-                    EntityId = entityId,
-                    CloseGui = behavior.Inventory?.Empty == true,
-                    Items = looted.Select(stack => new AutoLootedItemPacket
-                    {
-                        ItemId = stack.Item.ItemId,
-                        ItemClass = stack.Item.ItemClass,
-                        Code = stack.Item.Code,
-                        Quantity = stack.Quantity,
-                        AttributesBase64 = stack.Item.AttributesBase64
-                    }).ToList()
-                };
+            AutoLootAttempt attempt = _autoLootService.TryLoot(player, behavior, EffectivePolicy);
 
-                _serverChannel?.SendPacket(packet, player);
-                ModDebug.Log("AutoLoot", $"Looted {looted.Count} stacks for {player.PlayerName}.", echoToChat: false);
+            IInventory? inventory = behavior.Inventory;
+            bool empty = inventory?.Empty ?? true;
+            if (empty)
+            {
+                inventory?.Close(player);
+            }
+
+            // Nothing was looted and the corpse still holds items: the vanilla dialog stays as-is.
+            if (!attempt.Applied && !empty) return;
+
+            long entityId = behavior.entity?.EntityId ?? 0;
+            var packet = new AutoLootCompletedPacket
+            {
+                EntityId = entityId,
+                HasLeftovers = !empty,
+                Items = attempt.Looted.Select(stack => new AutoLootedItemPacket
+                {
+                    ItemId = stack.Item.ItemId,
+                    ItemClass = stack.Item.ItemClass,
+                    Code = stack.Item.Code,
+                    Quantity = stack.Quantity,
+                    AttributesBase64 = stack.Item.AttributesBase64
+                }).ToList()
+            };
+
+            _serverChannel?.SendPacket(packet, player);
+            if (attempt.Looted.Count > 0)
+            {
+                ModDebug.Log("AutoLoot", $"Looted {attempt.Looted.Count} stacks for {player.PlayerName}.", echoToChat: false);
             }
         }
         catch (Exception ex)
         {
             _sapi?.Logger.Warning("[SeraphQoL] AutoLoot failed for {0}: {1}", player.PlayerName, ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Client-side gate: true when the local player's interaction with this corpse will be
+    /// auto-looted (or the corpse is empty), so the vanilla content dialog must not open.
+    /// </summary>
+    public bool ShouldSuppressCreatureContents(EntityBehaviorHarvestable behavior, EntityAgent byEntity)
+    {
+        Entity? localEntity = _capi?.World?.Player?.Entity;
+        if (localEntity == null || byEntity == null) return false;
+        if (byEntity.EntityId != localEntity.EntityId) return false;
+        if (!EffectivePolicy.EnableAutoLoot) return false;
+        if (!behavior.IsHarvested) return false;
+
+        Entity? entity = behavior.entity;
+        if (entity == null) return false;
+
+        IInventory? inventory = behavior.Inventory;
+        bool suppress = inventory == null || inventory.Empty;
+
+        if (!suppress)
+        {
+            var sourceSlots = new List<AutoLootSourceSlot>(inventory!.Count);
+            for (int i = 0; i < inventory.Count; i++)
+            {
+                ItemSlot? slot = inventory[i];
+                sourceSlots.Add(new AutoLootSourceSlot(
+                    i,
+                    slot?.Itemstack?.Collectible?.Code?.ToString(),
+                    slot?.StackSize ?? 0));
+            }
+
+            AutoLootPlan plan = AutoLootPlanner.BuildPlan(
+                sourceSlots,
+                AutoLootPlanner.FromPolicy(EffectivePolicy),
+                byEntity.Controls.Sneak,
+                entity.Pos.XYZ.DistanceTo(byEntity.Pos.XYZ),
+                entity is EntityPlayer);
+
+            suppress = plan.ShouldLoot;
+        }
+
+        if (suppress)
+        {
+            _autoLootSuppressedEntityId = entity.EntityId;
+        }
+
+        return suppress;
     }
 
     /// <summary>

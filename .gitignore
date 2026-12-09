@@ -25,3 +25,6 @@ Thumbs.db
 *.log
 .vs-sdk/
 .zed/.runtime/
+
+# Node tooling
+node_modules/

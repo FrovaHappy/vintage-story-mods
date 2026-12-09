@@ -763,7 +763,7 @@ public sealed class SeraphQoLConfigTests
         var original = new AutoLootCompletedPacket
         {
             EntityId = 77,
-            CloseGui = true,
+            HasLeftovers = true,
             Items =
             {
                 new AutoLootedItemPacket
@@ -787,7 +787,7 @@ public sealed class SeraphQoLConfigTests
         AutoLootCompletedPacket restored = RoundTrip(original);
 
         Assert.Equal(77, restored.EntityId);
-        Assert.True(restored.CloseGui);
+        Assert.True(restored.HasLeftovers);
         Assert.Equal(2, restored.Items.Count);
         Assert.Equal(2, restored.Items[0].Quantity);
         Assert.Equal("game:gear-rusty", restored.Items[0].Code);

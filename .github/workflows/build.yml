@@ -85,6 +85,9 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Install Node tooling
+        run: npm ci
+
       - name: Cache Vintage Story reference assemblies
         id: vs-cache
         uses: actions/cache@v4
@@ -126,7 +129,7 @@ jobs:
           test -f "$VINTAGE_STORY/Lib/cairo-sharp.dll"
 
       - name: Run release script tests
-        run: node --test scripts/bump-mods.test.mjs
+        run: npm test
 
       - name: Run unit tests
         run: dotnet test VintageStoryMods.sln -c Release -m:1 -p:VintageStoryDir="$VINTAGE_STORY"

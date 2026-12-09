@@ -17,7 +17,9 @@ public sealed class InventorySortPlannerTests
         bool isLocked = false,
         bool isFavorite = false,
         bool isPerishable = false,
-        double freshnessRatio = 1.0)
+        double freshnessRatio = 1.0,
+        string? mergeKey = null,
+        double temperature = 0)
     {
         return new SortSlotSnapshot(
             SlotIndex: index,
@@ -32,7 +34,9 @@ public sealed class InventorySortPlannerTests
             MaxStackSize: maxStackSize,
             IsPerishable: isPerishable,
             FreshnessRatio: freshnessRatio,
-            OriginalOrder: index);
+            OriginalOrder: index,
+            MergeKey: mergeKey ?? code ?? string.Empty,
+            Temperature: temperature);
     }
 
     [Fact]
@@ -135,6 +139,76 @@ public sealed class InventorySortPlannerTests
 
         Assert.Equal(0, plan.UnplacedBucketCount);
         Assert.Equal(256, plan.Assignments.Sum(a => a.StackSize));
+    }
+
+    [Fact]
+    public void Plan_DoesNotMergeStacksThatShareCodeButHaveDifferentMergeKeys()
+    {
+        var slots = new[]
+        {
+            Slot(0, "game:crate", 2, maxStackSize: 8, name: "Crate", mergeKey: "block:101|type=wood-oak"),
+            Slot(1, "game:crate", 2, maxStackSize: 8, name: "Crate", mergeKey: "block:102|type=wood-pine")
+        };
+
+        SortPlan plan = InventorySortPlanner.BuildPlan(slots, SortOrder.Name, stackPerishables: false, skipFavorites: true);
+
+        Assert.Equal(2, plan.Assignments.Count);
+        Assert.All(plan.Assignments, assignment => Assert.Equal(2, assignment.StackSize));
+        Assert.All(plan.Assignments, assignment => Assert.Single(assignment.Sources));
+        Assert.Equal(
+            new[] { 0, 1 },
+            plan.Assignments.SelectMany(assignment => assignment.Sources).Select(source => source.SourceSlotIndex).Order().ToArray());
+    }
+
+    [Fact]
+    public void Plan_MergesStacksWithIdenticalMergeKeys()
+    {
+        var slots = new[]
+        {
+            Slot(0, "game:crate", 2, maxStackSize: 8, name: "Crate", mergeKey: "block:101|type=wood-oak"),
+            Slot(1, "game:crate", 3, maxStackSize: 8, name: "Crate", mergeKey: "block:101|type=wood-oak")
+        };
+
+        SortPlan plan = InventorySortPlanner.BuildPlan(slots, SortOrder.Name, stackPerishables: false, skipFavorites: true);
+
+        Assert.Equal(2, plan.Assignments.Count);
+        Assert.Equal(5, plan.Assignments[0].StackSize);
+        Assert.Equal(2, plan.Assignments[0].Sources.Count);
+        Assert.Null(plan.Assignments[1].ItemCode);
+    }
+
+    [Fact]
+    public void Plan_PerishablesWithDifferentTemperature_MergeOnlyWhenForceStackingIsEnabled()
+    {
+        var slots = new[]
+        {
+            Slot(0, "game:meal", 1, maxStackSize: 4, name: "Meal", isPerishable: true, freshnessRatio: 0.90, temperature: 80),
+            Slot(1, "game:meal", 1, maxStackSize: 4, name: "Meal", isPerishable: true, freshnessRatio: 0.90, temperature: 5)
+        };
+
+        SortPlan separate = InventorySortPlanner.BuildPlan(slots, SortOrder.Name, stackPerishables: false, skipFavorites: true);
+        Assert.Equal(1, separate.Assignments[0].StackSize);
+        Assert.Equal(1, separate.Assignments[1].StackSize);
+
+        SortPlan merged = InventorySortPlanner.BuildPlan(slots, SortOrder.Name, stackPerishables: true, skipFavorites: true);
+        Assert.Equal(2, merged.Assignments[0].StackSize);
+        Assert.Null(merged.Assignments[1].ItemCode);
+    }
+
+    [Fact]
+    public void Plan_NonPerishablesWithDifferentTemperature_AlwaysMerge()
+    {
+        var slots = new[]
+        {
+            Slot(0, "game:nugget-nativecopper", 3, maxStackSize: 16, name: "Copper nugget", mergeKey: "item:55", temperature: 800),
+            Slot(1, "game:nugget-nativecopper", 2, maxStackSize: 16, name: "Copper nugget", mergeKey: "item:55", temperature: 20)
+        };
+
+        SortPlan plan = InventorySortPlanner.BuildPlan(slots, SortOrder.Name, stackPerishables: false, skipFavorites: true);
+
+        Assert.Equal(5, plan.Assignments[0].StackSize);
+        Assert.Equal(2, plan.Assignments[0].Sources.Count);
+        Assert.Null(plan.Assignments[1].ItemCode);
     }
 
     [Fact]

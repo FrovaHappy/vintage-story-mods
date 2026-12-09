@@ -35,7 +35,7 @@
     <tbody>
       <tr>
         <td style="border: 1px solid #594734; padding: 9px 12px; font-weight: bold; color: #ffffff;">Inventory &amp; Containers</td>
-        <td style="border: 1px solid #594734; padding: 9px 12px; color: #ffffff;">Title-bar buttons to <strong>Compact &amp; Sort</strong> (scroll mouse wheel over the button to cycle Category / Name / Code / Count), <strong>Quick Store</strong> into open containers, <strong>Store Nearby</strong> (<code style="background-color: #221a13; color: #ffffff; padding: 1px 4px;">Shift+G</code>, respects land claims), <strong>Favorites</strong> and <strong>Locked Slots</strong> (with diagonal-hatch feedback on inactive slots while selecting), optional <strong>Force-Stack Perishables</strong>, and matching item slot highlights. If a lowered stack size or a reshape would need more free slots than the inventory has, sorting is cancelled safely instead of deleting items. Ruined, collapsed and other retrieve-only containers are blocked from sorting by default; the server setting <em>Allow sorting ruined containers</em> re-enables it for admins who want it.</td>
+        <td style="border: 1px solid #594734; padding: 9px 12px; color: #ffffff;">Title-bar buttons to <strong>Compact &amp; Sort</strong> (scroll mouse wheel over the button to cycle Category / Name / Code / Count), <strong>Quick Store</strong> into open containers, <strong>Store Nearby</strong> (<code style="background-color: #221a13; color: #ffffff; padding: 1px 4px;">Shift+G</code>, respects land claims), <strong>Favorites</strong> and <strong>Locked Slots</strong> (with diagonal-hatch feedback on inactive slots while selecting), optional <strong>Force-Stack Perishables</strong>, and matching item slot highlights. Stacks only collapse when they share the same item variant, durability and attributes, so differently typed crates and worn tools stay separate; metal items such as nuggets, ingots, plates and tool heads at different temperatures merge and average their heat, while crucibles stay unstacked. If a lowered stack size or a reshape would need more free slots than the inventory has, sorting is cancelled safely instead of deleting items. Ruined, collapsed and other retrieve-only containers are blocked from sorting by default; the server setting <em>Allow sorting ruined containers</em> re-enables it for admins who want it.</td>
       </tr>
       <tr>
         <td style="border: 1px solid #594734; padding: 9px 12px; font-weight: bold; color: #ffffff;">Alloy Calculator</td>
@@ -51,7 +51,7 @@
       </tr>
       <tr>
         <td style="border: 1px solid #594734; padding: 9px 12px; font-weight: bold; color: #ffffff;">Slot Status Indicators</td>
-        <td style="border: 1px solid #594734; padding: 9px 12px; color: #ffffff;">Status indicators on inventory slots: full-slot background fill behind items for food freshness (sage green to amber/red, pulsing when spoiling), liquid levels (water blue), crucible molten metal, meal servings, preparation progress, clothing condition, tool/weapon/armor durability (replacing the vanilla durability bar), and night-vision temporal fuel.</td>
+        <td style="border: 1px solid #594734; padding: 9px 12px; color: #ffffff;">Status indicators on inventory slots: full-slot background fill behind items for food freshness (sage green to amber/red, pulsing when spoiling), liquid levels (water blue), crucible molten metal, meal servings, preparation progress, clothing condition, tool/weapon/armor durability (replacing the vanilla durability bar, including a completely filled green fill for brand-new items), and night-vision temporal fuel.</td>
       </tr>
       <tr>
         <td style="border: 1px solid #594734; padding: 9px 12px; font-weight: bold; color: #ffffff;">Exploration &amp; Tracking</td>
@@ -75,7 +75,7 @@
       </tr>
       <tr>
         <td style="border: 1px solid #594734; padding: 9px 12px; font-weight: bold; color: #ffffff;">Server AutoLoot</td>
-        <td style="border: 1px solid #594734; padding: 9px 12px; color: #ffffff;">Optional, server-authoritative harvest looting: interacting with a carcass moves its loot into your backpack and hotbar without client timers or dialog automation. When the carcass is emptied, its contents dialog closes automatically; leftover items keep the dialog open. Supports maximum distance, optional sneak requirement, player-corpse protection, wildcard blacklist, and locked-slot awareness. Automatically disabled while <em>AutoLootReforged</em> is installed to prevent double looting.</td>
+        <td style="border: 1px solid #594734; padding: 9px 12px; color: #ffffff;">Optional, server-authoritative harvest looting: interacting with a carcass moves its loot into your backpack and hotbar without client timers or dialog automation. Empty carcasses close cleanly even when they hold no loot, and the contents dialog never flashes open and closed when AutoLoot empties it; leftover items open the dialog. Supports maximum distance, optional sneak requirement, player-corpse protection, wildcard blacklist, and locked-slot awareness. Automatically disabled while <em>AutoLootReforged</em> is installed to prevent double looting.</td>
       </tr>
       <tr>
         <td style="border: 1px solid #594734; padding: 9px 12px; font-weight: bold; color: #ffffff;">Compass HUD</td>

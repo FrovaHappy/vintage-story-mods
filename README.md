@@ -27,6 +27,8 @@ vintage-story-mods/
 │       ├── Utils.csproj
 │       └── src/Debug/ModDebug.cs
 ├── scripts/
+│   ├── bump-mods.mjs               # Bump SemVer, tags y changelogs congelados
+│   ├── publish-moddb.mjs           # Publicación de releases y descripción a ModDB
 │   └── package-mods.ps1            # Compilación, empaquetado (.zip) y despliegue aislado
 ├── mods/
 │   ├── comerciantes/               # Traders Overhaul (tradersoverhaul)
@@ -34,13 +36,13 @@ vintage-story-mods/
 │   │   ├── modinfo.json
 │   │   ├── balance.md              # Referencia numérica de economía y saturación
 │   │   ├── assets/tradersoverhaul/ # Config, ConfigLib e i18n (en, es-es, es-419, ru)
-│   │   ├── publisher/              # description.html, metadata.md, images/, screenshots/
+│   │   ├── publisher/              # description.html, metadata.md, moddb.json, images/, screenshots/
 │   │   └── src/
 │   └── seraph-qol/                 # Seraph QoL (seraphqol)
 │       ├── SeraphQoL.csproj
 │       ├── modinfo.json
 │       ├── assets/seraphqol/       # ConfigLib, shaders, iconos SVG e i18n (en, es-es, es-419, ru)
-│       ├── publisher/              # description.html, metadata.md, images/, screenshots/
+│       ├── publisher/              # description.html, metadata.md, moddb.json, images/, screenshots/
 │       └── src/
 └── tests/
     ├── SystemUI.Tests/
@@ -74,7 +76,10 @@ vintage-story-mods/
    ```pwsh
    dotnet test VintageStoryMods.sln --no-restore -m:1
    pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly
+   npm ci
+   npm test
    ```
+   La publicación a ModDB se hace con el workflow manual **Publish to ModDB** (o localmente con `scripts/publish-moddb.mjs`). Requiere el secret `VSMODDB_COOKIE`; ver [`docs/mod-publisher-guide.md`](docs/mod-publisher-guide.md#4-publicación-automática-a-moddb-github-actions).
 4. **Herramientas de Inspección recomendadas**:
    - [ILSpy](https://github.com/icsharpcode/ILSpy) o [JetBrains dotPeek](https://www.jetbrains.com/decompiler/) para analizar `VintagestoryAPI.dll`, `VintagestoryLib.dll` y `VSEssentials.dll`.
 5. **Depuración en juego de SeraphQoL**:

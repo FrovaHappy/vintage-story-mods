@@ -1,0 +1,16 @@
+{
+  "name": "vintage-story-mods",
+  "private": true,
+  "type": "module",
+  "description": "Release tooling for the Vintage Story mods monorepo.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test scripts/bump-mods.test.mjs scripts/publish-moddb.test.mjs",
+    "publish:moddb": "node scripts/publish-moddb.mjs"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0"
+  }
+}

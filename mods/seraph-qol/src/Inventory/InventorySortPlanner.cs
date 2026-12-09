@@ -14,6 +14,8 @@ public static class InventorySortPlanner
         public required string Category { get; init; }
         public required int MaxStackSize { get; init; }
         public required bool IsPerishable { get; init; }
+        public required string MergeKey { get; init; }
+        public double Temperature { get; init; }
         public int StackSize { get; set; }
         public double FreshnessRatio { get; set; }
         public List<(int SourceSlotIndex, int Quantity)> Sources { get; } = new();
@@ -25,6 +27,11 @@ public static class InventorySortPlanner
                 return false;
             }
 
+            if (!string.Equals(MergeKey, candidate.MergeKey, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
             if (StackSize >= MaxStackSize)
             {
                 return false;
@@ -32,7 +39,8 @@ public static class InventorySortPlanner
 
             if (IsPerishable && !stackPerishables)
             {
-                return Math.Abs(FreshnessRatio - candidate.FreshnessRatio) <= 0.01;
+                return Math.Abs(FreshnessRatio - candidate.FreshnessRatio) <= 0.01
+                    && Math.Abs(Temperature - candidate.Temperature) <= 0.01;
             }
 
             return true;
@@ -140,6 +148,8 @@ public static class InventorySortPlanner
                 Category = slot.Category,
                 MaxStackSize = maxStack,
                 IsPerishable = slot.IsPerishable,
+                MergeKey = slot.MergeKey,
+                Temperature = slot.Temperature,
                 StackSize = take,
                 FreshnessRatio = slot.FreshnessRatio
             };

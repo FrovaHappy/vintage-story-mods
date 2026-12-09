@@ -51,6 +51,14 @@ public static class SeraphQoLCommonPatches
         mod.OnHeldBagGetOrCreateSlots(bagstack, targetSlots, parentinv, world);
     }
 
+    [HarmonyPrefix]
+    [HarmonyPatch(typeof(EntityBehaviorHarvestable), nameof(EntityBehaviorHarvestable.OnInteract))]
+    public static bool PrefixHarvestableInteract(EntityBehaviorHarvestable __instance, EntityAgent byEntity)
+    {
+        if (__instance.entity?.World?.Side != EnumAppSide.Client) return true;
+        return ClientInstance?.ShouldSuppressCreatureContents(__instance, byEntity) != true;
+    }
+
     [HarmonyPostfix]
     [HarmonyPatch(typeof(EntityBehaviorHarvestable), nameof(EntityBehaviorHarvestable.OnInteract))]
     public static void PostfixHarvestableInteract(EntityBehaviorHarvestable __instance, EntityAgent byEntity)

@@ -22,6 +22,7 @@ public sealed class ProjectileTrackerServer
     private readonly ProjectileTrackerState _state = new();
 
     private long _tickListenerId;
+    private bool _started;
 
     public ProjectileTrackerServer(
         ICoreServerAPI sapi,
@@ -35,6 +36,9 @@ public sealed class ProjectileTrackerServer
 
     public void Start()
     {
+        if (_started) return;
+
+        _started = true;
         _sapi.Event.OnEntitySpawn += OnEntitySpawn;
         _sapi.Event.OnEntityLoaded += OnEntityLoaded;
         _sapi.Event.OnEntityDespawn += OnEntityDespawn;
@@ -43,6 +47,14 @@ public sealed class ProjectileTrackerServer
 
     public void Dispose()
     {
+        if (_started)
+        {
+            _started = false;
+            _sapi.Event.OnEntitySpawn -= OnEntitySpawn;
+            _sapi.Event.OnEntityLoaded -= OnEntityLoaded;
+            _sapi.Event.OnEntityDespawn -= OnEntityDespawn;
+        }
+
         if (_tickListenerId != 0)
         {
             _sapi.Event.UnregisterGameTickListener(_tickListenerId);

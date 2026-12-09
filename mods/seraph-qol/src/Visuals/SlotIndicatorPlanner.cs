@@ -99,7 +99,7 @@ public static class SlotIndicatorPlanner
             return new SlotIndicatorResult(SlotIndicatorKind.Freshness, clamped, false, clamped <= 0.30f);
         }
 
-        if (options.ShowDurability && input.DurabilityRatioRemaining is float dur && dur < 0.999f)
+        if (options.ShowDurability && input.DurabilityRatioRemaining is float dur)
         {
             float clamped = Math.Clamp(dur, 0f, 1f);
             return new SlotIndicatorResult(SlotIndicatorKind.Durability, clamped, false, clamped <= 0.20f);

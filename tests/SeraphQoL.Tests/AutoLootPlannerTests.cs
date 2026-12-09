@@ -1,3 +1,4 @@
+using SeraphQoL.Config;
 using SeraphQoL.Loot;
 using Xunit;
 
@@ -162,5 +163,27 @@ public sealed class AutoLootPlannerTests
 
         Assert.False(plan.ShouldLoot);
         Assert.Equal(AutoLootReason.Empty, plan.Reason);
+    }
+
+    [Fact]
+    public void FromPolicy_CopiesAutoLootSettingsAndBlacklist()
+    {
+        var policy = new EffectiveServerPolicy(
+            false, 1, 1, 1, 1, 1, 1, 1, false, false, false,
+            new HashSet<string>(), new HashSet<string>(), false, false, 0, false,
+            new HashSet<string>(), new HashSet<string>(),
+            EnableAutoLoot: true,
+            AutoLootRequireSneak: true,
+            AutoLootSkipPlayerCorpses: false,
+            AutoLootMaxDistance: 9,
+            AutoLootBlacklist: new HashSet<string>(["Game:gear-*"], StringComparer.OrdinalIgnoreCase));
+
+        AutoLootOptions options = AutoLootPlanner.FromPolicy(policy);
+
+        Assert.True(options.Enabled);
+        Assert.True(options.RequireSneak);
+        Assert.False(options.SkipPlayerCorpses);
+        Assert.Equal(9.0, options.MaxDistance);
+        Assert.True(options.Blacklist.Contains("game:gear-*"));
     }
 }

@@ -13,7 +13,9 @@ public sealed record SortSlotSnapshot(
     int MaxStackSize,
     bool IsPerishable,
     double FreshnessRatio,
-    int OriginalOrder)
+    int OriginalOrder,
+    string MergeKey = "",
+    double Temperature = 0)
 {
     public bool IsEmpty => string.IsNullOrEmpty(ItemCode) || StackSize <= 0;
 }

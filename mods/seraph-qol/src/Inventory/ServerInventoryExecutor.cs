@@ -60,6 +60,9 @@ public sealed class ServerInventoryExecutor
                 isProtected[i] = !isSortable || isLocked || (packet.SkipFavoritesWhenSorting && isFavorite);
 
                 double freshness = ExtractFreshnessRatio(player.Entity.World, stack, out bool isPerishable);
+                double temperature = isPerishable && stack != null
+                    ? stack.Collectible.GetTemperature(player.Entity.World, stack)
+                    : 0;
                 string code = stack?.Collectible?.Code?.ToString() ?? string.Empty;
                 string displayName = stack != null ? stack.GetName() : string.Empty;
                 string category = stack?.Collectible?.GetType().Name ?? "general";
@@ -77,7 +80,9 @@ public sealed class ServerInventoryExecutor
                     MaxStackSize: stack?.Collectible?.MaxStackSize ?? 64,
                     IsPerishable: isPerishable,
                     FreshnessRatio: freshness,
-                    OriginalOrder: i));
+                    OriginalOrder: i,
+                    MergeKey: BuildMergeKey(stack, isPerishable),
+                    Temperature: temperature));
             }
 
             SortOrder order = Enum.IsDefined(typeof(SortOrder), packet.SortOrder)
@@ -362,7 +367,8 @@ public sealed class ServerInventoryExecutor
                 MaxStackSize: stack?.Collectible?.MaxStackSize ?? 64,
                 IsPerishable: false,
                 FreshnessRatio: 1.0,
-                OriginalOrder: i));
+                OriginalOrder: i,
+                MergeKey: BuildMergeKey(stack, isPerishable: false)));
         }
 
         IReadOnlyList<int> eligibleIndices = QuickStorePlanner.FindEligibleSourceIndices(
@@ -580,6 +586,7 @@ public sealed class ServerInventoryExecutor
                 if (part == null || qty <= 0) continue;
 
                 BlendPerishableState(world, template, part, qty);
+                BlendTemperature(world, template, part, qty);
                 template.StackSize += qty;
             }
 
@@ -619,6 +626,7 @@ public sealed class ServerInventoryExecutor
         if (moveQty <= 0) return;
 
         BlendPerishableState(world, dest.Itemstack, source.Itemstack, moveQty);
+        BlendTemperature(world, dest.Itemstack, source.Itemstack, moveQty);
 
         dest.Itemstack.StackSize += moveQty;
         source.TakeOut(moveQty);
@@ -639,6 +647,22 @@ public sealed class ServerInventoryExecutor
         float blendedHours = ((destState.TransitionedHours * destQty) + (addState.TransitionedHours * addedQty)) / totalQty;
         destStack.Collectible?.SetTransitionState(destStack, EnumTransitionType.Perish, blendedHours);
     }
+
+    private static void BlendTemperature(IWorldAccessor world, ItemStack destStack, ItemStack addedStack, int addedQty)
+    {
+        if (destStack.Collectible == null) return;
+        bool destHasTemperature = HasStoredTemperature(destStack);
+        bool addedHasTemperature = HasStoredTemperature(addedStack);
+        if (!destHasTemperature && !addedHasTemperature) return;
+
+        float destTemperature = destStack.Collectible.GetTemperature(world, destStack);
+        float addedTemperature = addedStack.Collectible?.GetTemperature(world, addedStack) ?? destTemperature;
+        float blended = ItemTemperatureBlend.Average(destTemperature, destStack.StackSize, addedTemperature, addedQty);
+        destStack.Collectible.SetTemperature(world, destStack, blended, false);
+    }
+
+    private static bool HasStoredTemperature(ItemStack stack) =>
+        stack.Attributes?.HasAttribute("temperature") == true;
 
     private static double ExtractFreshnessRatio(IWorldAccessor world, ItemStack? stack, out bool isPerishable)
     {
@@ -664,6 +688,24 @@ public sealed class ServerInventoryExecutor
         a.Collectible?.Code != null
         && b.Collectible?.Code != null
         && a.Collectible.Code.Equals(b.Collectible.Code);
+
+    private static string BuildMergeKey(ItemStack? stack, bool isPerishable)
+    {
+        if (stack?.Collectible == null)
+        {
+            return string.Empty;
+        }
+
+        string stackClass = stack.Class == EnumItemClass.Block ? "block" : "item";
+        int remainingDurability = isPerishable ? 0 : stack.Collectible.GetRemainingDurability(stack);
+
+        return ItemMergeIdentity.Build(
+            stackClass,
+            stack.Collectible.Id,
+            stack.Attributes,
+            remainingDurability,
+            isPerishable);
+    }
 
     public AlloyScanResultPacket HandleAlloyScan(
         IServerPlayer player,

@@ -1,0 +1,86 @@
+name: Publish to ModDB
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. seraphqol-v0.5.4)'
+        required: true
+        type: string
+      update_description:
+        description: 'Replace the ModDB description with publisher/description.html'
+        required: true
+        type: boolean
+        default: true
+      allow_dev:
+        description: 'Allow publishing a -dev.N version'
+        required: true
+        type: boolean
+        default: false
+
+concurrency:
+  group: publish-moddb-${{ github.event.inputs.tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish ${{ github.event.inputs.tag }} to Vintage Story ModDB
+    runs-on: ubuntu-latest
+    environment: release
+
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Node tooling
+        run: npm ci
+
+      - name: Run publisher tests
+        run: npm test
+
+      - name: Download release notes and zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh release view "${{ github.event.inputs.tag }}" --json body -q .body > /tmp/moddb-changelog.md
+          gh release download "${{ github.event.inputs.tag }}" --pattern "*.zip" --dir dist --clobber
+
+      - name: Publish to ModDB
+        env:
+          VSMODDB_COOKIE: ${{ secrets.VSMODDB_COOKIE }}
+        run: |
+          set -euo pipefail
+          EXTRA_ARGS=()
+          if [ "${{ github.event.inputs.update_description }}" != "true" ]; then
+            EXTRA_ARGS+=("--no-description")
+          fi
+          if [ "${{ github.event.inputs.allow_dev }}" = "true" ]; then
+            EXTRA_ARGS+=("--allow-dev")
+          fi
+
+          node scripts/publish-moddb.mjs \
+            --tag "${{ github.event.inputs.tag }}" \
+            --file-dir dist \
+            --notes /tmp/moddb-changelog.md \
+            --summary /tmp/moddb-publish.json \
+            "${EXTRA_ARGS[@]}"
+
+      - name: Upload publish summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: moddb-publish-${{ github.event.inputs.tag }}
+          path: /tmp/moddb-publish.json
+          if-no-files-found: ignore

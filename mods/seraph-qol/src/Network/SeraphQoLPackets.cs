@@ -367,5 +367,5 @@ public sealed class AutoLootCompletedPacket
 {
     [ProtoMember(1)] public long EntityId { get; set; }
     [ProtoMember(2)] public List<AutoLootedItemPacket> Items { get; set; } = new();
-    [ProtoMember(3)] public bool CloseGui { get; set; }
+    [ProtoMember(3)] public bool HasLeftovers { get; set; }
 }

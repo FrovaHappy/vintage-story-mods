@@ -13,7 +13,7 @@ Flujo y reglas obligatorias para mods en este monorepo (`VintageStoryMods.sln`).
 - **`seraphui` legado**: si sigue instalado, cada mod emite un warning de consola indicando que ya no es requerido y debe eliminarse. No borrar nada automáticamente.
 - **Tests (xUnit)**: `tests/{SystemUI,Utils,Comerciantes,SeraphQoL}.Tests`.
 - **Config**: solo archivos `.json` en `ModConfig/` (`LoadModConfig`/`StoreModConfig`) + `assets/<modid>/config/configlib-patches.json`. Sin comandos de chat ni overrides `/worldconfig`. Toda opción vive en su clase `*Config`; si es editable en UI, tiene handler en `ApplySetting`.
-- **Publicación**: `mods/<mod>/publisher/` (`description.html`, `metadata.md`, `images/`, `screenshots/`) según [`docs/mod-publisher-guide.md`](docs/mod-publisher-guide.md). El `.csproj` enlaza `publisher\images\modicon.png` como `<Link>modicon.png</Link>` y `modinfo.json` declara `"iconPath": "modicon.png"`.
+- **Publicación**: `mods/<mod>/publisher/` (`description.html`, `metadata.md`, `images/`, `screenshots/`, `moddb.json` con `gameVersions`) según [`docs/mod-publisher-guide.md`](docs/mod-publisher-guide.md). El `.csproj` enlaza `publisher\images\modicon.png` como `<Link>modicon.png</Link>` y `modinfo.json` declara `"iconPath": "modicon.png"`. La subida a ModDB se automatiza con `scripts/publish-moddb.mjs` y el workflow manual `Publish to ModDB` (requiere el secret `VSMODDB_COOKIE`).
 - **Verificación**:
   - `dotnet test VintageStoryMods.sln --no-restore -m:1`
   - `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly`
@@ -117,6 +117,7 @@ Formato [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) + SemVer,
   Formato: `- **<Short title> (`<Component>`)**: <one-sentence description>.`
   Ejemplo: `- **Inventory selector hatching (`InventoryButtonsComposer`)**: Warm brown diagonal hatch on inactive slots while Favorite or Lock mode is active.`
 - Registrar la entrada en cada mod afectado ante features, mejoras visibles, balance, config o fixes relevantes. En Verify, `unreleased.md` debe acompañar las actualizaciones de `description.html` y `metadata.md`.
+- **Bug reportado por un usuario**: al ver un bug, crash o excepción reportado por un usuario (p. ej. en un comentario del mod), registrarlo en el `unreleased.md` del mod afectado **mencionando al usuario** (p. ej. `reported by @user`), aunque el fix aún no esté implementado; la mención se conserva al mover la entrada a `v{VERSION}.md`. Si el análisis queda abierto, abrir además el ODD correspondiente (§2).
 
 ### Recomendación de versión (solo en chat)
 

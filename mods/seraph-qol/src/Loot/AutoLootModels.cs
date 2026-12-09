@@ -30,6 +30,12 @@ public sealed record AutoLootPlan(bool ShouldLoot, IReadOnlyList<int> SlotIndice
 }
 
 /// <summary>
+/// Outcome of one auto-loot attempt. <see cref="Applied"/> is true when the planner
+/// allowed looting, so the client may have suppressed the carcass dialog.
+/// </summary>
+public readonly record struct AutoLootAttempt(bool Applied, IReadOnlyList<AutoLootedStack> Looted);
+
+/// <summary>
 /// One stack that was actually moved from a harvestable inventory into the player.
 /// </summary>
 public readonly record struct AutoLootedStack(ItemIdentity Item, int Quantity);

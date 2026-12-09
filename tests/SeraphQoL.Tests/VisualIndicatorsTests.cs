@@ -76,6 +76,59 @@ public sealed class VisualIndicatorsTests
     }
 
     [Fact]
+    public void SlotIndicatorPlanner_ShowsFullDurabilityForBrandNewItems()
+    {
+        var opts = new SlotIndicatorOptions();
+
+        SlotIndicatorResult brandNew = SlotIndicatorPlanner.Evaluate(
+            new SlotIndicatorInput(
+                HasItem: true,
+                PerishRatioRemaining: null,
+                DurabilityRatioRemaining: 1.0f,
+                PreparationProgress: null,
+                LiquidFillRatio: null,
+                CrucibleFillRatio: null,
+                CrucibleIsMolten: false,
+                FoodContainerFillRatio: null,
+                NightVisionFuelRatio: null),
+            opts);
+
+        Assert.Equal(SlotIndicatorKind.Durability, brandNew.Kind);
+        Assert.Equal(1.0f, brandNew.FillRatio, 3);
+        Assert.False(brandNew.IsUrgent);
+
+        SlotIndicatorResult nearFull = SlotIndicatorPlanner.Evaluate(
+            new SlotIndicatorInput(
+                HasItem: true,
+                PerishRatioRemaining: null,
+                DurabilityRatioRemaining: 0.999f,
+                PreparationProgress: null,
+                LiquidFillRatio: null,
+                CrucibleFillRatio: null,
+                CrucibleIsMolten: false,
+                FoodContainerFillRatio: null,
+                NightVisionFuelRatio: null),
+            opts);
+
+        Assert.Equal(SlotIndicatorKind.Durability, nearFull.Kind);
+
+        SlotIndicatorResult hidden = SlotIndicatorPlanner.Evaluate(
+            new SlotIndicatorInput(
+                HasItem: true,
+                PerishRatioRemaining: null,
+                DurabilityRatioRemaining: 1.0f,
+                PreparationProgress: null,
+                LiquidFillRatio: null,
+                CrucibleFillRatio: null,
+                CrucibleIsMolten: false,
+                FoodContainerFillRatio: null,
+                NightVisionFuelRatio: null),
+            opts with { ShowDurability = false });
+
+        Assert.Equal(SlotIndicatorKind.None, hidden.Kind);
+    }
+
+    [Fact]
     public void SlotIndicatorPlanner_ComputePerishRatio_CalculatesFreshnessAccurately()
     {
         // 1. Alimento fresco con 10 dias totales (240h) y 180h restantes -> 75%

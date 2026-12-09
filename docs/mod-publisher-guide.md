@@ -83,3 +83,51 @@ Todo mod debe tener completos y revisados los siguientes campos antes de publica
    - No implementar comandos personalizados de chat (usar atajos reconfigurables en Controles del juego y ConfigLib / `.json`).
 5. **Empaquetado y prueba aislada**:
    - Compilar en `Release` y verificar el contenido del `.zip` con `scripts/package-mods.ps1` (incluyendo prueba aislada con `-IsolateMods` antes de publicar una nueva versión).
+
+---
+
+## 4. Publicación automática a ModDB (GitHub Actions)
+
+ModDB no ofrece una API de escritura oficial (el endpoint `PUT /api/v2/mods/{id}/releases/new` responde `400 Not implemented`). La publicación se hace con `scripts/publish-moddb.mjs`, que reutiliza el formulario web autenticado con la cookie de sesión `vs_websessionkey`.
+
+### 4.1. Flujo de publicación
+
+1. Ejecutar el workflow **Build and Release** con el bump deseado para `tradersoverhaul` y/o `seraphqol`. Ese workflow crea el commit, el tag (`<modid>-v<version>`), el `.zip` en `dist/` y el GitHub Release con su changelog.
+2. Ejecutar el workflow **Publish to ModDB** con el tag generado (por ejemplo `seraphqol-v0.5.4`). El workflow descarga el `.zip` y las notas del GitHub Release, actualiza la descripción de ModDB con `publisher/description.html` y sube la release con el `.zip`, el changelog y las versiones de juego configuradas.
+
+El workflow es manual y separado del build para poder reintentarlo sin volver a hacer bump ni crear otro release. Los `.zip` subidos a ModDB son inmutables: para corregir una release hay que retirarla desde el sitio y publicar una versión nueva.
+
+### 4.2. Secret `VSMODDB_COOKIE`
+
+- **Valor**: la cookie `vs_websessionkey` de una sesión iniciada en `mods.vintagestory.at`, ya sea el valor suelto o el header completo (`vs_websessionkey=...`). Para obtenerla: iniciar sesión en el sitio, abrir las herramientas de desarrollo del navegador → *Application/Storage → Cookies → `https://mods.vintagestory.at`* y copiar el valor de `vs_websessionkey`.
+- **Renovación**: el login de ModDB usa reCAPTCHA, por lo que no se puede automatizar de cero. La cookie caduca aproximadamente cada dos semanas; cuando el workflow falle con `The ModDB session has expired`, iniciar sesión de nuevo y reemplazar el secret.
+- **Seguridad**: tratarla como una contraseña. Configurarla en *Settings → Environments → `release` → Environment secrets* (o en repository secrets) y nunca commitearla.
+- El script también acepta la variable local `VSMODDB_COOKIE` para pruebas manuales.
+
+### 4.3. `publisher/moddb.json`
+
+Cada mod declara las versiones de juego compatibles que se marcarán en ModDB:
+
+```json
+{
+  "gameVersions": ["1.22.0", "1.22.1", "1.22.7", "1.23.0-pre.1", "1.23.0-pre.2"]
+}
+```
+
+- Debe ser un subconjunto exacto de las versiones que ofrece el formulario de ModDB. Si alguna no existe, el script falla e imprime las opciones válidas.
+- Actualizar este archivo cuando salga una versión nueva de Vintage Story que el mod soporte.
+
+### 4.4. Uso local y verificación
+
+```powershell
+npm ci
+$env:VSMODDB_COOKIE = "<valor de vs_websessionkey>"
+node scripts/publish-moddb.mjs --tag seraphqol-v0.5.4 --dry-run
+```
+
+- `--dry-run` valida el mod, el `.zip`, el changelog y las versiones sin autenticarse ni subir nada.
+- Sin `--dry-run` publica de verdad (release + descripción).
+- `--no-description` sube solo la release y deja la ficha de ModDB intacta.
+- `--allow-dev` permite publicar una versión `-dev.N` (por defecto se rechaza).
+- Si la versión ya existe en ModDB, el script aborta antes de subir para no duplicarla.
+- Tests del publicador: `npm test` (incluye `scripts/publish-moddb.test.mjs`).

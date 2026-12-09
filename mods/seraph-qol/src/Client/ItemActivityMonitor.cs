@@ -51,6 +51,7 @@ public sealed class ItemActivityMonitor
     private readonly List<RecentPickup> _recentDeltaPickups = new();
     private readonly List<RecentPickup> _recentDrops = new();
 
+    private bool _ledgerActive;
     private bool _initialized;
     private bool _inventorySetChanged;
     private bool _hasScanned;
@@ -81,14 +82,23 @@ public sealed class ItemActivityMonitor
 
     public void Initialize()
     {
-        Reset();
-        if (!_config.ItemActivityNotifierEnabled)
+        switch (ItemActivityActivationGate.Decide(_config.ItemActivityNotifierEnabled, _ledgerActive))
         {
-            return;
-        }
+            case ItemActivityActivation.AlreadyActive:
+            case ItemActivityActivation.StayInactive:
+                return;
 
-        _worldLedger.ItemPickedUp += OnWorldItemPickedUp;
-        _worldLedger.Start();
+            case ItemActivityActivation.Deactivate:
+                Reset();
+                return;
+
+            case ItemActivityActivation.Activate:
+                Reset();
+                _ledgerActive = true;
+                _worldLedger.ItemPickedUp += OnWorldItemPickedUp;
+                _worldLedger.Start();
+                return;
+        }
     }
 
     public ItemActivityMonitorPerfSnapshot GetPerfSnapshot()
@@ -105,6 +115,7 @@ public sealed class ItemActivityMonitor
 
     public void Reset()
     {
+        _ledgerActive = false;
         _worldLedger.ItemPickedUp -= OnWorldItemPickedUp;
         _worldLedger.Stop();
         _recentDirectPickups.Clear();

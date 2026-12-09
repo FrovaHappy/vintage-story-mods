@@ -1,6 +1,6 @@
 # Índice de tareas ODD
 
-- **Última actualización:** 2026-12-08
+- **Última actualización:** 2026-12-09
 - **Convención:** P0 = regresión activa; P1 = base transversal; P2 = reemplazo estructural; P3 = feature pendiente; P4 = cierre visual (sin tareas activas); P5 = cierre documental.
 - **Regla:** cada tarea pendiente vive en su ODD. Los ODD cerrados y no relacionados se conservan en `archive/`.
 
@@ -100,6 +100,9 @@ Los ODD cerrados y no relacionados con los casos abiertos se movieron a [`archiv
 
 - `compass-hud.md` (cerrado: prueba visual confirmada por el usuario)
 - `seraphqol-inventory-and-particle-bugfixes.md` (cerrado: shift-click, refill y tope de partículas de 1,5 bloques verificados en juego)
+- `entity-loaded-crash-and-slot-indicator.md` (cerrado: crash de multijugador e indicador de ítem nuevo confirmados en juego; reportado por `@Roflnomish` e `@Insufficnt`)
+- `sort-preserve-item-variants.md` (cerrado: variantes de cajas, durabilidad de herramientas y promedio de temperatura de metales confirmados en juego)
+- `autoloot-empty-corpse-close-and-camera.md` (cerrado: cierre de cuerpos vacíos y ausencia de sacudida de cámara confirmados en juego)
 - `mod-publisher-and-icons.md`
 - `price-config-and-saturation-tighten.md`
 - `remove-all-custom-commands.md`
