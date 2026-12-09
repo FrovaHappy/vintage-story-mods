@@ -111,11 +111,11 @@ ModDB no ofrece una API de escritura oficial (el endpoint `PUT /api/v2/mods/{id}
 ### 4.1. Flujo de publicación
 
 1. Ejecutar el workflow **Build and Release** con el bump deseado para `tradersoverhaul` y/o `seraphqol`. Ese workflow crea el commit, el tag (`<modid>-v<version>`), el `.zip` en `dist/` y el GitHub Release con su changelog.
-2. Ejecutar el workflow **Publish to ModDB**, elegir el **mod** y el **tag** desde los desplegables (no hace falta escribir nada). El workflow descarga el `.zip` y las notas del GitHub Release, actualiza la descripción de ModDB con el `publisher/description.html` **actual** de la rama por defecto y sube la release con el `.zip`, el changelog y las versiones de juego configuradas en `publisher/moddb.json`.
+2. Ejecutar el workflow **Publish to ModDB** y elegir el **tag** desde el desplegable (no hace falta escribir nada). El nombre del tag ya indica el mod y la versión, por ejemplo `seraphqol-v0.5.4`. El workflow descarga el `.zip` y las notas del GitHub Release, actualiza la descripción de ModDB con el `publisher/description.html` **actual** de la rama por defecto y sube la release con el `.zip`, el changelog y las versiones de juego configuradas en `publisher/moddb.json`.
 
 Así, aunque publiques un tag antiguo, la ficha usa siempre la descripción y las versiones de juego más recientes del repo.
 
-El desplegable de tags se regenera automáticamente en cada release (`scripts/update-publish-options.mjs`) y conserva los últimos 10 tags por mod. El desplegable de mod valida que el tag elegido pertenezca al mod seleccionado.
+El desplegable de tags se regenera automáticamente al empujar un tag (`Refresh ModDB publish options`) y también dentro de cada release de `Build and Release`. Conserva los últimos 10 tags por mod, ordenados del más nuevo al más viejo.
 
 El workflow es manual y separado del build para poder reintentarlo sin volver a hacer bump ni crear otro release. Los `.zip` subidos a ModDB son inmutables: para corregir una release hay que retirarla desde el sitio y publicar una versión nueva.
 
@@ -156,10 +156,17 @@ node scripts/publish-moddb.mjs --tag seraphqol-v0.5.4 --dry-run
 
 ### 4.5. Regenerar los desplegables manualmente
 
-Si agregás o borrás tags fuera del workflow de release, actualizá las opciones del workflow con:
+El desplegable de tags es una lista estática dentro del workflow, porque GitHub no permite leer tags en tiempo de ejecución. Se actualiza de dos formas:
+
+- Automáticamente al empujar un tag (`Refresh ModDB publish options`).
+- Dentro de `Build and Release`, antes de crear el commit del release.
+
+Si agregás o borrás tags sin usar esos workflows, o si un tag nuevo no aparece, ejecutá **Refresh ModDB publish options** desde Actions o, en local:
 
 ```powershell
 node scripts/update-publish-options.mjs
 ```
 
-El script lee `git tag`, se queda con los últimos 10 tags de cada mod y reescribe únicamente el bloque entre `# BEGIN MODDB_PUBLISH_TAGS` y `# END MODDB_PUBLISH_TAGS` en `.github/workflows/publish-moddb.yml`. En el release normal este paso corre solo dentro de `Build and Release`.
+El script lee `git tag`, se queda con los últimos 10 tags de cada mod, ordena por versión y reescribe únicamente el bloque entre `# BEGIN MODDB_PUBLISH_TAGS` y `# END MODDB_PUBLISH_TAGS` en `.github/workflows/publish-moddb.yml`.
+
+> **PAT_TOKEN**: tanto `Build and Release` como `Refresh ModDB publish options` commitean cambios en `.github/workflows/publish-moddb.yml`. El token debe tener los scopes `repo` y `workflow`; si falta `workflow`, el push falla con un error de permisos.

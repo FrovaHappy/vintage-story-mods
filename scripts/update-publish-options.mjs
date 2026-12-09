@@ -65,7 +65,7 @@ export function collectPublishTags({ existingTags = [], manifestTags = [], limit
   if (missing.length) {
     throw new Error(
       `PUBLISH_MOD_ORDER is missing configured mods: ${missing.join(", ")}. ` +
-        "Add them to the array and to the `mod` input options in publish-moddb.yml.",
+        "Add them to PUBLISH_MOD_ORDER in scripts/update-publish-options.mjs.",
     );
   }
 

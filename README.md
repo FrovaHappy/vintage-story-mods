@@ -29,6 +29,7 @@ vintage-story-mods/
 ├── scripts/
 │   ├── bump-mods.mjs               # Bump SemVer, tags y changelogs congelados
 │   ├── publish-moddb.mjs           # Publicación de releases y descripción a ModDB
+│   ├── update-publish-options.mjs  # Refresca el desplegable de tags de Publish to ModDB
 │   └── package-mods.ps1            # Compilación, empaquetado (.zip) y despliegue aislado
 ├── mods/
 │   ├── comerciantes/               # Traders Overhaul (tradersoverhaul)
@@ -79,7 +80,7 @@ vintage-story-mods/
    npm ci
    npm test
    ```
-   La publicación a ModDB se hace con el workflow manual **Publish to ModDB** (o localmente con `scripts/publish-moddb.mjs`). Requiere el secret `VSMODDB_COOKIE`; ver [`docs/mod-publisher-guide.md`](docs/mod-publisher-guide.md#4-publicación-automática-a-moddb-github-actions).
+   La publicación a ModDB se hace con el workflow manual **Publish to ModDB** (o localmente con `scripts/publish-moddb.mjs`). El tag se elige desde un desplegable que se refresca automáticamente al empujar un tag (`Refresh ModDB publish options`). Requiere el secret `VSMODDB_COOKIE`; ver [`docs/mod-publisher-guide.md`](docs/mod-publisher-guide.md#4-publicación-automática-a-moddb-github-actions).
 4. **Herramientas de Inspección recomendadas**:
    - [ILSpy](https://github.com/icsharpcode/ILSpy) o [JetBrains dotPeek](https://www.jetbrains.com/decompiler/) para analizar `VintagestoryAPI.dll`, `VintagestoryLib.dll` y `VSEssentials.dll`.
 5. **Depuración en juego de SeraphQoL**:

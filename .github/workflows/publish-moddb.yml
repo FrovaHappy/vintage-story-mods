@@ -3,20 +3,13 @@ name: Publish to ModDB
 on:
   workflow_dispatch:
     inputs:
-      mod:
-        description: 'Mod to publish'
-        required: true
-        type: choice
-        options:
-          # Keep in sync with PUBLISH_MOD_ORDER in scripts/update-publish-options.mjs
-          - seraphqol
-          - tradersoverhaul
       tag:
-        description: 'Release tag to publish'
+        description: 'Release tag to publish (the tag includes the mod)'
         required: true
         type: choice
         options:
           # BEGIN MODDB_PUBLISH_TAGS
+          - seraphqol-v0.5.4
           - seraphqol-v0.5.3
           - seraphqol-v0.5.2
           - seraphqol-v0.5.1
@@ -54,16 +47,6 @@ jobs:
     environment: release
 
     steps:
-      - name: Validate mod and tag
-        run: |
-          set -euo pipefail
-          MOD="${{ github.event.inputs.mod }}"
-          TAG="${{ github.event.inputs.tag }}"
-          if [[ "$TAG" != "$MOD-v"* ]]; then
-            echo "::error::The tag '$TAG' does not belong to mod '$MOD'."
-            exit 1
-          fi
-
       - name: Checkout publisher tooling and current metadata
         uses: actions/checkout@v4
 
