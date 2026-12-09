@@ -84,6 +84,24 @@ Todo mod debe tener completos y revisados los siguientes campos antes de publica
 5. **Empaquetado y prueba aislada**:
    - Compilar en `Release` y verificar el contenido del `.zip` con `scripts/package-mods.ps1` (incluyendo prueba aislada con `-IsolateMods` antes de publicar una nueva versión).
 
+### Línea de diseño obligatoria para `description.html`
+
+Aplica a **todos** los `publisher/description.html` del monorepo (la ficha pública de ModDB). El HTML de ejemplo de Seraph QoL es la referencia visual; el contenido de cada ficha se genera contra el proyecto real (features, defaults, hotkeys y config vigentes), nunca copiando texto de otro mod.
+
+1. **Contenedor único:** todo el HTML es auto-contenido en un solo `<div>` exterior con `width:100%`, 100% CSS inline compatible con TinyMCE; sin `<style>`, `<script>`, clases externas ni flexbox (las grillas son `<table>`).
+2. **Paleta marrón de Vintage Story:** fondo `#4a3b2c`, paneles `#31261c`, chips `#534231`, bordes biselados claro `#78634c`/oscuro `#241c14` (interiores `#1e1711`/`#695641`), acento ámbar `#e8a835`, subtítulos `#ffd57e` y texto secundario `#dfd6cb`.
+3. **Encabezado fijo:** chips superiores (sección, `Side`, versión de VS, `ConfigLib & JSON`, idiomas), título 24px con el `modid` en `<code>`, panel de introducción de una frase y aviso ámbar de *Early development* con borde izquierdo ámbar.
+4. **Descripciones cortas pero precisas:** cada módulo muestra una frase corta visible y el resto va en un spoiler nativo `Details`. Se recorta la prosa, nunca el dato: nombres de presets, números, rangos, defaults, teclas y nombres de archivos/claves se conservan visibles o dentro del spoiler.
+5. **What's New (máximo 4 cards):** grilla de 2 columnas en `<table>` con borde superior ámbar y máximo **4** cards con las últimas adiciones/novedades interesantes. Es una lista *rolling*: al entrar una novedad, sale la más antigua; nunca hay más de cuatro. Las cards corresponden exactamente a los módulos marcados `NEW` en la lista de módulos.
+6. **Módulos agrupados por categoría:** tabla `Module | What it does` con filas de categoría en mayúsculas. Seraph QoL usa sus 5 categorías fijas (*Inventory & Storage*, *Crafting & Tools*, *Exploration & HUD*, *Creatures & Loot*, *Feedback*); cada mod define las suyas coherentes y las mantiene estables.
+7. **Insignias:** los módulos nuevos llevan insignia `NEW` (ámbar `#e8a835`), fondo `#3a2d20` y borde izquierdo ámbar de 4px — solo mientras figuren en *What's New*. Los módulos controlados por el servidor llevan insignia `SERVER` (azul `#2d4252`/`#cfe6f5`); no se usa en mods de config universal compartida.
+8. **Hotkeys y archivos como chips/código:** los atajos se muestran como chips biselados en la tabla *Default Hotkeys* (verificados contra el registro de hotkeys del código, con su tecla real por defecto); nombres de archivo, claves y teclas sueltas van en `<code>`.
+9. **Configuration Files:** panel con las rutas `ModConfig/*.json` reales de cada mod y la nota de edición vía ConfigLib o el JSON directo.
+10. **Known Bugs contraído:** la sección se omite si no hay bugs conocidos (no listar «ninguno»). Si hay bugs, cada uno es un `<details>` **cerrado por defecto** (nunca una lista expandida) con la descripción y el *workaround* dentro, en lenguaje ámbar.
+11. **Credits & Inspirations:** solo con créditos reales del mod; enlaces tipo botón biselado con `target="_blank"` y `rel="noopener noreferrer"`. El pie siempre lleva `Author: FrovaHappy`, `AI-Assisted` y `Made in Argentina`.
+12. **Idioma:** inglés en el HTML público; sincronía exacta con `lang/*.json`, `configlib-patches.json` y las clases `*Config` (ningún atajo, preset o default inexistente o retirado).
+13. **Al cerrar una feature visible:** entran la card y la insignia `NEW` (sacando la card/insignia más antigua si ya hay 4), se actualiza la frase corta y los `Details` del módulo, y se revisa que hotkeys/config sigan coincidiendo con el código.
+
 ---
 
 ## 4. Publicación automática a ModDB (GitHub Actions)

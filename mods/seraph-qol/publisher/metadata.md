@@ -45,7 +45,7 @@
 
 ## Estado de Media y Templates
 
-- [x] `publisher/description.html` (HTML TinyMCE-safe actualizado sin `Alt+O`, `/seraphqol` ni `/worldconfig`)
+- [x] `publisher/description.html` (HTML TinyMCE-safe, línea de diseño vigente: frase corta + `Details`, What's New rolling de máx. 4 cards, bug conocido contraído; ver `docs/mod-publisher-guide.md` §3)
 - [x] `publisher/images/modicon.png` (`256x256` PNG — enlazado a raíz del `.zip`)
 - [x] `publisher/images/moddb-logo.jpg` (`480x480` JPG — ModDB Logo)
 - [x] `publisher/images/external-logo.jpg` (`480x320` JPG — External Logo / social embeds)
