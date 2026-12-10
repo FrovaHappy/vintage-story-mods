@@ -62,7 +62,7 @@ Decisiones técnicas y bloqueos.
 ## 3. Arquitectura
 
 - **Dominio aislado**: la lógica vive junto a su estado en objetos de dominio (`PriceCalculator`, `InventorySortPlanner`, `AlloyCalculatorLogic`, etc.), no en `ModSystem`, `GuiDialog` ni parches Harmony. Estos solo orquestan (ciclo de vida, eventos, red, ConfigLib) y delegan de inmediato.
-- **Sin motor en el núcleo**: el dominio no depende de `ICoreAPI`/`ICoreServerAPI`/`ICoreClientAPI`, `GuiComposer` ni Harmony; recibe modelos puros o abstracciones pequeñas (`Func<EffectiveServerPolicy>`, `ITraderClientGateway`) y dependencias inyectadas por constructor, para testear sin disco, red ni `Lang.CurrentLocale`.
+- **Sin motor en el núcleo**: el dominio no depende de `ICoreAPI`/`ICoreServerAPI`/`ICoreClientAPI`, `GuiComposer` ni Harmony; recibe modelos puros o abstracciones pequeñas (`ISharedStateReader`, `ITraderClientGateway`) y dependencias inyectadas por constructor, para testear sin disco, red ni `Lang.CurrentLocale`.
 - **Extensión por datos**: preferir JSON en `assets/<modid>/config/`, tablas y composición antes que cadenas de `if/else`/`switch`.
 - **Subclases y dobles de prueba** (`UiDialogBase`, `TestItem`, etc.) respetan el contrato del tipo base.
 - **UI**: componer con `modules/ui` sin acoplar estado global del mod.

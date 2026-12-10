@@ -18,6 +18,8 @@ using SeraphQoL.Inventory;
 using SeraphQoL.Loot;
 using SeraphQoL.Network;
 using SeraphQoL.Patches;
+using SeraphQoL.PlayerState;
+using SeraphQoL.Policy;
 using SeraphQoL.StackSizes;
 using SeraphQoL.Visuals;
 using Vintagestory.API.Client;
@@ -50,10 +52,18 @@ public sealed class SeraphQoLModSystem : ModSystem
     private ICoreClientAPI? _capi;
     private IServerNetworkChannel? _serverChannel;
     private IClientNetworkChannel? _clientChannel;
+    private readonly SharedStateRegistry _sharedState = new();
+    private readonly NetworkGateway _networkGateway = new();
+    private SettingsService? _settingsService;
+    private PolicyApplyPipeline? _serverPipeline;
+    private PolicyApplyPipeline? _clientPipeline;
+    private PolicyStore? _policyStore;
 
     private readonly FaunaAssetsService _faunaService = new();
     private readonly StackSizeAssetsService _stackSizeService = new();
     private readonly BackpackAssetsService _backpackService = new();
+    private readonly PlayerStateRegistry _playerState = new();
+    private PlayerStateService? _playerStateService;
     private ServerInventoryExecutor? _inventoryExecutor;
     private ServerAutoLootService? _autoLootService;
     private LootProfileService? _lootProfileService;
@@ -82,13 +92,12 @@ public sealed class SeraphQoLModSystem : ModSystem
     private GuiDialogItemActivityHistory? _itemActivityHistoryDialog;
     private long _clientTickListenerId;
     private int _clientTickCounter;
-    private bool _suppressConfigLibEvents;
-    private readonly PlayerRequestThrottle _serverRequestThrottle = new();
-    private long _serverConfigTickListenerId;
-    private bool _serverPolicyApplyDirty;
-    private long _lastServerConfigChangeMs;
     private bool _clientConfigUiDirty;
     private long _lastClientConfigChangeMs;
+    private bool _configLibSeeded;
+    private bool _seedingConfigLib;
+    private bool _applyingConfigLibPreview;
+    private long _settingsCommitCallbackId;
 
     public SeraphQoLClientConfig ClientConfig { get; private set; } = new();
     public SeraphQoLServerConfig ServerConfig { get; private set; } = new();
@@ -104,8 +113,8 @@ public sealed class SeraphQoLModSystem : ModSystem
             CrackedVessel: enabled && ClientConfig.HighlightCrackedVesselParticles,
             BonySoil: enabled && ClientConfig.HighlightBonySoilParticles);
     }
-    public EffectiveServerPolicy EffectivePolicy { get; private set; } =
-        EffectiveServerPolicy.FromServerConfig(new SeraphQoLServerConfig());
+    public ISharedStateReader SharedState => _sharedState;
+    public PlayerStateRegistry PlayerState => _playerState;
 
     public FavoritesManager Favorites { get; } = new();
     public LockedSlotsService LockedSlots { get; } = new();
@@ -121,7 +130,8 @@ public sealed class SeraphQoLModSystem : ModSystem
         {
             ClientConfig = api.LoadModConfig<SeraphQoLClientConfig>(ClientConfigFile) ?? new SeraphQoLClientConfig();
             ClientConfig.Normalize();
-            StoreMergedConfig(api, ClientConfigFile, ClientConfig);
+            _clientPipeline = new PolicyApplyPipeline([_stackSizeService, _backpackService]);
+            _policyStore = new PolicyStore(_sharedState);
             UpdateCompassLayout();
             SeraphQoLClientPatches.ClientInstance = this;
             SeraphQoLHandbookPatches.ClientInstance = this;
@@ -130,11 +140,20 @@ public sealed class SeraphQoLModSystem : ModSystem
         }
         else
         {
-            ServerConfig = api.LoadModConfig<SeraphQoLServerConfig>(ServerConfigFile) ?? new SeraphQoLServerConfig();
-            MergeServerSettingsIfCombinedNewer(api, ServerConfig);
+            SeraphQoLServerConfig? loadedServerConfig = api.LoadModConfig<SeraphQoLServerConfig>(ServerConfigFile);
+            ServerConfig = loadedServerConfig ?? new SeraphQoLServerConfig();
+            if (loadedServerConfig == null)
+            {
+                MigrateLegacyCombinedConfig(api, ServerConfig);
+            }
             ServerConfig.Normalize();
-            api.StoreModConfig(ServerConfig, ServerConfigFile);
-            EffectivePolicy = EffectiveServerPolicy.FromServerConfig(ServerConfig);
+            _settingsService = new SettingsService(
+                ServerConfig,
+                config => api.StoreModConfig(config, ServerConfigFile),
+                initialVersion: 1);
+            _settingsService.Persist();
+            _serverPipeline = new PolicyApplyPipeline([_faunaService, _stackSizeService, _backpackService]);
+            _sharedState.Publish(_settingsService.CurrentPolicy);
             _lootProfileService = new LootProfileService();
             SeraphQoLCommonPatches.ServerInstance = this;
         }
@@ -150,9 +169,14 @@ public sealed class SeraphQoLModSystem : ModSystem
         else
         {
             _autoLootBlockedByThirdParty = api.ModLoader.IsModEnabled("autolootreforged");
+            _settingsService?.SetAutoLootBlocked(_autoLootBlockedByThirdParty);
             if (_autoLootBlockedByThirdParty && ServerConfig.EnableAutoLoot)
             {
                 api.Logger.Warning("[SeraphQoL] AutoLoot disabled: 'autolootreforged' is enabled to avoid double looting.");
+            }
+            if (_settingsService != null)
+            {
+                _sharedState.Publish(_settingsService.CurrentPolicy);
             }
         }
 
@@ -183,48 +207,24 @@ public sealed class SeraphQoLModSystem : ModSystem
     {
         if (api is ICoreServerAPI sapi)
         {
-            RefreshEffectivePolicy();
-            _faunaService.ApplyToEntityTypes(sapi, EffectivePolicy);
-            _stackSizeService.ApplyToCollectibles(sapi, EffectivePolicy);
-            _backpackService.ApplyToCollectibles(sapi, EffectivePolicy);
+            _serverPipeline?.Apply(sapi, _sharedState.Policy, PolicyOwnership.Server);
             _lootProfileService?.ApplyToEntityTypes(sapi, ServerConfig);
         }
         else if (api is ICoreClientAPI capi)
         {
             _resourceParticlesService?.ApplyConfiguredParticles();
-            _stackSizeService.ApplyToCollectibles(capi, EffectivePolicy);
-            _backpackService.ApplyToCollectibles(capi, EffectivePolicy);
+            _clientPipeline?.Apply(capi, _sharedState.Policy, PolicyOwnershipResolver.Resolve(capi));
         }
     }
 
     public override void StartServerSide(ICoreServerAPI api)
     {
         _sapi = api;
+        _playerStateService = new PlayerStateService(LockedSlots);
         _inventoryExecutor = new ServerInventoryExecutor(LockedSlots);
         _autoLootService = new ServerAutoLootService(LockedSlots);
 
-        RefreshEffectivePolicy();
-
-        _serverChannel = api.Network.RegisterChannel(ChannelName)
-            .RegisterMessageType<ServerPolicySyncPacket>()
-            .RegisterMessageType<SortInventoryPacket>()
-            .RegisterMessageType<QuickStorePacket>()
-            .RegisterMessageType<StoreNearbyPacket>()
-            .RegisterMessageType<UpdateFavoritePacket>()
-            .RegisterMessageType<UpdateLockedSlotsPacket>()
-            .RegisterMessageType<RemeshContainersPacket>()
-            .RegisterMessageType<HotbarRefillPacket>()
-            .RegisterMessageType<SwapSlotsPacket>()
-            .RegisterMessageType<ProjectileWaypointPacket>()
-            .RegisterMessageType<RequestAlloyScanPacket>()
-            .RegisterMessageType<AlloyScanResultPacket>()
-            .RegisterMessageType<AlloyDepositPacket>()
-            .RegisterMessageType<AlloyDepositResultPacket>()
-            .RegisterMessageType<RequestHandbookScanPacket>()
-            .RegisterMessageType<HandbookScanResultPacket>()
-            .RegisterMessageType<HandbookFillGridPacket>()
-            .RegisterMessageType<HandbookFillResultPacket>()
-            .RegisterMessageType<AutoLootCompletedPacket>()
+        _serverChannel = _networkGateway.RegisterServer(api)
             .SetMessageHandler<SortInventoryPacket>(OnServerSortInventory)
             .SetMessageHandler<QuickStorePacket>(OnServerQuickStore)
             .SetMessageHandler<StoreNearbyPacket>(OnServerStoreNearby)
@@ -235,23 +235,34 @@ public sealed class SeraphQoLModSystem : ModSystem
             .SetMessageHandler<RequestAlloyScanPacket>(OnServerRequestAlloyScan)
             .SetMessageHandler<AlloyDepositPacket>(OnServerAlloyDeposit)
             .SetMessageHandler<RequestHandbookScanPacket>(OnServerRequestHandbookScan)
-            .SetMessageHandler<HandbookFillGridPacket>(OnServerHandbookFillGrid);
+            .SetMessageHandler<HandbookFillGridPacket>(OnServerHandbookFillGrid)
+            .SetMessageHandler<SettingsCommitRequest>(OnServerSettingsCommitRequest);
 
-        _projectileTrackerServer = new ProjectileTrackerServer(api, _serverChannel, () => EffectivePolicy);
+        if (_settingsService != null)
+        {
+            _settingsService.PolicyChanged += OnServerPolicyChanged;
+        }
+
+        _projectileTrackerServer = new ProjectileTrackerServer(api, _serverChannel, () => _sharedState.Policy.Inventory);
         _projectileTrackerServer.Start();
 
-        _serverConfigTickListenerId = api.Event.RegisterGameTickListener(OnServerConfigDebounceTick, 100);
-        api.Event.SaveGameLoaded += RefreshEffectivePolicy;
+        api.Event.SaveGameLoaded += () =>
+        {
+            if (_settingsService == null) return;
+            _settingsService.ResetDraft();
+            _sharedState.Publish(_settingsService.CurrentPolicy);
+        };
         api.Event.PlayerJoin += OnServerPlayerJoin;
         api.Event.PlayerNowPlaying += OnServerPlayerNowPlaying;
         api.Event.PlayerDisconnect += player =>
         {
-            LockedSlots.ClearPlayer(player.PlayerUID);
-            _serverRequestThrottle.ClearPlayer(player.PlayerUID);
+            _playerStateService?.ClearPlayer(player.PlayerUID);
+            _networkGateway.Throttle.ClearPlayer(player.PlayerUID);
             _backpackService.ClearPendingDrops(player.PlayerUID);
         };
-        api.Event.OnEntitySpawn += entity => _faunaService.AdjustSpawnedEntity(entity, EffectivePolicy);
+        api.Event.OnEntitySpawn += entity => _faunaService.AdjustSpawnedEntity(entity, _sharedState.Policy.Fauna);
 
+        TrySeedConfigLib(api);
         RegisterServerConfigLib(api);
     }
 
@@ -302,27 +313,10 @@ public sealed class SeraphQoLModSystem : ModSystem
             api.Logger.Notification("[SeraphQoL:Dev] Development diagnostics enabled; debug output is written to the client log, not chat.");
         }
 
-        _clientChannel = api.Network.RegisterChannel(ChannelName)
-            .RegisterMessageType<ServerPolicySyncPacket>()
-            .RegisterMessageType<SortInventoryPacket>()
-            .RegisterMessageType<QuickStorePacket>()
-            .RegisterMessageType<StoreNearbyPacket>()
-            .RegisterMessageType<UpdateFavoritePacket>()
-            .RegisterMessageType<UpdateLockedSlotsPacket>()
-            .RegisterMessageType<RemeshContainersPacket>()
-            .RegisterMessageType<HotbarRefillPacket>()
-            .RegisterMessageType<SwapSlotsPacket>()
-            .RegisterMessageType<ProjectileWaypointPacket>()
-            .RegisterMessageType<RequestAlloyScanPacket>()
-            .RegisterMessageType<AlloyScanResultPacket>()
-            .RegisterMessageType<AlloyDepositPacket>()
-            .RegisterMessageType<AlloyDepositResultPacket>()
-            .RegisterMessageType<RequestHandbookScanPacket>()
-            .RegisterMessageType<HandbookScanResultPacket>()
-            .RegisterMessageType<HandbookFillGridPacket>()
-            .RegisterMessageType<HandbookFillResultPacket>()
-            .RegisterMessageType<AutoLootCompletedPacket>()
+        _clientChannel = _networkGateway.RegisterClient(api)
             .SetMessageHandler<ServerPolicySyncPacket>(OnClientServerPolicySync)
+            .SetMessageHandler<PlayerStateSyncPacket>(OnClientPlayerStateSync)
+            .SetMessageHandler<ServerSettingsPreviewPacket>(OnClientServerSettingsPreview)
             .SetMessageHandler<RemeshContainersPacket>(OnClientRemeshContainers)
             .SetMessageHandler<ProjectileWaypointPacket>(OnClientProjectileWaypoint)
             .SetMessageHandler<AlloyScanResultPacket>(OnClientAlloyScanResult)
@@ -330,6 +324,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             .SetMessageHandler<HandbookScanResultPacket>(OnClientHandbookScanResult)
             .SetMessageHandler<HandbookFillResultPacket>(OnClientHandbookFillResult)
             .SetMessageHandler<AutoLootCompletedPacket>(OnClientAutoLootCompleted);
+        _sharedState.PolicyChanged += OnClientPolicyChanged;
 
         api.Event.LevelFinalize += () =>
         {
@@ -338,7 +333,6 @@ public sealed class SeraphQoLModSystem : ModSystem
         };
         api.Event.PlayerEntitySpawn += _ =>
         {
-            LockedSlotsService.SyncAllLocksToServer(api, ClientConfig);
             _hotbarRefillMonitor?.Reset();
             if (ClientConfig.ItemActivityNotifierEnabled)
             {
@@ -364,6 +358,8 @@ public sealed class SeraphQoLModSystem : ModSystem
             _itemActivityHistoryDialog?.TryClose();
             _beehiveAlertRenderer?.Reset();
             _compassRenderer?.Reset();
+            _sharedState.Reset();
+            _playerState.Reset();
             _autoLootSuppressedEntityId = 0;
         };
 
@@ -386,13 +382,12 @@ public sealed class SeraphQoLModSystem : ModSystem
     public void SaveClientConfig()
     {
         if (_capi == null) return;
-        StoreMergedConfig(_capi, ClientConfigFile, ClientConfig);
+        _capi.StoreModConfig(ClientConfig, ClientConfigFile);
     }
 
     public void SaveServerConfig()
     {
-        if (_sapi == null) return;
-        _sapi.StoreModConfig(ServerConfig, ServerConfigFile);
+        _settingsService?.Persist();
     }
 
     public void CycleSortOrderFromClient(int step)
@@ -410,7 +405,7 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     public void RequestSortFromClient(string inventoryId)
     {
-        if (!EffectivePolicy.EnableInventoryManagement || string.IsNullOrWhiteSpace(inventoryId)) return;
+        if (!_sharedState.Policy.Inventory.Enabled || string.IsNullOrWhiteSpace(inventoryId)) return;
 
         _clientChannel?.SendPacket(new SortInventoryPacket
         {
@@ -424,7 +419,7 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     public void RequestQuickStoreFromClient(string inventoryId)
     {
-        if (!EffectivePolicy.EnableInventoryManagement || string.IsNullOrWhiteSpace(inventoryId)) return;
+        if (!_sharedState.Policy.Inventory.Enabled || string.IsNullOrWhiteSpace(inventoryId)) return;
 
         _clientChannel?.SendPacket(new QuickStorePacket
         {
@@ -436,7 +431,7 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     public void RequestStoreNearbyFromClient()
     {
-        if (!EffectivePolicy.EnableInventoryManagement || !EffectivePolicy.EnableStoreNearby) return;
+        if (!_sharedState.Policy.Inventory.Enabled || !_sharedState.Policy.Inventory.StoreNearbyEnabled) return;
 
         _clientChannel?.SendPacket(new StoreNearbyPacket
         {
@@ -447,7 +442,7 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     public void SendHotbarRefillPacket(HotbarRefillPacket packet)
     {
-        if (!EffectivePolicy.AllowHotbarRefill) return;
+        if (!_sharedState.Policy.Inventory.AllowHotbarRefill) return;
         _clientChannel?.SendPacket(packet);
     }
 
@@ -568,8 +563,11 @@ public sealed class SeraphQoLModSystem : ModSystem
             int slotId = entry.Key;
             ItemSlot slot = entry.Value;
 
-            bool isFav = showFavorites && !slot.Empty && FavoritesManager.IsFavorite(player, slot.Itemstack);
-            bool isLocked = showLocks && ClientConfig.IsSlotLocked(invClass, slotId);
+            bool isFav = showFavorites
+                && !slot.Empty
+                && FavoritesManager.GetItemKey(slot.Itemstack) is { Length: > 0 } favoriteCode
+                && _playerState.IsFavorite(favoriteCode);
+            bool isLocked = showLocks && _playerState.IsSlotLocked(invClass, slotId);
 
             if (SlotSelectorOverlayPolicy.ShouldDrawInactiveHatch(
                     isPlayerSlots,
@@ -613,7 +611,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             ItemSlot? slot = inventory[slotIndex];
             if (slot != null && !slot.Empty && slot.Itemstack != null)
             {
-                Favorites.ToggleFavoriteClient(capi, slot.Itemstack);
+                FavoritesManager.ToggleFavoriteClient(capi, _playerState, slot.Itemstack);
                 capi.Gui.PlaySound("tick");
             }
             return true;
@@ -622,9 +620,17 @@ public sealed class SeraphQoLModSystem : ModSystem
         if (LockedSlots.IsLockModeActive)
         {
             string invClass = inventory.ClassName ?? string.Empty;
-            ClientConfig.ToggleLockedSlot(invClass, slotIndex);
-            SaveClientConfig();
-            LockedSlotsService.SyncInventoryLocksToServer(capi, ClientConfig, invClass);
+            var slotIndices = new HashSet<int>(_playerState.GetLockedSlots(invClass));
+            if (!slotIndices.Add(slotIndex))
+            {
+                slotIndices.Remove(slotIndex);
+            }
+
+            _clientChannel?.SendPacket(new UpdateLockedSlotsPacket
+            {
+                InventoryClass = invClass,
+                SlotIndices = slotIndices.Order().ToList()
+            });
             capi.Gui.PlaySound("tick");
             return true;
         }
@@ -634,17 +640,33 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     private void OnServerPlayerJoin(IServerPlayer player)
     {
-        FavoritesManager.EnsureInitialized(player);
+        TrySeedConfigLib(_sapi);
+        _playerStateService?.EnsurePlayer(player);
+    }
+
+    private void TrySeedConfigLib(ICoreAPI? api)
+    {
+        if (_configLibSeeded || api == null || _settingsService == null) return;
+
+        _seedingConfigLib = true;
+        try
+        {
+            _configLibSeeded = ConfigLibAdapter.SeedServerSettings(api, _settingsService.Config);
+        }
+        finally
+        {
+            _seedingConfigLib = false;
+        }
     }
 
     private void OnServerPlayerNowPlaying(IServerPlayer player)
     {
-        RefreshEffectivePolicy();
         if (_sapi != null)
         {
             _backpackService.FlushPendingDrops(_sapi, player);
         }
-        _serverChannel?.SendPacket(ServerPolicySyncPacket.FromPolicy(EffectivePolicy), player);
+        _serverChannel?.SendPacket(ServerPolicySyncPacket.FromPolicy(_sharedState.Policy), player);
+        SendPlayerStateSnapshot(player);
     }
 
     public void OnHeldBagGetOrCreateSlots(ItemStack bagStack, int targetSlots, InventoryBase parentInv, IWorldAccessor world)
@@ -654,18 +676,18 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     private void OnServerSortInventory(IServerPlayer player, SortInventoryPacket packet)
     {
-        _inventoryExecutor?.HandleSortInventory(player, packet, EffectivePolicy);
+        _inventoryExecutor?.HandleSortInventory(player, packet, _sharedState.Policy.Inventory);
     }
 
     private void OnServerQuickStore(IServerPlayer player, QuickStorePacket packet)
     {
-        _inventoryExecutor?.HandleQuickStore(player, packet, EffectivePolicy);
+        _inventoryExecutor?.HandleQuickStore(player, packet, _sharedState.Policy.Inventory);
     }
 
     private void OnServerStoreNearby(IServerPlayer player, StoreNearbyPacket packet)
     {
         if (_inventoryExecutor == null) return;
-        if (!_serverRequestThrottle.TryAcquire(
+        if (!_networkGateway.Throttle.TryAcquire(
                 player.PlayerUID,
                 "store-nearby",
                 _sapi?.World.ElapsedMilliseconds ?? 0,
@@ -675,7 +697,7 @@ public sealed class SeraphQoLModSystem : ModSystem
         }
 
         (int movedStacks, int containerCount, List<BlockPos> remeshPositions) =
-            _inventoryExecutor.HandleStoreNearby(player, packet, EffectivePolicy);
+            _inventoryExecutor.HandleStoreNearby(player, packet, _sharedState.Policy.Inventory);
 
         if (remeshPositions.Count > 0)
         {
@@ -690,7 +712,7 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     private void OnServerUpdateFavorite(IServerPlayer player, UpdateFavoritePacket packet)
     {
-        if (!_serverRequestThrottle.TryAcquire(
+        if (!_networkGateway.Throttle.TryAcquire(
                 player.PlayerUID,
                 "favorite",
                 _sapi?.World.ElapsedMilliseconds ?? 0,
@@ -699,26 +721,46 @@ public sealed class SeraphQoLModSystem : ModSystem
             return;
         }
 
-        FavoritesManager.SetFavoriteServer(player, packet.ItemCode, packet.IsFavorite);
+        if (_playerStateService?.TrySetFavorite(
+                player,
+                packet.ItemCode,
+                packet.IsFavorite,
+                out PlayerStateSnapshot snapshot) == true)
+        {
+            SendPlayerStateSnapshot(player, snapshot);
+        }
     }
 
     private void OnServerUpdateLockedSlots(IServerPlayer player, UpdateLockedSlotsPacket packet)
     {
-        if (!_serverRequestThrottle.TryAcquire(
+        if (!_networkGateway.Throttle.TryAcquire(
                 player.PlayerUID,
-                "locked-slots",
+                "locked-slots:" + packet.InventoryClass,
                 _sapi?.World.ElapsedMilliseconds ?? 0,
                 100))
         {
             return;
         }
 
-        LockedSlots.UpdatePlayerLockedSlots(player.PlayerUID, packet.InventoryClass, packet.SlotIndices);
+        if (_playerStateService?.TrySetLockedSlots(
+                player,
+                packet.InventoryClass,
+                packet.SlotIndices,
+                out PlayerStateSnapshot snapshot) == true)
+        {
+            SendPlayerStateSnapshot(player, snapshot);
+        }
+    }
+
+    private void SendPlayerStateSnapshot(IServerPlayer player, PlayerStateSnapshot? snapshot = null)
+    {
+        PlayerStateSnapshot state = snapshot ?? _playerStateService?.BuildSnapshot(player) ?? PlayerStateSnapshot.Empty;
+        _serverChannel?.SendPacket(PlayerStateSyncPacket.FromSnapshot(state), player);
     }
 
     private void OnServerHotbarRefill(IServerPlayer player, HotbarRefillPacket packet)
     {
-        _inventoryExecutor?.HandleHotbarRefill(player, packet, EffectivePolicy);
+        _inventoryExecutor?.HandleHotbarRefill(player, packet, _sharedState.Policy.Inventory);
     }
 
     private void OnServerSwapSlots(IServerPlayer player, SwapSlotsPacket packet)
@@ -729,7 +771,7 @@ public sealed class SeraphQoLModSystem : ModSystem
     private void OnServerRequestAlloyScan(IServerPlayer player, RequestAlloyScanPacket packet)
     {
         if (_inventoryExecutor == null) return;
-        if (!_serverRequestThrottle.TryAcquire(
+        if (!_networkGateway.Throttle.TryAcquire(
                 player.PlayerUID,
                 "alloy-scan",
                 _sapi?.World.ElapsedMilliseconds ?? 0,
@@ -738,14 +780,14 @@ public sealed class SeraphQoLModSystem : ModSystem
             return;
         }
 
-        AlloyScanResultPacket result = _inventoryExecutor.HandleAlloyScan(player, packet, EffectivePolicy);
+        AlloyScanResultPacket result = _inventoryExecutor.HandleAlloyScan(player, packet, _sharedState.Policy.Inventory);
         _serverChannel?.SendPacket(result, player);
     }
 
     private void OnServerAlloyDeposit(IServerPlayer player, AlloyDepositPacket packet)
     {
         if (_inventoryExecutor == null) return;
-        if (!_serverRequestThrottle.TryAcquire(
+        if (!_networkGateway.Throttle.TryAcquire(
                 player.PlayerUID,
                 "alloy-deposit",
                 _sapi?.World.ElapsedMilliseconds ?? 0,
@@ -755,7 +797,7 @@ public sealed class SeraphQoLModSystem : ModSystem
         }
 
         (int movedItems, int movedFuel, List<BlockPos> remeshPositions, AlloyScanResultPacket? nearbyScan) =
-            _inventoryExecutor.HandleAlloyDeposit(player, packet, EffectivePolicy);
+            _inventoryExecutor.HandleAlloyDeposit(player, packet, _sharedState.Policy.Inventory);
 
         if (remeshPositions.Count > 0)
         {
@@ -778,7 +820,7 @@ public sealed class SeraphQoLModSystem : ModSystem
     private void OnServerRequestHandbookScan(IServerPlayer player, RequestHandbookScanPacket packet)
     {
         if (_inventoryExecutor == null) return;
-        if (!_serverRequestThrottle.TryAcquire(
+        if (!_networkGateway.Throttle.TryAcquire(
                 player.PlayerUID,
                 "handbook-scan",
                 _sapi?.World.ElapsedMilliseconds ?? 0,
@@ -787,14 +829,14 @@ public sealed class SeraphQoLModSystem : ModSystem
             return;
         }
 
-        HandbookScanResultPacket result = _inventoryExecutor.HandleHandbookScan(player, packet, EffectivePolicy);
+        HandbookScanResultPacket result = _inventoryExecutor.HandleHandbookScan(player, packet, _sharedState.Policy.Inventory);
         _serverChannel?.SendPacket(result, player);
     }
 
     private void OnServerHandbookFillGrid(IServerPlayer player, HandbookFillGridPacket packet)
     {
         if (_inventoryExecutor == null) return;
-        if (!_serverRequestThrottle.TryAcquire(
+        if (!_networkGateway.Throttle.TryAcquire(
                 player.PlayerUID,
                 "handbook-fill",
                 _sapi?.World.ElapsedMilliseconds ?? 0,
@@ -803,7 +845,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             return;
         }
 
-        (bool success, List<BlockPos> remeshPositions) = _inventoryExecutor.HandleHandbookFillGrid(player, packet, EffectivePolicy);
+        (bool success, List<BlockPos> remeshPositions) = _inventoryExecutor.HandleHandbookFillGrid(player, packet, _sharedState.Policy.Inventory);
 
         if (remeshPositions.Count > 0)
         {
@@ -815,7 +857,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             HandbookScanResultPacket scan = _inventoryExecutor.HandleHandbookScan(
                 player,
                 new RequestHandbookScanPacket { SearchRadius = packet.SearchRadius },
-                EffectivePolicy);
+                _sharedState.Policy.Inventory);
             _serverChannel?.SendPacket(scan, player);
         }
 
@@ -824,14 +866,39 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     private void OnClientServerPolicySync(ServerPolicySyncPacket packet)
     {
-        EffectivePolicy = packet.ToDisplayPolicy();
-        if (_capi != null)
+        _policyStore?.TryApply(packet);
+    }
+
+    private void OnClientPlayerStateSync(PlayerStateSyncPacket packet)
+    {
+        if (!_playerState.TryApply(packet)) return;
+        MigrateLocalLockedSlotsOnce();
+    }
+
+    private void MigrateLocalLockedSlotsOnce()
+    {
+        if (ClientConfig.LockedSlotsMigratedToServer) return;
+
+        ClientConfig.LockedSlotsMigratedToServer = true;
+        if (_playerState.State.LockedSlots.Count == 0)
         {
-            _stackSizeService.ApplyToCollectibles(_capi, EffectivePolicy);
-            _backpackService.ApplyToCollectibles(_capi, EffectivePolicy);
-            BackpackAssetsService.ReloadOnlinePlayerBackpacks(_capi);
-            ReloadOpenInventoryDialogs();
+            foreach (KeyValuePair<string, HashSet<int>> entry in ClientConfig.LockedSlots)
+            {
+                if (!ClientInputLimits.IsSupportedLockInventory(entry.Key) || entry.Value.Count == 0)
+                {
+                    continue;
+                }
+
+                _clientChannel?.SendPacket(new UpdateLockedSlotsPacket
+                {
+                    InventoryClass = entry.Key,
+                    SlotIndices = entry.Value.Order().ToList()
+                });
+            }
         }
+
+        ClientConfig.LockedSlots.Clear();
+        SaveClientConfig();
     }
 
     private void OnClientRemeshContainers(RemeshContainersPacket packet)
@@ -928,26 +995,38 @@ public sealed class SeraphQoLModSystem : ModSystem
         _compassRenderer?.InvalidateWaypoints();
     }
 
-    private void RefreshEffectivePolicy()
+    private void OnServerPolicyChanged(SharedPolicy policy)
     {
-        EffectivePolicy = EffectiveServerPolicy.FromServerConfig(ServerConfig);
-        if (_autoLootBlockedByThirdParty)
-        {
-            EffectivePolicy = EffectivePolicy with { EnableAutoLoot = false };
-        }
+        _sharedState.Publish(policy);
+        if (_sapi == null) return;
+
+        _serverPipeline?.Apply(_sapi, policy, PolicyOwnership.Server);
+        _faunaService.AdjustLoadedEntities(_sapi, policy.Fauna);
+        _lootProfileService?.ApplyToEntityTypes(_sapi, ServerConfig);
+        BackpackAssetsService.ReloadOnlinePlayerBackpacks(_sapi);
+        _serverChannel?.BroadcastPacket(ServerPolicySyncPacket.FromPolicy(policy));
+    }
+
+    private void OnClientPolicyChanged(SharedPolicy policy)
+    {
+        if (_capi == null) return;
+
+        _clientPipeline?.Apply(_capi, policy, PolicyOwnershipResolver.Resolve(_capi));
+        BackpackAssetsService.ReloadOnlinePlayerBackpacks(_capi);
+        ReloadOpenInventoryDialogs();
     }
 
     public void TryAutoLootHarvestable(EntityBehaviorHarvestable behavior, IServerPlayer player)
     {
         if (_autoLootService == null || player.Entity == null) return;
-        if (!EffectivePolicy.EnableAutoLoot) return;
+        if (!_sharedState.Policy.AutoLoot.Enabled) return;
         // Vanilla only opens carcasses after they are harvested (cut). Closing an
         // unharvested corpse would trigger EntityBehaviorDeadDecay and make it vanish.
         if (!behavior.IsHarvested) return;
 
         try
         {
-            AutoLootAttempt attempt = _autoLootService.TryLoot(player, behavior, EffectivePolicy);
+            AutoLootAttempt attempt = _autoLootService.TryLoot(player, behavior, _sharedState.Policy.AutoLoot);
 
             IInventory? inventory = behavior.Inventory;
             bool empty = inventory?.Empty ?? true;
@@ -995,7 +1074,7 @@ public sealed class SeraphQoLModSystem : ModSystem
         Entity? localEntity = _capi?.World?.Player?.Entity;
         if (localEntity == null || byEntity == null) return false;
         if (byEntity.EntityId != localEntity.EntityId) return false;
-        if (!EffectivePolicy.EnableAutoLoot) return false;
+        if (!_sharedState.Policy.AutoLoot.Enabled) return false;
         if (!behavior.IsHarvested) return false;
 
         Entity? entity = behavior.entity;
@@ -1018,7 +1097,7 @@ public sealed class SeraphQoLModSystem : ModSystem
 
             AutoLootPlan plan = AutoLootPlanner.BuildPlan(
                 sourceSlots,
-                AutoLootPlanner.FromPolicy(EffectivePolicy),
+                AutoLootPlanner.FromPolicy(_sharedState.Policy.AutoLoot),
                 byEntity.Controls.Sneak,
                 entity.Pos.XYZ.DistanceTo(byEntity.Pos.XYZ),
                 entity is EntityPlayer);
@@ -1134,139 +1213,73 @@ public sealed class SeraphQoLModSystem : ModSystem
     private void RegisterServerConfigLib(ICoreServerAPI api)
     {
         api.Event.RegisterEventBusListener(OnServerConfigLibSettingChanged, 0.5, "configlib:seraphqol:setting-changed");
-        api.Event.RegisterEventBusListener(OnServerConfigLibSaved, 0.5, "configlib:seraphqol:config-saved");
     }
 
     private void OnClientConfigLibSettingChanged(string eventName, ref EnumHandling handling, IAttribute data)
     {
-        if (_suppressConfigLibEvents || _capi == null || data is not ITreeAttribute tree) return;
+        if (_capi == null || _applyingConfigLibPreview
+            || !ConfigLibAdapter.TryReadSetting(data, out string? setting, out IAttribute? value)) return;
 
-        string? setting = tree.GetString("setting");
-        IAttribute? val = tree["value"];
-
-        if (string.Equals(setting, nameof(SeraphQoLServerConfig.FaunaPreset), StringComparison.Ordinal)
-            && val?.GetValue() is { } rawPreset
-            && ConfigValueParser.TryEnum<FaunaPreset>(rawPreset, out FaunaPreset preset)
-            && preset != FaunaPreset.Custom)
+        if (SettingsService.IsServerSettingKey(setting))
         {
-            var preview = new SeraphQoLServerConfig();
-            preview.ApplyPreset(preset);
-            TryPushServerFaunaToConfigLib(_capi, preview, persistJson: true);
-        }
-        else if (IsFaunaSettingKey(setting))
-        {
-            SeraphQoLServerConfig? probe = ReadServerConfigFromConfigLib(_capi);
-            if (probe != null)
-            {
-                probe.ApplySetting(setting, val);
-                FaunaPreset detected = probe.DetectMatchingPreset();
-                var entries = new List<(string Key, object Value)>(2)
-                {
-                    (nameof(SeraphQoLServerConfig.FaunaPreset), detected.ToString())
-                };
-                if (val?.GetValue() is { } rawChanged)
-                {
-                    entries.Add((setting!, rawChanged));
-                }
-                TryPushMultipleConfigLibSettings(_capi, entries, persistJson: true);
-            }
+            // Server settings travel through ConfigLib's own controlserver-checked sync.
+            return;
         }
 
-        if (string.Equals(setting, nameof(SeraphQoLServerConfig.StackSizePreset), StringComparison.Ordinal)
-            && val?.GetValue() is { } rawStackPreset
-            && ConfigValueParser.TryEnum<StackSizePreset>(rawStackPreset, out StackSizePreset stackPreset)
-            && stackPreset != StackSizePreset.Custom)
+        if (!ClientConfig.ApplySetting(setting, value)) return;
+
+        SaveClientConfig();
+        if (string.Equals(setting, nameof(SeraphQoLClientConfig.EnableDebugLogging), StringComparison.Ordinal))
         {
-            var preview = new SeraphQoLServerConfig();
-            preview.ApplyStackPreset(stackPreset);
-            TryPushServerStackSizesToConfigLib(_capi, preview, persistJson: true);
+            ModDebug.Enabled = ClientConfig.EnableDebugLogging;
         }
-        else if (IsStackSettingKey(setting))
+        if (string.Equals(setting, nameof(SeraphQoLClientConfig.AlloySearchNearbyContainers), StringComparison.Ordinal)
+            || string.Equals(setting, nameof(SeraphQoLClientConfig.AlloySearchRadius), StringComparison.Ordinal))
         {
-            SeraphQoLServerConfig? probe = ReadServerConfigFromConfigLib(_capi);
-            if (probe != null)
-            {
-                probe.ApplySetting(setting, val);
-                StackSizePreset detected = probe.DetectMatchingStackPreset();
-                var entries = new List<(string Key, object Value)>(2)
-                {
-                    (nameof(SeraphQoLServerConfig.StackSizePreset), detected.ToString())
-                };
-                if (val?.GetValue() is { } rawChanged)
-                {
-                    entries.Add((setting!, rawChanged));
-                }
-                TryPushMultipleConfigLibSettings(_capi, entries, persistJson: true);
-            }
+            _alloyDepositService?.ClearScanCache();
+        }
+        MarkClientConfigUiDirty();
+
+        if (string.Equals(setting, nameof(SeraphQoLClientConfig.ItemActivityNotifierEnabled), StringComparison.Ordinal))
+        {
+            ApplyItemActivityMasterSwitch(ClientConfig.ItemActivityNotifierEnabled);
         }
 
-        if (string.Equals(setting, nameof(SeraphQoLServerConfig.BackpackPreset), StringComparison.Ordinal)
-            && val?.GetValue() is { } rawBackpackPreset
-            && ConfigValueParser.TryEnum<BackpackPreset>(rawBackpackPreset, out BackpackPreset backpackPreset)
-            && backpackPreset != BackpackPreset.Custom)
+        if (string.Equals(setting, nameof(SeraphQoLClientConfig.EnableCompass), StringComparison.Ordinal)
+            || string.Equals(setting, nameof(SeraphQoLClientConfig.CompassVerticalOffset), StringComparison.Ordinal)
+            || string.Equals(setting, nameof(SeraphQoLClientConfig.CompassScale), StringComparison.Ordinal))
         {
-            var preview = new SeraphQoLServerConfig();
-            preview.ApplyBackpackPreset(backpackPreset);
-            TryPushServerBackpacksToConfigLib(_capi, preview, persistJson: true);
-        }
-        else if (IsBackpackSettingKey(setting))
-        {
-            SeraphQoLServerConfig? probe = ReadServerConfigFromConfigLib(_capi);
-            if (probe != null)
-            {
-                probe.ApplySetting(setting, val);
-                BackpackPreset detected = probe.DetectMatchingBackpackPreset();
-                var entries = new List<(string Key, object Value)>(2)
-                {
-                    (nameof(SeraphQoLServerConfig.BackpackPreset), detected.ToString())
-                };
-                if (val?.GetValue() is { } rawChanged)
-                {
-                    entries.Add((setting!, rawChanged));
-                }
-                TryPushMultipleConfigLibSettings(_capi, entries, persistJson: true);
-            }
-        }
-
-        if (ClientConfig.ApplySetting(setting, val))
-        {
-            SaveClientConfig();
-            if (string.Equals(setting, nameof(SeraphQoLClientConfig.EnableDebugLogging), StringComparison.Ordinal))
-            {
-                ModDebug.Enabled = ClientConfig.EnableDebugLogging;
-            }
-            if (string.Equals(setting, nameof(SeraphQoLClientConfig.AlloySearchNearbyContainers), StringComparison.Ordinal)
-                || string.Equals(setting, nameof(SeraphQoLClientConfig.AlloySearchRadius), StringComparison.Ordinal))
-            {
-                _alloyDepositService?.ClearScanCache();
-            }
-            MarkClientConfigUiDirty();
-
-            if (string.Equals(setting, nameof(SeraphQoLClientConfig.ItemActivityNotifierEnabled), StringComparison.Ordinal))
-            {
-                ApplyItemActivityMasterSwitch(ClientConfig.ItemActivityNotifierEnabled);
-            }
-
-            if (string.Equals(setting, nameof(SeraphQoLClientConfig.EnableCompass), StringComparison.Ordinal)
-                || string.Equals(setting, nameof(SeraphQoLClientConfig.CompassVerticalOffset), StringComparison.Ordinal)
-                || string.Equals(setting, nameof(SeraphQoLClientConfig.CompassScale), StringComparison.Ordinal))
-            {
-                UpdateCompassLayout();
-            }
+            UpdateCompassLayout();
         }
     }
-
     private void OnClientConfigLibSaved(string eventName, ref EnumHandling handling, IAttribute data)
-    {        if (_suppressConfigLibEvents || _capi == null) return;
-        SeraphQoLClientConfig? loaded = _capi.LoadModConfig<SeraphQoLClientConfig>(ClientConfigFile);
+    {
+        if (_capi == null) return;
+
+        SeraphQoLClientConfig? loaded = ConfigLibAdapter.LoadClientConfig(_capi, ClientConfigFile);
         if (loaded != null)
         {
-            loaded.Normalize();
             ClientConfig = loaded;
             ApplyItemActivityMasterSwitch(ClientConfig.ItemActivityNotifierEnabled);
             UpdateCompassLayout();
         }
         MarkClientConfigUiDirty();
+        _clientChannel?.SendPacket(new SettingsCommitRequest { Reason = "config-saved" });
+    }
+
+    private void OnClientServerSettingsPreview(ServerSettingsPreviewPacket packet)
+    {
+        if (_capi == null) return;
+
+        _applyingConfigLibPreview = true;
+        try
+        {
+            ConfigLibAdapter.ApplyServerPreview(_capi, packet.Json);
+        }
+        finally
+        {
+            _applyingConfigLibPreview = false;
+        }
     }
 
     private void UpdateCompassLayout()
@@ -1308,115 +1321,100 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     private void OnServerConfigLibSettingChanged(string eventName, ref EnumHandling handling, IAttribute data)
     {
-        if (_suppressConfigLibEvents || _sapi == null || data is not ITreeAttribute tree) return;
+        if (_settingsService == null || _seedingConfigLib) return;
+        if (data is ITreeAttribute tree && tree.HasAttribute("player")
+            && !IsAdminUid(tree.GetString("player")))
+        {
+            return;
+        }
+        if (!ConfigLibAdapter.TryReadSetting(data, out string? setting, out IAttribute? value)) return;
+        if (!_settingsService.TryPreview(setting, value)) return;
 
-        string? setting = tree.GetString("setting");
-        IAttribute? val = tree["value"];
-        if (!ServerConfig.ApplySetting(setting, val)) return;
-
-        bool persistCombined = _sapi.Server.IsDedicated;
-        if (string.Equals(setting, nameof(SeraphQoLServerConfig.FaunaPreset), StringComparison.Ordinal)
-            && ServerConfig.FaunaPreset != FaunaPreset.Custom)
+        _sapi?.Logger.Debug("[SeraphQoL] Settings preview applied: {0}.", setting);
+        if (ConfigLibAdapter.IsPresetKey(setting))
         {
-            TryPushServerFaunaToConfigLib(_sapi, ServerConfig, persistJson: persistCombined);
+            SendSettingsPreviewToAdmins(_settingsService.Draft);
         }
-        else if (IsFaunaSettingKey(setting))
-        {
-            TryPushSingleConfigLibSetting(_sapi, nameof(SeraphQoLServerConfig.FaunaPreset), ServerConfig.FaunaPreset.ToString(), persistJson: persistCombined);
-        }
-
-        if (string.Equals(setting, nameof(SeraphQoLServerConfig.StackSizePreset), StringComparison.Ordinal)
-            && ServerConfig.StackSizePreset != StackSizePreset.Custom)
-        {
-            TryPushServerStackSizesToConfigLib(_sapi, ServerConfig, persistJson: persistCombined);
-        }
-        else if (IsStackSettingKey(setting))
-        {
-            TryPushSingleConfigLibSetting(_sapi, nameof(SeraphQoLServerConfig.StackSizePreset), ServerConfig.StackSizePreset.ToString(), persistJson: persistCombined);
-        }
-
-        if (string.Equals(setting, nameof(SeraphQoLServerConfig.BackpackPreset), StringComparison.Ordinal)
-            && ServerConfig.BackpackPreset != BackpackPreset.Custom)
-        {
-            TryPushServerBackpacksToConfigLib(_sapi, ServerConfig, persistJson: persistCombined);
-        }
-        else if (IsBackpackSettingKey(setting))
-        {
-            TryPushSingleConfigLibSetting(_sapi, nameof(SeraphQoLServerConfig.BackpackPreset), ServerConfig.BackpackPreset.ToString(), persistJson: persistCombined);
-        }
-
-        MarkServerPolicyDirty();
     }
 
-    private void OnServerConfigLibSaved(string eventName, ref EnumHandling handling, IAttribute data)
+    private void OnServerSettingsCommitRequest(IServerPlayer player, SettingsCommitRequest packet)
     {
-        if (_suppressConfigLibEvents || _sapi == null) return;
-
-        SeraphQoLServerConfig? combined = LoadServerConfigFromCombined(_sapi);
-        if (combined != null)
+        if (_settingsService == null || _sapi == null
+            || !player.HasPrivilege(Privilege.controlserver))
         {
-            bool faunaPresetSwitched = combined.FaunaPreset != FaunaPreset.Custom
-                && combined.FaunaPreset != ServerConfig.FaunaPreset
-                && combined.DetectMatchingPreset() != combined.FaunaPreset;
-            bool stackPresetSwitched = combined.StackSizePreset != StackSizePreset.Custom
-                && combined.StackSizePreset != ServerConfig.StackSizePreset
-                && combined.DetectMatchingStackPreset() != combined.StackSizePreset;
-            bool backpackPresetSwitched = combined.BackpackPreset != BackpackPreset.Custom
-                && combined.BackpackPreset != ServerConfig.BackpackPreset
-                && combined.DetectMatchingBackpackPreset() != combined.BackpackPreset;
-
-            ServerConfig.SyncConfigSettingsFrom(combined);
-
-            if (faunaPresetSwitched)
-            {
-                ServerConfig.ApplyPreset(combined.FaunaPreset);
-                TryPushServerFaunaToConfigLib(_sapi, ServerConfig, persistJson: _sapi.Server.IsDedicated);
-            }
-            else
-            {
-                ServerConfig.FaunaPreset = ServerConfig.DetectMatchingPreset();
-            }
-
-            if (stackPresetSwitched)
-            {
-                ServerConfig.ApplyStackPreset(combined.StackSizePreset);
-                TryPushServerStackSizesToConfigLib(_sapi, ServerConfig, persistJson: _sapi.Server.IsDedicated);
-            }
-            else
-            {
-                ServerConfig.StackSizePreset = ServerConfig.DetectMatchingStackPreset();
-            }
-
-            if (backpackPresetSwitched)
-            {
-                ServerConfig.ApplyBackpackPreset(combined.BackpackPreset);
-                TryPushServerBackpacksToConfigLib(_sapi, ServerConfig, persistJson: _sapi.Server.IsDedicated);
-            }
-            else
-            {
-                ServerConfig.BackpackPreset = ServerConfig.DetectMatchingBackpackPreset();
-            }
+            return;
         }
 
-        MarkServerPolicyDirty();
+        _sapi.Logger.Debug("[SeraphQoL] Settings commit requested by {0}.", player.PlayerName);
+
+        // ConfigLib sends its own save packet on a different channel. A short delay lets
+        // pending live drafts arrive first and lets the native packet reach ConfigLib memory
+        // before we overwrite it with the clamped canonical values.
+        if (_settingsCommitCallbackId != 0)
+        {
+            _sapi.Event.UnregisterCallback(_settingsCommitCallbackId);
+        }
+
+        _settingsCommitCallbackId = _sapi.Event.RegisterCallback(_ =>
+        {
+            _settingsCommitCallbackId = 0;
+            if (_settingsService == null) return;
+            if (!_settingsService.CommitDraft())
+            {
+                _sapi?.Logger.Debug("[SeraphQoL] Settings commit had no draft changes.");
+                return;
+            }
+
+            _sapi?.Logger.Notification(
+                "[SeraphQoL] Server settings committed; policy version {0}.",
+                _settingsService.CurrentPolicy.Version);
+            SyncConfigLibFromSettings();
+            SendSettingsPreviewToAdmins(_settingsService.Config);
+        }, 250);
     }
 
-    private void MarkServerPolicyDirty()
+    private void SendSettingsPreviewToAdmins(SeraphQoLServerConfig config)
     {
-        if (_sapi == null) return;
-        _serverPolicyApplyDirty = true;
-        _lastServerConfigChangeMs = _sapi.World.ElapsedMilliseconds;
+        if (_sapi?.World?.AllPlayers == null || _serverChannel == null) return;
+
+        var packet = new ServerSettingsPreviewPacket
+        {
+            Json = ConfigLibAdapter.SerializeServerConfig(config)
+        };
+        foreach (IServerPlayer player in _sapi.World.AllPlayers.OfType<IServerPlayer>())
+        {
+            if (player.HasPrivilege(Privilege.controlserver))
+            {
+                _serverChannel.SendPacket(packet, player);
+            }
+        }
     }
 
-    private void OnServerConfigDebounceTick(float deltaTime)
+    private bool IsAdminUid(string? playerUid)
     {
-        if (_sapi == null || !_serverPolicyApplyDirty) return;
+        if (string.IsNullOrWhiteSpace(playerUid) || _sapi?.World?.AllPlayers == null)
+        {
+            return false;
+        }
 
-        long nowMs = _sapi.World.ElapsedMilliseconds;
-        if (nowMs >= _lastServerConfigChangeMs && nowMs - _lastServerConfigChangeMs < 300) return;
+        IPlayer? player = _sapi.World.AllPlayers
+            .FirstOrDefault(candidate => string.Equals(candidate.PlayerUID, playerUid, StringComparison.Ordinal));
+        return player?.HasPrivilege(Privilege.controlserver) == true;
+    }
 
-        _serverPolicyApplyDirty = false;
-        ApplyUpdatedServerPolicyLive(_sapi);
+    private void SyncConfigLibFromSettings()
+    {
+        if (_sapi == null || _settingsService == null || !_configLibSeeded) return;
+
+        _seedingConfigLib = true;
+        try
+        {
+            ConfigLibAdapter.SeedServerSettings(_sapi, _settingsService.Config, writeToFile: false);
+        }
+        finally
+        {
+            _seedingConfigLib = false;
+        }
     }
 
     private void MarkClientConfigUiDirty()
@@ -1438,236 +1436,25 @@ public sealed class SeraphQoLModSystem : ModSystem
         ReloadOpenInventoryDialogs();
     }
 
-    private void ApplyUpdatedServerPolicyLive(ICoreServerAPI sapi)
-    {
-        SaveServerConfig();
-        RefreshEffectivePolicy();
-        _faunaService.ApplyToEntityTypes(sapi, EffectivePolicy);
-        _faunaService.AdjustLoadedEntities(sapi, EffectivePolicy);
-        _stackSizeService.ApplyToCollectibles(sapi, EffectivePolicy);
-        _backpackService.ApplyToCollectibles(sapi, EffectivePolicy);
-        _lootProfileService?.ApplyToEntityTypes(sapi, ServerConfig);
-        BackpackAssetsService.ReloadOnlinePlayerBackpacks(sapi);
-        _serverChannel?.BroadcastPacket(ServerPolicySyncPacket.FromPolicy(EffectivePolicy));
-    }
-
-    private void TryPushServerStackSizesToConfigLib(ICoreAPI api, SeraphQoLServerConfig cfg, bool persistJson = false) =>
-        TryPushMultipleConfigLibSettings(api, cfg.GetStackPresetEntries(includePresetKey: true), persistJson);
-
-    private void TryPushServerBackpacksToConfigLib(ICoreAPI api, SeraphQoLServerConfig cfg, bool persistJson = false) =>
-        TryPushMultipleConfigLibSettings(api, cfg.GetBackpackPresetEntries(includePresetKey: true), persistJson);
-
-    private static bool IsFaunaSettingKey(string? setting) =>
-        setting is nameof(SeraphQoLServerConfig.EnableFaunaRebalance)
-            or nameof(SeraphQoLServerConfig.SmallPreyHealthMultiplier)
-            or nameof(SeraphQoLServerConfig.MediumLargePreyHealthMultiplier)
-            or nameof(SeraphQoLServerConfig.PredatorHealthMultiplier)
-            or nameof(SeraphQoLServerConfig.MeatDropMultiplier)
-            or nameof(SeraphQoLServerConfig.FatDropMultiplier)
-            or nameof(SeraphQoLServerConfig.HideDropMultiplier)
-            or nameof(SeraphQoLServerConfig.ByproductDropMultiplier)
-            or nameof(SeraphQoLServerConfig.ScaleDomesticatedHealth)
-            or nameof(SeraphQoLServerConfig.ScaleDomesticatedDrops)
-            or nameof(SeraphQoLServerConfig.IncludeAquaticFauna);
-
-    private static bool IsStackSettingKey(string? setting) =>
-        setting is nameof(SeraphQoLServerConfig.EnableStackSizeModifier)
-            or nameof(SeraphQoLServerConfig.GlobalStackMultiplier)
-            or nameof(SeraphQoLServerConfig.BuildingBlocksStackMultiplier)
-            or nameof(SeraphQoLServerConfig.ResourcesStackMultiplier)
-            or nameof(SeraphQoLServerConfig.FoodStackMultiplier)
-            or nameof(SeraphQoLServerConfig.MiscStackMultiplier)
-            or nameof(SeraphQoLServerConfig.AllowUnstackableContainersAndFurniture)
-            or nameof(SeraphQoLServerConfig.EmptyContainersMaxStack)
-            or nameof(SeraphQoLServerConfig.FurnitureUtilityMaxStack)
-            or nameof(SeraphQoLServerConfig.ClothingMaxStack)
-            or nameof(SeraphQoLServerConfig.MaxStackSizeCap);
-
-    private static bool IsBackpackSettingKey(string? setting) =>
-        setting is nameof(SeraphQoLServerConfig.EnableBackpackExpansion)
-            or nameof(SeraphQoLServerConfig.GlobalBackpackMultiplier)
-            or nameof(SeraphQoLServerConfig.StandardBackpacksMultiplier)
-            or nameof(SeraphQoLServerConfig.SpecializedBagsMultiplier)
-            or nameof(SeraphQoLServerConfig.SaddlebagsMultiplier)
-            or nameof(SeraphQoLServerConfig.ModdedBackpacksMultiplier)
-            or nameof(SeraphQoLServerConfig.MaxBackpackSlotsCap);
-
-    private void TryPushServerFaunaToConfigLib(ICoreAPI api, SeraphQoLServerConfig cfg, bool persistJson = false) =>
-        TryPushMultipleConfigLibSettings(api, cfg.GetFaunaPresetEntries(includePresetKey: true), persistJson);
-
-    private void TryPushSingleConfigLibSetting(ICoreAPI api, string key, object value, bool persistJson = false) =>
-        TryPushMultipleConfigLibSettings(api, [(key, value)], persistJson);
-
-    private void TryPushMultipleConfigLibSettings(
-        ICoreAPI api,
-        IReadOnlyList<(string Key, object Value)> entries,
-        bool persistJson = false)
-    {
-        object? modCfg = GetConfigLibConfig(api);
-        if (modCfg == null)
-        {
-            if (persistJson)
-            {
-                StoreConfigEntries(api, ClientConfigFile, entries);
-            }
-            return;
-        }
-
-        MethodInfo? getSetting = modCfg.GetType().GetMethod("GetSetting", [typeof(string)]);
-        if (getSetting == null) return;
-
-        _suppressConfigLibEvents = true;
-        try
-        {
-            foreach ((string key, object value) in entries)
-            {
-                object? settingObj = getSetting.Invoke(modCfg, [key]);
-                PropertyInfo? valueProp = settingObj?.GetType().GetProperty("Value");
-                if (valueProp == null || !valueProp.CanWrite) continue;
-
-                var jsonValue = new JsonObject(JToken.FromObject(value));
-                valueProp.SetValue(settingObj, jsonValue);
-            }
-
-            if (persistJson)
-            {
-                PersistConfigLibSnapshotToJson(api, modCfg, ClientConfigFile, entries);
-            }
-        }
-        finally
-        {
-            _suppressConfigLibEvents = false;
-        }
-    }
-
-    private static object? GetConfigLibConfig(ICoreAPI api)
-    {
-        ModSystem? cfgLib = api.ModLoader.GetModSystem("ConfigLib.ConfigLibModSystem");
-        if (cfgLib == null) return null;
-
-        MethodInfo? getConfig = cfgLib.GetType().GetMethod("GetConfig", [typeof(string)]);
-        return getConfig?.Invoke(cfgLib, [SeraphQoLLang.Domain]);
-    }
-
-    private static SeraphQoLServerConfig? ReadServerConfigFromConfigLib(ICoreAPI api)
-    {
-        object? modCfg = GetConfigLibConfig(api);
-        if (modCfg == null) return null;
-
-        MethodInfo? getSetting = modCfg.GetType().GetMethod("GetSetting", [typeof(string)]);
-        if (getSetting == null) return null;
-
-        var jobj = new JObject();
-        foreach (PropertyInfo prop in typeof(SeraphQoLServerConfig).GetProperties(BindingFlags.Public | BindingFlags.Instance))
-        {
-            if (!prop.CanWrite) continue;
-            object? settingObj = getSetting.Invoke(modCfg, [prop.Name]);
-            if (settingObj?.GetType().GetProperty("Value")?.GetValue(settingObj) is JsonObject jo && jo.Token != null)
-            {
-                jobj[prop.Name] = jo.Token.DeepClone();
-            }
-        }
-
-        return jobj.ToObject<SeraphQoLServerConfig>();
-    }
-
-    private static void PersistConfigLibSnapshotToJson(
-        ICoreAPI api,
-        object modCfg,
-        string fileName,
-        IReadOnlyList<(string Key, object Value)> fallbackEntries)
-    {
-        JObject target = api.LoadModConfig<JObject>(fileName) ?? new JObject();
-        MethodInfo? getSetting = modCfg.GetType().GetMethod("GetSetting", [typeof(string)]);
-
-        if (getSetting != null)
-        {
-            foreach (string key in GetAllConfigLibKeys())
-            {
-                object? settingObj = getSetting.Invoke(modCfg, [key]);
-                if (settingObj?.GetType().GetProperty("Value")?.GetValue(settingObj) is JsonObject jo && jo.Token != null)
-                {
-                    target[key] = jo.Token.DeepClone();
-                }
-            }
-        }
-
-        foreach ((string key, object value) in fallbackEntries)
-        {
-            target[key] = JToken.FromObject(value);
-        }
-
-        api.StoreModConfig(target, fileName);
-    }
-
-    private static IEnumerable<string> GetAllConfigLibKeys()
-    {
-        foreach (PropertyInfo prop in typeof(SeraphQoLClientConfig).GetProperties(BindingFlags.Public | BindingFlags.Instance))
-        {
-            if (prop.CanWrite) yield return prop.Name;
-        }
-        foreach (PropertyInfo prop in typeof(SeraphQoLServerConfig).GetProperties(BindingFlags.Public | BindingFlags.Instance))
-        {
-            if (prop.CanWrite) yield return prop.Name;
-        }
-    }
-
-    private static void StoreConfigEntries(ICoreAPI api, string fileName, IReadOnlyList<(string Key, object Value)> entries)
-    {
-        JObject target = api.LoadModConfig<JObject>(fileName) ?? new JObject();
-        foreach ((string key, object value) in entries)
-        {
-            target[key] = JToken.FromObject(value);
-        }
-        api.StoreModConfig(target, fileName);
-    }
-
-    private static void StoreMergedConfig(ICoreAPI api, string fileName, object source)
-    {
-        JObject target = api.LoadModConfig<JObject>(fileName) ?? new JObject();
-        JObject patch = JObject.FromObject(source);
-        foreach (JProperty prop in patch.Properties())
-        {
-            target[prop.Name] = prop.Value;
-        }
-        api.StoreModConfig(target, fileName);
-    }
-
-    private static void MergeServerSettingsIfCombinedNewer(ICoreAPI api, SeraphQoLServerConfig target)
+    private static void MigrateLegacyCombinedConfig(ICoreAPI api, SeraphQoLServerConfig target)
     {
         string configDir = api.GetOrCreateDataPath("ModConfig");
         string combinedPath = Path.Combine(configDir, ClientConfigFile);
-        string serverPath = Path.Combine(configDir, ServerConfigFile);
         if (!File.Exists(combinedPath)) return;
 
-        if (File.Exists(serverPath) && File.GetLastWriteTimeUtc(combinedPath) <= File.GetLastWriteTimeUtc(serverPath))
+        JObject? combined = api.LoadModConfig<JObject>(ClientConfigFile);
+        if (combined == null) return;
+        if (!combined.Properties().Any(property => SettingsService.IsServerSettingKey(property.Name)))
         {
             return;
         }
 
-        SeraphQoLServerConfig? combined = LoadServerConfigFromCombined(api);
-        if (combined != null)
+        SeraphQoLServerConfig? legacy = combined.ToObject<SeraphQoLServerConfig>();
+        if (legacy != null)
         {
-            target.SyncConfigSettingsFrom(combined);
+            target.SyncConfigSettingsFrom(legacy);
         }
     }
-
-    private static SeraphQoLServerConfig? LoadServerConfigFromCombined(ICoreAPI api)
-    {
-        JObject? combined = api.LoadModConfig<JObject>(ClientConfigFile);
-        if (combined == null) return null;
-        if (!combined.ContainsKey(nameof(SeraphQoLServerConfig.EnableFaunaRebalance))
-            && !combined.ContainsKey(nameof(SeraphQoLServerConfig.FaunaPreset))
-            && !combined.ContainsKey(nameof(SeraphQoLServerConfig.EnableStackSizeModifier))
-            && !combined.ContainsKey(nameof(SeraphQoLServerConfig.StackSizePreset))
-            && !combined.ContainsKey(nameof(SeraphQoLServerConfig.EnableBackpackExpansion))
-            && !combined.ContainsKey(nameof(SeraphQoLServerConfig.BackpackPreset)))
-        {
-            return null;
-        }
-        return combined.ToObject<SeraphQoLServerConfig>();
-    }
-
     private void RefreshSortButtonTooltips()
     {
         if (_capi == null) return;
@@ -1698,11 +1485,6 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     public override void Dispose()
     {
-        if (_sapi != null && _serverConfigTickListenerId != 0)
-        {
-            _sapi.Event.UnregisterGameTickListener(_serverConfigTickListenerId);
-            _serverConfigTickListenerId = 0;
-        }
         if (_capi != null && _clientTickListenerId != 0)
         {
             _capi.Event.UnregisterGameTickListener(_clientTickListenerId);

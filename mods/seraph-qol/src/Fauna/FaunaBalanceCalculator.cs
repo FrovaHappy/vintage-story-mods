@@ -1,4 +1,4 @@
-using SeraphQoL.Config;
+using SeraphQoL.Policy;
 
 namespace SeraphQoL.Fauna;
 
@@ -11,9 +11,9 @@ public sealed class FaunaBalanceCalculator
         double baseMaxHealth,
         FaunaCategory category,
         int generation,
-        EffectiveServerPolicy policy)
+        FaunaPolicy policy)
     {
-        if (baseMaxHealth <= 0 || category == FaunaCategory.Excluded || !policy.EnableFaunaRebalance)
+        if (baseMaxHealth <= 0 || category == FaunaCategory.Excluded || !policy.Enabled)
         {
             return baseMaxHealth;
         }
@@ -40,9 +40,9 @@ public sealed class FaunaBalanceCalculator
         double baseVar,
         FaunaResourceKind kind,
         int generation,
-        EffectiveServerPolicy policy)
+        FaunaPolicy policy)
     {
-        if (kind == FaunaResourceKind.None || !policy.EnableFaunaRebalance)
+        if (kind == FaunaResourceKind.None || !policy.Enabled)
         {
             return (Math.Max(0, baseAvg), Math.Max(0, baseVar));
         }

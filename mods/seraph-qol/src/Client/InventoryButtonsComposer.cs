@@ -41,7 +41,7 @@ public sealed class InventoryButtonsComposer : IDisposable
 
     public void ComposePlayerInventoryButtons(GuiComposer composer, IInventory backpackInventory)
     {
-        if (!_modSystem.EffectivePolicy.EnableInventoryManagement) return;
+        if (!_modSystem.SharedState.Policy.Inventory.Enabled) return;
 
         SeraphQoLClientConfig cfg = _modSystem.ClientConfig;
         (GuiElementDialogTitleBar? titleBar, ElementBounds hostBounds, double cursorX, double y) = ResolveHeaderLayout(composer);
@@ -59,7 +59,7 @@ public sealed class InventoryButtonsComposer : IDisposable
                 cursorX -= Spacing;
             }
 
-            if (!cfg.HideStoreNearbyButton && _modSystem.EffectivePolicy.EnableStoreNearby)
+            if (!cfg.HideStoreNearbyButton && _modSystem.SharedState.Policy.Inventory.StoreNearbyEnabled)
             {
                 AddIconButton(composer, titleBar, addedButtons, "seraphqol-inv-store-nearby", "store-nearby",
                     SeraphQoLLang.Get("tooltip-store-nearby"), cursorX, y,
@@ -135,7 +135,7 @@ public sealed class InventoryButtonsComposer : IDisposable
 
     public void ComposeContainerButtons(GuiComposer composer, IInventory containerInventory)
     {
-        if (!_modSystem.EffectivePolicy.EnableInventoryManagement) return;
+        if (!_modSystem.SharedState.Policy.Inventory.Enabled) return;
 
         SeraphQoLClientConfig cfg = _modSystem.ClientConfig;
         (GuiElementDialogTitleBar? titleBar, ElementBounds hostBounds, double cursorX, double y) = ResolveHeaderLayout(composer);

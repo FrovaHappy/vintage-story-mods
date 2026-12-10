@@ -39,7 +39,7 @@ public sealed class HotbarRefillMonitor
 
     public void Tick()
     {
-        if (!_modSystem.ClientConfig.EnableHotbarRefill || !_modSystem.EffectivePolicy.AllowHotbarRefill)
+        if (!_modSystem.ClientConfig.EnableHotbarRefill || !_modSystem.SharedState.Policy.Inventory.AllowHotbarRefill)
         {
             _previousHotbar.Clear();
             _pending.Clear();
@@ -158,7 +158,7 @@ public sealed class HotbarRefillMonitor
     private RefillSlotSnapshot CaptureSlot(string invClass, int index, ItemSlot slot)
     {
         ItemStack? stack = slot.Itemstack;
-        bool locked = _modSystem.ClientConfig.IsSlotLocked(invClass, index);
+        bool locked = _modSystem.PlayerState.IsSlotLocked(invClass, index);
         if (stack?.Collectible?.Code == null)
         {
             return new RefillSlotSnapshot(invClass, index, null, RefillItemKind.None, 0, 0, 0, locked, false);

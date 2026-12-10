@@ -249,9 +249,29 @@ public sealed class SeraphQoLClientConfig
     public bool EnableDebugLogging { get; set; } = false;
 
     public Dictionary<string, HashSet<int>> LockedSlots { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public bool LockedSlotsMigratedToServer { get; set; }
 
     public void Normalize()
     {
+        var normalizedLocks = new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase);
+        if (LockedSlots != null)
+        {
+            foreach (KeyValuePair<string, HashSet<int>> entry in LockedSlots)
+            {
+                if (string.IsNullOrWhiteSpace(entry.Key) || entry.Value == null || entry.Value.Count == 0)
+                {
+                    continue;
+                }
+
+                var slots = new HashSet<int>(entry.Value.Where(index => index >= 0));
+                if (slots.Count > 0)
+                {
+                    normalizedLocks[entry.Key] = slots;
+                }
+            }
+        }
+        LockedSlots = normalizedLocks;
+
         ToolDurabilityThreshold = Math.Clamp(ToolDurabilityThreshold, MinToolDurabilityThreshold, MaxToolDurabilityThreshold);
         RefillDelayMs = Math.Clamp(RefillDelayMs, MinRefillDelayMs, MaxRefillDelayMs);
         RadialToolModeOuterRadius = Math.Clamp(RadialToolModeOuterRadius, MinRadialOuterRadius, MaxRadialOuterRadius);
@@ -310,43 +330,6 @@ public sealed class SeraphQoLClientConfig
         int next = ((idx + step) % values.Length + values.Length) % values.Length;
         SortOrder = values[next];
         return SortOrder;
-    }
-
-    public bool IsSlotLocked(string inventoryClass, int slotIndex)
-    {
-        if (string.IsNullOrWhiteSpace(inventoryClass) || slotIndex < 0) return false;
-        return LockedSlots.TryGetValue(inventoryClass, out HashSet<int>? set) && set.Contains(slotIndex);
-    }
-
-    public bool ToggleLockedSlot(string inventoryClass, int slotIndex)
-    {
-        if (string.IsNullOrWhiteSpace(inventoryClass) || slotIndex < 0) return false;
-
-        if (!LockedSlots.TryGetValue(inventoryClass, out HashSet<int>? set))
-        {
-            set = new HashSet<int>();
-            LockedSlots[inventoryClass] = set;
-        }
-
-        bool added = set.Add(slotIndex);
-        if (!added)
-        {
-            set.Remove(slotIndex);
-            if (set.Count == 0)
-            {
-                LockedSlots.Remove(inventoryClass);
-            }
-        }
-
-        return added;
-    }
-
-    public IReadOnlyCollection<int> GetLockedSlots(string inventoryClass)
-    {
-        if (string.IsNullOrWhiteSpace(inventoryClass)) return Array.Empty<int>();
-        return LockedSlots.TryGetValue(inventoryClass, out HashSet<int>? set)
-            ? set
-            : Array.Empty<int>();
     }
 
     public bool ApplySetting(string? code, IAttribute? valueAttr)

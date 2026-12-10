@@ -1,5 +1,5 @@
 using SeraphQoL.Common;
-using SeraphQoL.Config;
+using SeraphQoL.Policy;
 
 namespace SeraphQoL.Fauna;
 
@@ -28,9 +28,9 @@ public sealed class FaunaClassifier
         "deer", "doe", "buck", "stag", "fawn", "goat", "ibex", "sheep", "ram", "ewe", "pig", "boar", "sow", "moose", "elk", "gazelle", "antelope", "bison", "aurochs", "cow", "bull", "horse"
     ];
 
-    public FaunaCategory Classify(FaunaEntityDescriptor entity, EffectiveServerPolicy policy)
+    public FaunaCategory Classify(FaunaEntityDescriptor entity, FaunaPolicy policy)
     {
-        if (!policy.EnableFaunaRebalance || string.IsNullOrWhiteSpace(entity.Code))
+        if (!policy.Enabled || string.IsNullOrWhiteSpace(entity.Code))
         {
             return FaunaCategory.Excluded;
         }
@@ -40,12 +40,12 @@ public sealed class FaunaClassifier
             return FaunaCategory.Excluded;
         }
 
-        if (CodePatternMatcher.MatchesAny(entity.Code, policy.FaunaBlacklist))
+        if (CodePatternMatcher.MatchesAny(entity.Code, policy.Blacklist))
         {
             return FaunaCategory.Excluded;
         }
 
-        bool isWhitelisted = CodePatternMatcher.MatchesAny(entity.Code, policy.FaunaWhitelist);
+        bool isWhitelisted = CodePatternMatcher.MatchesAny(entity.Code, policy.Whitelist);
 
         if (!isWhitelisted)
         {

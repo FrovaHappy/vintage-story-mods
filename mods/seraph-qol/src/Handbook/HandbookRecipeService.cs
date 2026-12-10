@@ -65,8 +65,8 @@ public sealed class HandbookRecipeService : IDisposable
 
     private bool CanUseNearbyContainers =>
         _modSystem.ClientConfig.HandbookSearchNearbyContainers
-        && _modSystem.EffectivePolicy.AllowHandbookNearbyCrafting
-        && _modSystem.EffectivePolicy.EnableInventoryManagement;
+        && _modSystem.SharedState.Policy.Inventory.AllowHandbookNearbyCrafting
+        && _modSystem.SharedState.Policy.Inventory.Enabled;
 
     public static bool HasSurvivalCraftingGridOpened(ICoreClientAPI capi)
     {
@@ -567,15 +567,15 @@ public sealed class HandbookRecipeService : IDisposable
         bool includeOpenChests = cfg.HandbookAutoFillIncludeOpenChests && !IsShiftHeld();
 
         var result = new List<ItemSlot>();
-        AddInventorySourceSlots(backpackInv, skipBackpackContainers: true, skipLocked, cfg, result);
-        AddInventorySourceSlots(hotbarInv, skipBackpackContainers: false, skipLocked, cfg, result);
+        AddInventorySourceSlots(backpackInv, skipBackpackContainers: true, skipLocked, _modSystem.PlayerState, result);
+        AddInventorySourceSlots(hotbarInv, skipBackpackContainers: false, skipLocked, _modSystem.PlayerState, result);
 
         if (includeOpenChests)
         {
             foreach (InventoryGeneric inv in invManager.OpenedInventories.OfType<InventoryGeneric>())
             {
                 if (ReferenceEquals(inv, backpackInv) || ReferenceEquals(inv, hotbarInv)) continue;
-                AddInventorySourceSlots(inv, skipBackpackContainers: false, skipLocked: false, cfg, result);
+                AddInventorySourceSlots(inv, skipBackpackContainers: false, skipLocked: false, _modSystem.PlayerState, result);
             }
         }
 
@@ -586,7 +586,7 @@ public sealed class HandbookRecipeService : IDisposable
         IInventory? inventory,
         bool skipBackpackContainers,
         bool skipLocked,
-        SeraphQoLClientConfig cfg,
+        SeraphQoL.PlayerState.PlayerStateRegistry state,
         List<ItemSlot> target)
     {
         if (inventory == null) return;
@@ -597,7 +597,7 @@ public sealed class HandbookRecipeService : IDisposable
             ItemSlot? slot = inventory[i];
             if (slot == null || slot.Empty) continue;
             if (skipBackpackContainers && slot is ItemSlotBackpack) continue;
-            if (skipLocked && cfg.IsSlotLocked(invClass, i)) continue;
+            if (skipLocked && state.IsSlotLocked(invClass, i)) continue;
             target.Add(slot);
         }
     }

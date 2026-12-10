@@ -1129,6 +1129,12 @@
 
     {
       "type": "separator",
+      "title": "seraphqol:config-singleplayer-restart-warning-title",
+      "text": "seraphqol:config-singleplayer-restart-warning-text",
+      "weight": 13.99
+    },
+    {
+      "type": "separator",
       "title": "seraphqol:config-section-server-policy",
       "weight": 14.0
     },

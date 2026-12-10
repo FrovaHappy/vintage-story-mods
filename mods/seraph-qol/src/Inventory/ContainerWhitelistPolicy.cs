@@ -1,5 +1,5 @@
 using SeraphQoL.Common;
-using SeraphQoL.Config;
+using SeraphQoL.Policy;
 
 namespace SeraphQoL.Inventory;
 
@@ -19,7 +19,7 @@ public static class ContainerWhitelistPolicy
         "bettercrates:*"
     ];
 
-    public static bool IsAllowed(string? blockCode, EffectiveServerPolicy policy)
+    public static bool IsAllowed(string? blockCode, InventoryPolicy policy)
     {
         if (string.IsNullOrWhiteSpace(blockCode)) return false;
 

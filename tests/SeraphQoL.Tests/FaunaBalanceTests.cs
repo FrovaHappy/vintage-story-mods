@@ -1,12 +1,13 @@
 using SeraphQoL.Config;
 using SeraphQoL.Fauna;
+using SeraphQoL.Policy;
 using Xunit;
 
 namespace SeraphQoL.Tests;
 
 public sealed class FaunaBalanceTests
 {
-    private static EffectiveServerPolicy VanillaPolicy => EffectiveServerPolicy.FromServerConfig(new SeraphQoLServerConfig());
+    private static FaunaPolicy VanillaPolicy => PolicyBuilder.Build(new SeraphQoLServerConfig(), 1).Fauna;
 
     private static SeraphQoLServerConfig CreateBalancedConfig()
     {
@@ -15,7 +16,7 @@ public sealed class FaunaBalanceTests
         return cfg;
     }
 
-    private static EffectiveServerPolicy BalancedPolicy => EffectiveServerPolicy.FromServerConfig(CreateBalancedConfig());
+    private static FaunaPolicy BalancedPolicy => PolicyBuilder.Build(CreateBalancedConfig(), 1).Fauna;
 
     private static FaunaEntityDescriptor MakeEntity(
         string code,
@@ -83,13 +84,13 @@ public sealed class FaunaBalanceTests
         includeAquaticCfg.IncludeAquaticFauna = true;
         Assert.Equal(
             FaunaCategory.SmallPrey,
-            classifier.Classify(salmon, EffectiveServerPolicy.FromServerConfig(includeAquaticCfg)));
+            classifier.Classify(salmon, PolicyBuilder.Build(includeAquaticCfg, 1).Fauna));
 
         SeraphQoLServerConfig whitelistedCfg = CreateBalancedConfig();
         whitelistedCfg.FaunaWhitelist.Add("game:salmon");
         Assert.Equal(
             FaunaCategory.SmallPrey,
-            classifier.Classify(salmon, EffectiveServerPolicy.FromServerConfig(whitelistedCfg)));
+            classifier.Classify(salmon, PolicyBuilder.Build(whitelistedCfg, 1).Fauna));
     }
 
     [Theory]
@@ -121,7 +122,7 @@ public sealed class FaunaBalanceTests
         var classifier = new FaunaClassifier();
         FaunaEntityDescriptor wolf = MakeEntity("game:wolf-timber-male", maxHealth: 22);
 
-        Assert.Equal(FaunaCategory.Excluded, classifier.Classify(wolf, EffectiveServerPolicy.FromServerConfig(cfg)));
+        Assert.Equal(FaunaCategory.Excluded, classifier.Classify(wolf, PolicyBuilder.Build(cfg, 1).Fauna));
     }
 
     [Theory]
@@ -144,9 +145,9 @@ public sealed class FaunaBalanceTests
     public void BalanceCalculator_DefaultConfigKeepsFaunaAndDropsVanilla()
     {
         var calc = new FaunaBalanceCalculator();
-        EffectiveServerPolicy policy = VanillaPolicy;
+        FaunaPolicy policy = VanillaPolicy;
 
-        Assert.False(policy.EnableFaunaRebalance);
+        Assert.False(policy.Enabled);
         Assert.Equal(10.0, calc.CalculateTargetMaxHealth(10.0, FaunaCategory.SmallPrey, generation: 0, policy));
         Assert.Equal(20.0, calc.CalculateTargetMaxHealth(20.0, FaunaCategory.MediumLargePrey, generation: 0, policy));
         Assert.Equal(20.0, calc.CalculateTargetMaxHealth(20.0, FaunaCategory.Predator, generation: 0, policy));
@@ -160,7 +161,7 @@ public sealed class FaunaBalanceTests
     public void BalanceCalculator_ScalesWildHealthAndDrops_WhenBalancedPresetIsApplied()
     {
         var calc = new FaunaBalanceCalculator();
-        EffectiveServerPolicy policy = BalancedPolicy;
+        FaunaPolicy policy = BalancedPolicy;
 
         Assert.Equal(15.0, calc.CalculateTargetMaxHealth(10.0, FaunaCategory.SmallPrey, generation: 0, policy));
         Assert.Equal(40.0, calc.CalculateTargetMaxHealth(20.0, FaunaCategory.MediumLargePrey, generation: 0, policy));

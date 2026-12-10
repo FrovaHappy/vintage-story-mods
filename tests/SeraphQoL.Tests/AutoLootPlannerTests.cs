@@ -1,5 +1,6 @@
 using SeraphQoL.Config;
 using SeraphQoL.Loot;
+using SeraphQoL.Policy;
 using Xunit;
 
 namespace SeraphQoL.Tests;
@@ -168,15 +169,14 @@ public sealed class AutoLootPlannerTests
     [Fact]
     public void FromPolicy_CopiesAutoLootSettingsAndBlacklist()
     {
-        var policy = new EffectiveServerPolicy(
-            false, 1, 1, 1, 1, 1, 1, 1, false, false, false,
-            new HashSet<string>(), new HashSet<string>(), false, false, 0, false,
-            new HashSet<string>(), new HashSet<string>(),
-            EnableAutoLoot: true,
-            AutoLootRequireSneak: true,
-            AutoLootSkipPlayerCorpses: false,
-            AutoLootMaxDistance: 9,
-            AutoLootBlacklist: new HashSet<string>(["Game:gear-*"], StringComparer.OrdinalIgnoreCase));
+        var policy = new AutoLootPolicy
+        {
+            Enabled = true,
+            RequireSneak = true,
+            SkipPlayerCorpses = false,
+            MaxDistance = 9,
+            Blacklist = new HashSet<string>(["Game:gear-*"], StringComparer.OrdinalIgnoreCase)
+        };
 
         AutoLootOptions options = AutoLootPlanner.FromPolicy(policy);
 

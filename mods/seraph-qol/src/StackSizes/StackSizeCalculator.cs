@@ -1,5 +1,5 @@
 using SeraphQoL.Common;
-using SeraphQoL.Config;
+using SeraphQoL.Policy;
 
 namespace SeraphQoL.StackSizes;
 
@@ -10,20 +10,20 @@ public sealed class StackSizeCalculator
 {
     private readonly StackSizeClassifier _classifier = new();
 
-    public int CalculateTargetMaxStackSize(StackCollectibleDescriptor item, EffectiveServerPolicy policy)
+    public int CalculateTargetMaxStackSize(StackCollectibleDescriptor item, StackPolicy policy)
     {
         int vanilla = Math.Max(1, item.VanillaMaxStackSize);
-        if (!policy.EnableStackSizeModifier || string.IsNullOrWhiteSpace(item.Code))
+        if (!policy.Enabled || string.IsNullOrWhiteSpace(item.Code))
         {
             return vanilla;
         }
 
-        if (CodePatternMatcher.MatchesAny(item.Code, policy.StackSizeBlacklist))
+        if (CodePatternMatcher.MatchesAny(item.Code, policy.Blacklist))
         {
             return vanilla;
         }
 
-        if (CodePatternMatcher.TryResolveOverride(item.Code, policy.StackSizeOverrides, out int overrideValue))
+        if (CodePatternMatcher.TryResolveOverride(item.Code, policy.Overrides, out int overrideValue))
         {
             return Math.Clamp(overrideValue, 1, policy.MaxStackSizeCap);
         }
@@ -39,14 +39,14 @@ public sealed class StackSizeCalculator
             StackCategory.Containers => CalculateCappedSingleCategory(vanilla, policy.EmptyContainersMaxStack, policy),
             StackCategory.FurnitureAndUtility => CalculateCappedSingleCategory(vanilla, policy.FurnitureUtilityMaxStack, policy),
             StackCategory.Clothing => CalculateCappedSingleCategory(vanilla, policy.ClothingMaxStack, policy),
-            StackCategory.BuildingBlocks => ScaleStackable(vanilla, policy.BuildingBlocksStackMultiplier, policy),
-            StackCategory.ResourcesAndMetals => ScaleStackable(vanilla, policy.ResourcesStackMultiplier, policy),
-            StackCategory.FoodAndAgriculture => ScaleStackable(vanilla, policy.FoodStackMultiplier, policy),
-            _ => ScaleStackable(vanilla, policy.MiscStackMultiplier, policy)
+            StackCategory.BuildingBlocks => ScaleStackable(vanilla, policy.BuildingBlocksMultiplier, policy),
+            StackCategory.ResourcesAndMetals => ScaleStackable(vanilla, policy.ResourcesMultiplier, policy),
+            StackCategory.FoodAndAgriculture => ScaleStackable(vanilla, policy.FoodMultiplier, policy),
+            _ => ScaleStackable(vanilla, policy.MiscMultiplier, policy)
         };
     }
 
-    private static int CalculateCappedSingleCategory(int vanilla, int categoryTarget, EffectiveServerPolicy policy)
+    private static int CalculateCappedSingleCategory(int vanilla, int categoryTarget, StackPolicy policy)
     {
         if (vanilla <= 1)
         {
@@ -58,7 +58,7 @@ public sealed class StackSizeCalculator
             return Math.Clamp(categoryTarget, 1, policy.MaxStackSizeCap);
         }
 
-        int scaled = (int)Math.Round(vanilla * policy.GlobalStackMultiplier, MidpointRounding.AwayFromZero);
+        int scaled = (int)Math.Round(vanilla * policy.GlobalMultiplier, MidpointRounding.AwayFromZero);
         int target = policy.AllowUnstackableContainersAndFurniture
             ? Math.Max(scaled, categoryTarget)
             : scaled;
@@ -66,14 +66,14 @@ public sealed class StackSizeCalculator
         return Math.Clamp(target, 1, policy.MaxStackSizeCap);
     }
 
-    private static int ScaleStackable(int vanilla, double categoryMultiplier, EffectiveServerPolicy policy)
+    private static int ScaleStackable(int vanilla, double categoryMultiplier, StackPolicy policy)
     {
         if (vanilla <= 1)
         {
             return vanilla;
         }
 
-        double combined = policy.GlobalStackMultiplier * categoryMultiplier;
+        double combined = policy.GlobalMultiplier * categoryMultiplier;
         int scaled = (int)Math.Round(vanilla * combined, MidpointRounding.AwayFromZero);
         return Math.Clamp(scaled, 1, policy.MaxStackSizeCap);
     }

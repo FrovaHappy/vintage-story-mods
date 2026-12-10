@@ -38,17 +38,18 @@ public sealed class FavoritesManager
         return tree != null && tree.GetBool(GetItemKey(stack));
     }
 
-    public static void SetFavoriteServer(IPlayer player, string itemCode, bool isFavorite)
+    public static bool TrySetFavoriteServer(IPlayer player, string itemCode, bool isFavorite)
     {
-        if (player.Entity?.WatchedAttributes == null || string.IsNullOrWhiteSpace(itemCode)) return;
-        if (!ClientInputLimits.IsValidFavoriteKey(itemCode)) return;
+        if (player.Entity?.WatchedAttributes == null || string.IsNullOrWhiteSpace(itemCode)) return false;
+        if (!ClientInputLimits.IsValidFavoriteKey(itemCode)) return false;
 
         EnsureInitialized(player);
         ITreeAttribute? tree = player.Entity.WatchedAttributes.GetTreeAttribute(FavoritesAttributeKey);
-        if (tree == null) return;
+        if (tree == null) return false;
 
         bool alreadyStored = tree.GetBool(itemCode);
-        if (isFavorite && !ClientInputLimits.CanStoreFavorite(tree.Count, alreadyStored)) return;
+        if (alreadyStored == isFavorite) return false;
+        if (isFavorite && !ClientInputLimits.CanStoreFavorite(tree.Count, alreadyStored)) return false;
 
         if (isFavorite)
         {
@@ -60,19 +61,37 @@ public sealed class FavoritesManager
         }
 
         player.Entity.WatchedAttributes.MarkPathDirty(FavoritesAttributeKey);
+        return true;
     }
 
-    public void ToggleFavoriteClient(ICoreClientAPI capi, ItemStack stack)
+    public static IReadOnlySet<string> GetFavoriteKeys(IPlayer? player)
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        ITreeAttribute? tree = player?.Entity?.WatchedAttributes?.GetTreeAttribute(FavoritesAttributeKey);
+        if (tree == null) return result;
+
+        foreach (KeyValuePair<string, IAttribute> entry in tree)
+        {
+            if (entry.Value?.GetValue() is true)
+            {
+                result.Add(entry.Key);
+            }
+        }
+
+        return result;
+    }
+
+    public static void ToggleFavoriteClient(
+        ICoreClientAPI capi,
+        PlayerState.PlayerStateRegistry state,
+        ItemStack stack)
     {
         if (stack.Collectible?.Code == null) return;
-        IPlayer? player = capi.World?.Player;
-        if (player?.Entity?.WatchedAttributes == null) return;
 
-        EnsureInitialized(player);
         string key = GetItemKey(stack);
-        bool nextState = !IsFavorite(player, stack);
+        if (!ClientInputLimits.IsValidFavoriteKey(key)) return;
 
-        SetFavoriteServer(player, key, nextState);
+        bool nextState = !state.IsFavorite(key);
         capi.Network.GetChannel("seraphqol")?.SendPacket(new UpdateFavoritePacket
         {
             ItemCode = key,

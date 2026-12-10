@@ -1,5 +1,5 @@
 using SeraphQoL.Common;
-using SeraphQoL.Config;
+using SeraphQoL.Policy;
 using Vintagestory.API.Common;
 using Vintagestory.GameContent;
 
@@ -8,20 +8,35 @@ namespace SeraphQoL.StackSizes;
 /// <summary>
 /// Adaptador de infraestructura que captura los MaxStackSize base y aplica políticas en vivo sobre CollectibleObject.
 /// </summary>
-public sealed class StackSizeAssetsService
+public sealed class StackSizeAssetsService : IPolicyModule
 {
     private readonly StackSizeCalculator _calculator = new();
 
-    public void ApplyToCollectibles(ICoreAPI api, EffectiveServerPolicy policy)
+    public string ModuleId => "stacks";
+
+    public void CaptureBaseline(ICoreAPI api)
     {
         if (api.World?.Collectibles == null) return;
+        foreach (CollectibleObject collectible in api.World.Collectibles)
+        {
+            if (collectible != null && collectible.Id != 0)
+            {
+                StackSizeBaseMaxCache.GetOrCapture(collectible);
+            }
+        }
+    }
 
-        if (AssetPolicyApplyGate.ShouldSkip(api))
+    public void Apply(ICoreAPI api, SharedPolicy policy, PolicyOwnership ownership)
+    {
+        if (!PolicyOwnershipResolver.ShouldApplyAssetPolicy(ownership))
         {
             api.Logger.Debug("[SeraphQoL] Stack size policy left to the integrated server in single-player (shared collectibles).");
             return;
         }
 
+        if (api.World?.Collectibles == null) return;
+
+        StackPolicy stackPolicy = policy.Stacks;
         int updatedCount = 0;
         foreach (CollectibleObject collectible in api.World.Collectibles)
         {
@@ -33,7 +48,7 @@ public sealed class StackSizeAssetsService
 
             int vanillaMax = StackSizeBaseMaxCache.GetOrCapture(collectible);
             StackCollectibleDescriptor descriptor = BuildDescriptor(collectible, code, vanillaMax);
-            int targetMax = _calculator.CalculateTargetMaxStackSize(descriptor, policy);
+            int targetMax = _calculator.CalculateTargetMaxStackSize(descriptor, stackPolicy);
 
             if (collectible.MaxStackSize != targetMax)
             {
@@ -42,11 +57,11 @@ public sealed class StackSizeAssetsService
             }
         }
 
-        if (policy.EnableStackSizeModifier || updatedCount > 0)
+        if (stackPolicy.Enabled || updatedCount > 0)
         {
             api.Logger.Notification(
                 "[SeraphQoL] Stack size policy applied ({0}): {1} collectible(s) updated.",
-                policy.EnableStackSizeModifier ? "enabled" : "vanilla",
+                stackPolicy.Enabled ? "enabled" : "vanilla",
                 updatedCount);
         }
     }

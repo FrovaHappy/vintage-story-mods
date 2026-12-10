@@ -1,5 +1,6 @@
 using SeraphQoL.Config;
 using SeraphQoL.Inventory;
+using SeraphQoL.Policy;
 using SeraphQoL.Network;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -244,7 +245,7 @@ public sealed class AlloyDepositService
         {
             for (int i = 0; i < inv.Count; i++)
             {
-                if (_modSystem.ClientConfig.IsSlotLocked(invClass, i)) continue;
+                if (_modSystem.PlayerState.IsSlotLocked(invClass, i)) continue;
                 ItemSlot? slot = inv[i];
                 if (slot == null || slot.Empty || slot is ItemSlotBackpack || slot.Itemstack?.Collectible == null) continue;
 
@@ -285,7 +286,7 @@ public sealed class AlloyDepositService
 
         BlockPos min = firepitPos.AddCopy(-radius, -radius, -radius);
         BlockPos max = firepitPos.AddCopy(radius, radius, radius);
-        EffectiveServerPolicy policy = _modSystem.EffectivePolicy;
+        InventoryPolicy policy = _modSystem.SharedState.Policy.Inventory;
 
         accessor.WalkBlocks(min, max, (block, x, y, z) =>
         {

@@ -195,6 +195,8 @@
   "config-include-aquatic-fauna": "Включить водную фауну",
   "config-include-aquatic-fauna-comment": "Включить водных животных в ребаланс фауны.",
 
+  "config-singleplayer-restart-warning-title": "Примечание для одиночной игры",
+  "config-singleplayer-restart-warning-text": "Изменения серверных настроек сохраняются при нажатии «Сохранить», но в одиночном мире могут отобразиться только после перезапуска мира.",
   "config-section-server-policy": "15. Правила сервера и доступы (Только сервер)",
   "config-enable-inventory-management": "Включить QoL инвентаря",
   "config-enable-inventory-management-comment": "Серверный переключатель для сортировки, быстрого сброса и сброса рядом.",

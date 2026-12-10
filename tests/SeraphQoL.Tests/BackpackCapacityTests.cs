@@ -1,5 +1,6 @@
 using SeraphQoL.Backpacks;
 using SeraphQoL.Config;
+using SeraphQoL.Policy;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Xunit;
@@ -23,11 +24,11 @@ public sealed class BackpackCapacityTests
             HasStorageTags: hasStorageTags);
     }
 
-    private static EffectiveServerPolicy PolicyFor(BackpackPreset preset)
+    private static BackpackPolicy PolicyFor(BackpackPreset preset)
     {
         var cfg = new SeraphQoLServerConfig();
         cfg.ApplyBackpackPreset(preset);
-        return EffectiveServerPolicy.FromServerConfig(cfg);
+        return PolicyBuilder.Build(cfg, 1).Backpacks;
     }
 
     [Theory]
@@ -65,9 +66,9 @@ public sealed class BackpackCapacityTests
     public void Calculator_WhenVanillaOrDisabled_PreservesBaseSlots()
     {
         var calculator = new BackpackCapacityCalculator();
-        EffectiveServerPolicy policy = PolicyFor(BackpackPreset.Vanilla);
+        BackpackPolicy policy = PolicyFor(BackpackPreset.Vanilla);
 
-        Assert.False(policy.EnableBackpackExpansion);
+        Assert.False(policy.Enabled);
         Assert.Equal(6, calculator.CalculateTargetSlots(MakeBag("game:backpack-normal", 6), policy));
         Assert.Equal(16, calculator.CalculateTargetSlots(MakeBag("game:hoovedwearables-lowerbackside-saddlebags1", 16), policy));
         Assert.Equal(20, calculator.CalculateTargetSlots(MakeBag("game:hoovedwearables-lowerbackside-saddlebags2", 20), policy));
@@ -81,7 +82,7 @@ public sealed class BackpackCapacityTests
         var serverService = new BackpackAssetsService();
         var clientService = new BackpackAssetsService();
         var calculator = new BackpackCapacityCalculator();
-        EffectiveServerPolicy policy = PolicyFor(BackpackPreset.BiggerBackpacks2x);
+        BackpackPolicy policy = PolicyFor(BackpackPreset.BiggerBackpacks2x);
 
         int baseSlots = serverService.GetBaseQuantitySlots(code, 6);
         int serverTarget = calculator.CalculateTargetSlots(MakeBag(code, baseSlots), policy);
@@ -96,7 +97,7 @@ public sealed class BackpackCapacityTests
     public void Calculator_BiggerBackpacks2x_DoublesVanillaSaddlebagsAndModdedBagsAndExcludesGlider()
     {
         var calculator = new BackpackCapacityCalculator();
-        EffectiveServerPolicy policy = PolicyFor(BackpackPreset.BiggerBackpacks2x);
+        BackpackPolicy policy = PolicyFor(BackpackPreset.BiggerBackpacks2x);
 
         Assert.Equal(6, calculator.CalculateTargetSlots(MakeBag("game:basket-normal-reed", 3), policy));
         Assert.Equal(8, calculator.CalculateTargetSlots(MakeBag("game:hunterbackpack", 4), policy));
@@ -128,7 +129,7 @@ public sealed class BackpackCapacityTests
         cfg.BackpackOverrides["ithaniabackpacks:ithanialeather"] = 18;
         cfg.BackpackOverrides["game:glider"] = 4;
 
-        EffectiveServerPolicy policy = EffectiveServerPolicy.FromServerConfig(cfg);
+        BackpackPolicy policy = PolicyBuilder.Build(cfg, 1).Backpacks;
         var calculator = new BackpackCapacityCalculator();
 
         Assert.Equal(3, calculator.CalculateTargetSlots(MakeBag("game:basket-normal-reed", 3), policy));

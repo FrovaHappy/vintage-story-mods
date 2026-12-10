@@ -1,4 +1,5 @@
 using SeraphQoL.Config;
+using SeraphQoL.Policy;
 using SeraphQoL.StackSizes;
 using Vintagestory.API.Common;
 using Xunit;
@@ -34,11 +35,11 @@ public sealed class StackSizeTests
             CreativeTabs: tabs);
     }
 
-    private static EffectiveServerPolicy PolicyFor(StackSizePreset preset)
+    private static StackPolicy PolicyFor(StackSizePreset preset)
     {
         var cfg = new SeraphQoLServerConfig();
         cfg.ApplyStackPreset(preset);
-        return EffectiveServerPolicy.FromServerConfig(cfg);
+        return PolicyBuilder.Build(cfg, 1).Stacks;
     }
 
     [Theory]
@@ -113,9 +114,9 @@ public sealed class StackSizeTests
     public void Calculator_WhenVanillaOrDisabled_PreservesOriginalMaxStackSizes()
     {
         var calculator = new StackSizeCalculator();
-        EffectiveServerPolicy policy = PolicyFor(StackSizePreset.Vanilla);
+        StackPolicy policy = PolicyFor(StackSizePreset.Vanilla);
 
-        Assert.False(policy.EnableStackSizeModifier);
+        Assert.False(policy.Enabled);
         Assert.Equal(64, calculator.CalculateTargetMaxStackSize(MakeItem("game:cobblestone-granite", 64, isBlock: true), policy));
         Assert.Equal(1, calculator.CalculateTargetMaxStackSize(MakeItem("game:barrel", 1, isBlock: true, className: "BlockBarrel"), policy));
         Assert.Equal(16, calculator.CalculateTargetMaxStackSize(MakeItem("game:ingot-copper", 16), policy));
@@ -125,7 +126,7 @@ public sealed class StackSizeTests
     public void Calculator_P1nksBalanced_ScalesStackablesAndCapsContainersAndClothingSafely()
     {
         var calculator = new StackSizeCalculator();
-        EffectiveServerPolicy policy = PolicyFor(StackSizePreset.P1nksBalanced);
+        StackPolicy policy = PolicyFor(StackSizePreset.P1nksBalanced);
 
         Assert.Equal(128, calculator.CalculateTargetMaxStackSize(MakeItem("game:cobblestone-granite", 64, isBlock: true), policy));
         Assert.Equal(32, calculator.CalculateTargetMaxStackSize(MakeItem("game:ingot-copper", 16), policy));
@@ -148,7 +149,7 @@ public sealed class StackSizeTests
         var cfg = new SeraphQoLServerConfig();
         cfg.ApplyStackPreset(StackSizePreset.P1nksBalanced);
         cfg.AllowUnstackableContainersAndFurniture = false;
-        EffectiveServerPolicy policy = EffectiveServerPolicy.FromServerConfig(cfg);
+        StackPolicy policy = PolicyBuilder.Build(cfg, 1).Stacks;
         var calculator = new StackSizeCalculator();
 
         Assert.Equal(1, calculator.CalculateTargetMaxStackSize(MakeItem("game:barrel", 1, isBlock: true, className: "BlockBarrel"), policy));
@@ -162,7 +163,7 @@ public sealed class StackSizeTests
     {
         var collectible = new Item { MaxStackSize = 64 };
         var calculator = new StackSizeCalculator();
-        EffectiveServerPolicy p1nks = PolicyFor(StackSizePreset.P1nksBalanced);
+        StackPolicy p1nks = PolicyFor(StackSizePreset.P1nksBalanced);
 
         int vanillaMax = StackSizeBaseMaxCache.GetOrCapture(collectible);
         collectible.MaxStackSize = calculator.CalculateTargetMaxStackSize(
@@ -191,7 +192,7 @@ public sealed class StackSizeTests
         cfg.StackSizeOverrides["game:ingot-gold"] = 12;
         cfg.StackSizeOverrides["game:nugget-*"] = 999;
 
-        EffectiveServerPolicy policy = EffectiveServerPolicy.FromServerConfig(cfg);
+        StackPolicy policy = PolicyBuilder.Build(cfg, 1).Stacks;
         var calculator = new StackSizeCalculator();
 
         // Blacklist keeps vanilla

@@ -2,6 +2,7 @@ using HarmonyLib;
 using SeraphQoL.Client;
 using SeraphQoL.Config;
 using SeraphQoL.Network;
+using SeraphQoL.Policy;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -18,7 +19,7 @@ public sealed class ProjectileTrackerServer
 {
     private readonly ICoreServerAPI _sapi;
     private readonly IServerNetworkChannel _channel;
-    private readonly Func<EffectiveServerPolicy> _policyProvider;
+    private readonly Func<InventoryPolicy> _policyProvider;
     private readonly ProjectileTrackerState _state = new();
 
     private long _tickListenerId;
@@ -27,7 +28,7 @@ public sealed class ProjectileTrackerServer
     public ProjectileTrackerServer(
         ICoreServerAPI sapi,
         IServerNetworkChannel channel,
-        Func<EffectiveServerPolicy> policyProvider)
+        Func<InventoryPolicy> policyProvider)
     {
         _sapi = sapi;
         _channel = channel;
@@ -209,7 +210,7 @@ public sealed class ProjectileTrackerClient
             return;
         }
 
-        if (!_modSystem.ClientConfig.EnableProjectileTracker || !_modSystem.EffectivePolicy.AllowProjectileTracker)
+        if (!_modSystem.ClientConfig.EnableProjectileTracker || !_modSystem.SharedState.Policy.Inventory.AllowProjectileTracker)
         {
             return;
         }

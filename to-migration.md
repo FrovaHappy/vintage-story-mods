@@ -95,17 +95,19 @@ Inventario de sistemas heredados detectados durante la revisión de `seraph-qol`
 
 ### 3.2 Reflexión para ConfigLib y GUI
 
-- **`SeraphQoLModSystem.cs`:** `GetConfigLibConfig`, `GetSetting`/`SetValue`, `ReadServerConfigFromConfigLib`, `PersistConfigLibSnapshotToJson`, `GetAllConfigLibKeys` (reflexión sobre ConfigLib).
+- **Resuelto (política compartida, 2026-12-09):** se retiraron `GetConfigLibConfig`, `ReadServerConfigFromConfigLib`, `PersistConfigLibSnapshotToJson` y `GetAllConfigLibKeys`; ConfigLib quedó como adaptador de entrada en `ConfigLibAdapter`.
 - **`SeraphQoLModSystem.cs:46-47`:** `CreatureContentsEntityField` por reflexión para cerrar el GUI de autoloot.
 - **`SeraphQoLCompassPatches.cs`:** reflexión sobre `GuiStyle.DialogToScreenPadding`.
 - **Problema:** fragilidad ante cambios de API; la parte de ConfigLib se elimina en la Fase 3 del ODD de política. Las otras dos deberían aislarse en adaptadores con fallback seguro.
 
-## 4. Configuración legada
+## 4. Configuración legada (resuelta)
 
-- **`MergeServerSettingsIfCombinedNewer` / `LoadServerConfigFromCombined` / `StoreMergedConfig`:** heurística por timestamp entre `seraphqol.json` y `seraphqol-server.json` para migrar el formato combinado antiguo. Se retira en la Fase 3 del ODD de política, tras una migración única.
-- **`_suppressConfigLibEvents`:** flag para evitar bucles de eventos al escribir en ConfigLib. Se elimina en la Fase 3.
-- **`EffectiveServerPolicy`:** record posicional de ~50 parámetros. Se reemplaza por `SharedPolicy` compuesta en el ODD de política.
-- **`AssetPolicyApplyGate`:** puerta ad-hoc para single-player. Se reemplaza por `PolicyOwnershipResolver` en la Fase 2.
+Los ítems de esta sección se cerraron con `odd/tasks/shared-policy-authority.md` el 2026-12-09. Se conservan como referencia histórica:
+
+- **`MergeServerSettingsIfCombinedNewer` / `LoadServerConfigFromCombined` / `StoreMergedConfig`:** retirados; queda solo la migración única desde el formato combinado y `seraphqol-server.json` es la fuente canónica.
+- **`_suppressConfigLibEvents`:** eliminado; ConfigLib ya no se reescribe desde el servidor.
+- **`EffectiveServerPolicy`:** reemplazado por `SharedPolicy` compuesta.
+- **`AssetPolicyApplyGate`:** reemplazado por `PolicyOwnershipResolver`.
 
 ## 5. Prioridad sugerida para futuras tareas
 

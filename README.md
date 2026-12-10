@@ -30,7 +30,10 @@ vintage-story-mods/
 │   ├── bump-mods.mjs               # Bump SemVer, tags y changelogs congelados
 │   ├── publish-moddb.mjs           # Publicación de releases y descripción a ModDB
 │   ├── update-publish-options.mjs  # Refresca el desplegable de tags de Publish to ModDB
-│   └── package-mods.ps1            # Compilación, empaquetado (.zip) y despliegue aislado
+│   ├── package-mods.ps1            # Compilación, empaquetado (.zip) y despliegue aislado
+│   ├── mod-dev.ps1                 # Despliegue Debug del cliente (carpetas *-dev) y restauración
+│   ├── start-local-test-server.ps1 # Servidor dedicado local aislado para pruebas MP
+│   └── start-multiplayer-dev.ps1   # Preparación MP para VS Code: cliente Debug + servidor listo
 ├── mods/
 │   ├── comerciantes/               # Traders Overhaul (tradersoverhaul)
 │   │   ├── Comerciantes.csproj
@@ -83,8 +86,10 @@ vintage-story-mods/
    La publicación a ModDB se hace con el workflow manual **Publish to ModDB** (o localmente con `scripts/publish-moddb.mjs`). El tag se elige desde un desplegable que se refresca automáticamente al empujar un tag (`Refresh ModDB publish options`). Requiere el secret `VSMODDB_COOKIE`; ver [`docs/mod-publisher-guide.md`](docs/mod-publisher-guide.md#4-publicación-automática-a-moddb-github-actions).
 4. **Herramientas de Inspección recomendadas**:
    - [ILSpy](https://github.com/icsharpcode/ILSpy) o [JetBrains dotPeek](https://www.jetbrains.com/decompiler/) para analizar `VintagestoryAPI.dll`, `VintagestoryLib.dll` y `VSEssentials.dll`.
-5. **Depuración en juego de SeraphQoL**:
-   - En VS Code, ejecutar `Vintage Story - SeraphQoL Dev` desde `Run and Debug`. Compila en `Debug`, despliega el mod como carpeta con símbolos y habilita diagnósticos sin eco al chat.
-   - Al terminar la sesión de depuración, `postDebugTask` restaura el ZIP de SeraphQoL que estaba instalado. Si el juego sigue abierto, cerrarlo y ejecutar la tarea `Dev: restore SeraphQoL`.
+5. **Depuración en juego (VS Code, `Run and Debug`)**: dos modos principales; ambos compilan en `Debug`, despliegan los mods como carpetas con símbolos en `%APPDATA%\VintagestoryData\Mods` y habilitan diagnósticos sin eco al chat (variables `SERAPHQOL_DEV_MODE=1`).
+   - **`Vintage Story - MP: Server + Game (All Mods)`** (pruebas en servidor dedicado): el `preLaunchTask` despliega el cliente en Debug, compila/empaqueta en Release, arranca el servidor dedicado aislado en una ventana visible (`scripts/start-local-test-server.ps1`, datos en `%LOCALAPPDATA%\Temp\opencode\seraphqol-local-server`, puerto `42421`, admin por defecto sin contraseña) y espera a que esté listo; el juego se lanza ya conectado con `-c 127.0.0.1:42421`. Solo SeraphQoL en servidor y cliente: `pwsh -File scripts/start-multiplayer-dev.ps1 -Mods seraphqol`.
+   - **`Vintage Story - SP: Game Only (All Mods)`** (singleplayer): despliega en Debug y lanza el juego sin servidor. Secundarios: `SP: SeraphQoL Only` y `SP: TradersOverhaul Only` para un solo mod.
+   - Al terminar la sesión, `postDebugTask` restaura los ZIP instalados originalmente (`Dev: restore ...`). Si el juego sigue abierto, cerrarlo y ejecutar la tarea manualmente. En modo MP el servidor **no** se detiene solo: cierra su ventana (Ctrl+C, apagado limpio) o usa la tarea `MP: stop local server` (cierre inmediato). Si el servidor ya corre, el arranque lo reutiliza sin recargar paquetes: si cambiaste código, deténlo antes de volver a lanzar.
+   - Servidor suelto (sin VS Code): `pwsh -File scripts/start-local-test-server.ps1 -Build -Visible -Wait` (acepta `-Mods seraphqol|tradersoverhaul`, `-Port`, `-Fresh`, `-Foreground` y `-Stop`). Para breakpoints del lado servidor con el servidor ya levantado, usar la configuración `Vintage Story - Attach: Local Server`.
    - Los tiempos y bytes asignados en búsqueda, construcción de candidatos, planificación y render de objetos del suelo se registran en `%APPDATA%\VintagestoryData\Logs\client-main.log` bajo `GroundItem/Perf`.
    - Para reproducir los microtirones, anotar el frametime y comparar el mismo combate/loot con `EnableGroundItemHighlight` activado y desactivado.

@@ -2,7 +2,32 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Vintage Story - All Mods Dev",
+      "name": "Vintage Story - MP: Server + Game (All Mods)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "MP: prepare and start local server",
+      "postDebugTask": "Dev: restore all mods",
+      "program": "${env:APPDATA}\\Vintagestory\\Vintagestory.exe",
+      "cwd": "${env:APPDATA}\\Vintagestory",
+      "args": ["-c", "127.0.0.1:42421"],
+      "env": {
+        "SERAPHQOL_DEV_MODE": "1"
+      },
+      "console": "internalConsole",
+      "justMyCode": false,
+      "stopAtEntry": false,
+      "symbolOptions": {
+        "searchPaths": [
+          "${workspaceFolder}\\mods\\seraph-qol\\bin\\Debug\\net10.0",
+          "${workspaceFolder}\\mods\\comerciantes\\bin\\Debug\\net10.0",
+          "${env:APPDATA}\\VintagestoryData\\Mods\\seraphqol-dev",
+          "${env:APPDATA}\\VintagestoryData\\Mods\\tradersoverhaul-dev"
+        ],
+        "searchMicrosoftSymbolServer": false
+      }
+    },
+    {
+      "name": "Vintage Story - SP: Game Only (All Mods)",
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "Dev: deploy all mods",
@@ -27,7 +52,7 @@
       }
     },
     {
-      "name": "Vintage Story - SeraphQoL Dev",
+      "name": "Vintage Story - SP: SeraphQoL Only",
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "Dev: deploy SeraphQoL",
@@ -50,7 +75,7 @@
       }
     },
     {
-      "name": "Vintage Story - TradersOverhaul Dev",
+      "name": "Vintage Story - SP: TradersOverhaul Only",
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "Dev: deploy TradersOverhaul",
@@ -66,6 +91,23 @@
         "searchPaths": [
           "${workspaceFolder}\\mods\\comerciantes\\bin\\Debug\\net10.0",
           "${env:APPDATA}\\VintagestoryData\\Mods\\tradersoverhaul-dev"
+        ],
+        "searchMicrosoftSymbolServer": false
+      }
+    },
+    {
+      "name": "Vintage Story - Attach: Local Server",
+      "type": "coreclr",
+      "request": "attach",
+      "processName": "VintagestoryServer.exe",
+      "justMyCode": false,
+      "stopAtEntry": false,
+      "symbolOptions": {
+        "searchPaths": [
+          "${workspaceFolder}\\mods\\seraph-qol\\bin\\Release\\net10.0",
+          "${workspaceFolder}\\mods\\comerciantes\\bin\\Release\\net10.0",
+          "${workspaceFolder}\\mods\\seraph-qol\\bin\\Debug\\net10.0",
+          "${workspaceFolder}\\mods\\comerciantes\\bin\\Debug\\net10.0"
         ],
         "searchMicrosoftSymbolServer": false
       }

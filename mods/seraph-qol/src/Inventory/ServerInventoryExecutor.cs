@@ -1,6 +1,7 @@
 using HarmonyLib;
 using SeraphQoL.Alloy;
 using SeraphQoL.Config;
+using SeraphQoL.Policy;
 using SeraphQoL.Handbook;
 using SeraphQoL.Network;
 using Vintagestory.API.Common;
@@ -27,14 +28,17 @@ public sealed class ServerInventoryExecutor
     public void HandleSortInventory(
         IServerPlayer player,
         SortInventoryPacket packet,
-        EffectiveServerPolicy policy)
+        InventoryPolicy policy)
     {
-        if (!policy.EnableInventoryManagement) return;
+        if (!policy.Enabled) return;
 
         IInventory? targetInv = ResolveTargetInventory(player, packet.InventoryId, policy);
         if (targetInv == null) return;
 
-        if (!policy.AllowSortingRuinedContainers && IsRuinedContainer(player.Entity?.World, targetInv))
+        var entity = player.Entity;
+        if (entity == null) return;
+
+        if (!policy.AllowSortingRuinedContainers && IsRuinedContainer(entity.World, targetInv))
         {
             player.SendIngameError("seraphqol:sort-ruined-container", SeraphQoLLang.Get("error-sort-ruined-container"));
             return;
@@ -59,9 +63,9 @@ public sealed class ServerInventoryExecutor
                 bool isFavorite = stack != null && FavoritesManager.IsFavorite(player, stack);
                 isProtected[i] = !isSortable || isLocked || (packet.SkipFavoritesWhenSorting && isFavorite);
 
-                double freshness = ExtractFreshnessRatio(player.Entity.World, stack, out bool isPerishable);
+                double freshness = ExtractFreshnessRatio(entity.World, stack, out bool isPerishable);
                 double temperature = isPerishable && stack != null
-                    ? stack.Collectible.GetTemperature(player.Entity.World, stack)
+                    ? stack.Collectible.GetTemperature(entity.World, stack)
                     : 0;
                 string code = stack?.Collectible?.Code?.ToString() ?? string.Empty;
                 string displayName = stack != null ? stack.GetName() : string.Empty;
@@ -101,11 +105,11 @@ public sealed class ServerInventoryExecutor
                 return;
             }
 
-            ApplySortPlan(player.Entity.World, targetSlots, snapshot, plan, isProtected);
+            ApplySortPlan(entity.World, targetSlots, snapshot, plan, isProtected);
         }
         catch (Exception ex)
         {
-            player.Entity.World.Logger.Fatal("[SeraphQoL] Sort failed for {0}, rolling back: {1}", player.PlayerName, ex);
+            entity.World.Logger.Fatal("[SeraphQoL] Sort failed for {0}, rolling back: {1}", player.PlayerName, ex);
             RollbackSnapshot(targetSlots, snapshot, isProtected);
             player.SendIngameError("seraphqol:sort-rollback", SeraphQoLLang.Get("error-sort-rollback"));
         }
@@ -114,9 +118,9 @@ public sealed class ServerInventoryExecutor
     public int HandleQuickStore(
         IServerPlayer player,
         QuickStorePacket packet,
-        EffectiveServerPolicy policy)
+        InventoryPolicy policy)
     {
-        if (!policy.EnableInventoryManagement) return 0;
+        if (!policy.Enabled) return 0;
 
         IInventory? destInv = ResolveTargetInventory(player, packet.InventoryId, policy);
         if (destInv == null) return 0;
@@ -128,7 +132,7 @@ public sealed class ServerInventoryExecutor
     public void HandleHotbarRefill(
         IServerPlayer player,
         HotbarRefillPacket packet,
-        EffectiveServerPolicy policy)
+        InventoryPolicy policy)
     {
         if (!policy.AllowHotbarRefill || string.IsNullOrWhiteSpace(packet.ExpectedItemCode)) return;
 
@@ -227,7 +231,7 @@ public sealed class ServerInventoryExecutor
     private static IInventory? ResolveTargetInventory(
         IServerPlayer player,
         string? inventoryId,
-        EffectiveServerPolicy policy)
+        InventoryPolicy policy)
     {
         if (string.IsNullOrWhiteSpace(inventoryId)
             || inventoryId.Length > ServerRequestLimits.MaxInventoryIdLength)
@@ -292,9 +296,9 @@ public sealed class ServerInventoryExecutor
     public (int MovedStacks, int ContainerCount, List<BlockPos> RemeshPositions) HandleStoreNearby(
         IServerPlayer player,
         StoreNearbyPacket packet,
-        EffectiveServerPolicy policy)
+        InventoryPolicy policy)
     {
-        if (!policy.EnableInventoryManagement || !policy.EnableStoreNearby)
+        if (!policy.Enabled || !policy.StoreNearbyEnabled)
         {
             return (0, 0, new List<BlockPos>());
         }
@@ -710,7 +714,7 @@ public sealed class ServerInventoryExecutor
     public AlloyScanResultPacket HandleAlloyScan(
         IServerPlayer player,
         RequestAlloyScanPacket packet,
-        EffectiveServerPolicy policy)
+        InventoryPolicy policy)
     {
         int radius = Math.Clamp(
             packet.SearchRadius,
@@ -737,7 +741,7 @@ public sealed class ServerInventoryExecutor
         }
 
         double distance = DistanceToBlockCenter(player, firepit.Pos);
-        if (!AlloyInteractionGuard.IsScanAllowed(policy.EnableInventoryManagement, firepitPresent: true, distance))
+        if (!AlloyInteractionGuard.IsScanAllowed(policy.Enabled, firepitPresent: true, distance))
         {
             return result;
         }
@@ -787,13 +791,13 @@ public sealed class ServerInventoryExecutor
     public (int MovedItems, int MovedFuel, List<BlockPos> RemeshPositions, AlloyScanResultPacket? NearbyScan) HandleAlloyDeposit(
         IServerPlayer player,
         AlloyDepositPacket packet,
-        EffectiveServerPolicy policy)
+        InventoryPolicy policy)
     {
         var remeshPositions = new List<BlockPos>();
         IWorldAccessor? world = player.Entity?.World;
         if (world == null || packet.FirepitPos == null) return (0, 0, remeshPositions, null);
 
-        if (!policy.EnableInventoryManagement) return (0, 0, remeshPositions, null);
+        if (!policy.Enabled) return (0, 0, remeshPositions, null);
 
         if (world.BlockAccessor.GetBlockEntity(packet.FirepitPos) is not BlockEntityFirepit firepit
             || firepit.Inventory is not InventorySmelting smelting)
@@ -806,7 +810,7 @@ public sealed class ServerInventoryExecutor
         List<int> metalMaxItemsAllowed = packet.MetalMaxItemsAllowed ?? [];
 
         var validation = new AlloyDepositValidationState(
-            policy.EnableInventoryManagement,
+            policy.Enabled,
             FirepitPresent: true,
             InventoryOpen: IsInventoryOpen(player, smelting),
             DistanceToFirepit: DistanceToBlockCenter(player, firepit.Pos),
@@ -997,7 +1001,7 @@ public sealed class ServerInventoryExecutor
     public HandbookScanResultPacket HandleHandbookScan(
         IServerPlayer player,
         RequestHandbookScanPacket packet,
-        EffectiveServerPolicy policy)
+        InventoryPolicy policy)
     {
         int radius = Math.Clamp(
             packet.SearchRadius,
@@ -1011,7 +1015,7 @@ public sealed class ServerInventoryExecutor
 
         IWorldAccessor? world = player.Entity?.World;
         BlockPos? center = player.Entity?.Pos?.AsBlockPos;
-        if (world == null || center == null || !policy.EnableInventoryManagement || !policy.AllowHandbookNearbyCrafting)
+        if (world == null || center == null || !policy.Enabled || !policy.AllowHandbookNearbyCrafting)
         {
             return result;
         }
@@ -1055,12 +1059,12 @@ public sealed class ServerInventoryExecutor
     public (bool Success, List<BlockPos> RemeshPositions) HandleHandbookFillGrid(
         IServerPlayer player,
         HandbookFillGridPacket packet,
-        EffectiveServerPolicy policy)
+        InventoryPolicy policy)
     {
         var remeshPositions = new List<BlockPos>();
         IWorldAccessor? world = player.Entity?.World;
         BlockPos? center = player.Entity?.Pos?.AsBlockPos;
-        if (world == null || center == null || !policy.EnableInventoryManagement)
+        if (world == null || center == null || !policy.Enabled)
         {
             return (false, remeshPositions);
         }
@@ -1498,7 +1502,7 @@ public sealed class ServerInventoryExecutor
         IServerPlayer player,
         BlockPos center,
         int radius,
-        EffectiveServerPolicy policy,
+        InventoryPolicy policy,
         BlockPos? excludePos)
     {
         BlockPos min = center.AddCopy(-radius, -radius, -radius);

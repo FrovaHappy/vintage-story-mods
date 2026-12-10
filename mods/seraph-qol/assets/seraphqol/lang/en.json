@@ -195,6 +195,8 @@
   "config-include-aquatic-fauna": "Include aquatic fauna",
   "config-include-aquatic-fauna-comment": "Include aquatic animals in fauna rebalancing.",
 
+  "config-singleplayer-restart-warning-title": "Singleplayer note",
+  "config-singleplayer-restart-warning-text": "Server policy changes are saved when you press Save, but in a singleplayer world they may not appear in-game until you restart the world.",
   "config-section-server-policy": "15. Server Policies & World Rules (Server Only)",
   "config-enable-inventory-management": "Enable inventory QoL features",
   "config-enable-inventory-management-comment": "Server switch authorizing sorting, Quick Store and Store Nearby across connected players.",

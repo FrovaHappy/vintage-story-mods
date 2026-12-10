@@ -71,7 +71,7 @@ public sealed class EquipLightClientService
         int targetIndex = targetSlot.Inventory.GetSlotId(targetSlot);
         if (targetIndex < 0) return false;
 
-        if (_modSystem.ClientConfig.IsSlotLocked(targetClass, targetIndex)) return false;
+        if (_modSystem.PlayerState.IsSlotLocked(targetClass, targetIndex)) return false;
 
         List<TCandidate> candidates = gatherCandidates(backpack, hotbar);
         string? currentTargetCode = targetSlot.Itemstack?.Collectible?.Code?.ToString();
@@ -140,7 +140,7 @@ public sealed class EquipLightClientService
                 hsv[2],
                 hsv[0],
                 hsv[1],
-                _modSystem.ClientConfig.IsSlotLocked(invClass, i)));
+                _modSystem.PlayerState.IsSlotLocked(invClass, i)));
         }
     }
 
@@ -177,7 +177,7 @@ public sealed class EquipLightClientService
                 projAbs,
                 remDur,
                 maxDur,
-                _modSystem.ClientConfig.IsSlotLocked(invClass, i)));
+                _modSystem.PlayerState.IsSlotLocked(invClass, i)));
         }
     }
 }

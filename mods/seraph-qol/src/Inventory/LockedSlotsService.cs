@@ -1,12 +1,9 @@
-using SeraphQoL.Config;
-using SeraphQoL.Network;
-using Vintagestory.API.Client;
-using Vintagestory.API.Common;
+using System.Collections.Frozen;
 
 namespace SeraphQoL.Inventory;
 
 /// <summary>
-/// Gestiona slots bloqueados por indice en el cliente y replica el conjunto por jugador en el servidor.
+/// Server-side reader for the locked-slot state owned by <c>PlayerStateService</c>.
 /// </summary>
 public sealed class LockedSlotsService
 {
@@ -49,20 +46,38 @@ public sealed class LockedSlotsService
             && set.Contains(slotIndex);
     }
 
-    public void ClearPlayer(string playerUid) => _serverLockedByPlayer.Remove(playerUid);
-
-    public static void SyncInventoryLocksToServer(ICoreClientAPI capi, SeraphQoLClientConfig config, string inventoryClass)
+    public IReadOnlyDictionary<string, IReadOnlySet<int>> GetLockedSlots(string playerUid)
     {
-        capi.Network.GetChannel("seraphqol")?.SendPacket(new UpdateLockedSlotsPacket
+        if (string.IsNullOrWhiteSpace(playerUid)
+            || !_serverLockedByPlayer.TryGetValue(playerUid, out var byInv)
+            || byInv.Count == 0)
         {
-            InventoryClass = inventoryClass,
-            SlotIndices = config.GetLockedSlots(inventoryClass).ToList()
-        });
+            return FrozenDictionary<string, IReadOnlySet<int>>.Empty;
+        }
+
+        var result = new Dictionary<string, IReadOnlySet<int>>(StringComparer.OrdinalIgnoreCase);
+        foreach (KeyValuePair<string, HashSet<int>> entry in byInv)
+        {
+            result[entry.Key] = entry.Value.ToFrozenSet();
+        }
+
+        return result;
     }
 
-    public static void SyncAllLocksToServer(ICoreClientAPI capi, SeraphQoLClientConfig config)
+    public void ReplacePlayerLockedSlots(
+        string playerUid,
+        IReadOnlyDictionary<string, IReadOnlySet<int>>? locks)
     {
-        SyncInventoryLocksToServer(capi, config, "backpack");
-        SyncInventoryLocksToServer(capi, config, "hotbar");
+        if (string.IsNullOrWhiteSpace(playerUid)) return;
+
+        _serverLockedByPlayer.Remove(playerUid);
+        if (locks == null) return;
+
+        foreach (KeyValuePair<string, IReadOnlySet<int>> entry in locks)
+        {
+            UpdatePlayerLockedSlots(playerUid, entry.Key, entry.Value);
+        }
     }
+
+    public void ClearPlayer(string playerUid) => _serverLockedByPlayer.Remove(playerUid);
 }

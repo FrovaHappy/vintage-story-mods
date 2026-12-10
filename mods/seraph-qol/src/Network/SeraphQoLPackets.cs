@@ -1,5 +1,6 @@
 using ProtoBuf;
-using SeraphQoL.Config;
+using SeraphQoL.PlayerState;
+using SeraphQoL.Policy;
 using Vintagestory.API.MathTools;
 
 namespace SeraphQoL.Network;
@@ -54,120 +55,145 @@ public sealed class ServerPolicySyncPacket
     [ProtoMember(45)] public int AutoLootMaxDistance { get; set; } = 6;
     [ProtoMember(46)] public List<string> AutoLootBlacklist { get; set; } = new();
     [ProtoMember(47)] public bool AllowSortingRuinedContainers { get; set; }
+    [ProtoMember(48)] public uint Version { get; set; }
 
-    public static ServerPolicySyncPacket FromPolicy(EffectiveServerPolicy policy)
+    public static ServerPolicySyncPacket FromPolicy(SharedPolicy policy)
     {
-        (List<string> overridePatterns, List<int> overrideValues) = SplitOverrideDictionary(policy.StackSizeOverrides);
-        (List<string> backpackPatterns, List<int> backpackValues) = SplitOverrideDictionary(policy.BackpackOverrides);
+        FaunaPolicy fauna = policy.Fauna;
+        StackPolicy stacks = policy.Stacks;
+        BackpackPolicy backpacks = policy.Backpacks;
+        InventoryPolicy inventory = policy.Inventory;
+        AutoLootPolicy autoLoot = policy.AutoLoot;
+        (List<string> overridePatterns, List<int> overrideValues) = SplitOverrideDictionary(stacks.Overrides);
+        (List<string> backpackPatterns, List<int> backpackValues) = SplitOverrideDictionary(backpacks.Overrides);
 
         return new ServerPolicySyncPacket
         {
-            EnableFaunaRebalance = policy.EnableFaunaRebalance,
-            SmallPreyHealthMultiplier = policy.SmallPreyHealthMultiplier,
-            MediumLargePreyHealthMultiplier = policy.MediumLargePreyHealthMultiplier,
-            PredatorHealthMultiplier = policy.PredatorHealthMultiplier,
-            MeatDropMultiplier = policy.MeatDropMultiplier,
-            FatDropMultiplier = policy.FatDropMultiplier,
-            HideDropMultiplier = policy.HideDropMultiplier,
-            ByproductDropMultiplier = policy.ByproductDropMultiplier,
-            ScaleDomesticatedHealth = policy.ScaleDomesticatedHealth,
-            ScaleDomesticatedDrops = policy.ScaleDomesticatedDrops,
-            EnableInventoryManagement = policy.EnableInventoryManagement,
-            EnableStoreNearby = policy.EnableStoreNearby,
-            StoreNearbyRadius = policy.StoreNearbyRadius,
-            RequireLandClaimPermission = policy.RequireLandClaimPermission,
-            AllowHotbarRefill = policy.AllowHotbarRefill,
-            AllowProjectileTracker = policy.AllowProjectileTracker,
-            EnableStackSizeModifier = policy.EnableStackSizeModifier,
-            GlobalStackMultiplier = policy.GlobalStackMultiplier,
-            BuildingBlocksStackMultiplier = policy.BuildingBlocksStackMultiplier,
-            ResourcesStackMultiplier = policy.ResourcesStackMultiplier,
-            FoodStackMultiplier = policy.FoodStackMultiplier,
-            MiscStackMultiplier = policy.MiscStackMultiplier,
-            AllowUnstackableContainersAndFurniture = policy.AllowUnstackableContainersAndFurniture,
-            EmptyContainersMaxStack = policy.EmptyContainersMaxStack,
-            FurnitureUtilityMaxStack = policy.FurnitureUtilityMaxStack,
-            ClothingMaxStack = policy.ClothingMaxStack,
-            MaxStackSizeCap = policy.MaxStackSizeCap,
-            StackSizeBlacklist = policy.StackSizeBlacklist.ToList(),
+            Version = policy.Version,
+            EnableFaunaRebalance = fauna.Enabled,
+            SmallPreyHealthMultiplier = fauna.SmallPreyHealthMultiplier,
+            MediumLargePreyHealthMultiplier = fauna.MediumLargePreyHealthMultiplier,
+            PredatorHealthMultiplier = fauna.PredatorHealthMultiplier,
+            MeatDropMultiplier = fauna.MeatDropMultiplier,
+            FatDropMultiplier = fauna.FatDropMultiplier,
+            HideDropMultiplier = fauna.HideDropMultiplier,
+            ByproductDropMultiplier = fauna.ByproductDropMultiplier,
+            ScaleDomesticatedHealth = fauna.ScaleDomesticatedHealth,
+            ScaleDomesticatedDrops = fauna.ScaleDomesticatedDrops,
+            EnableInventoryManagement = inventory.Enabled,
+            EnableStoreNearby = inventory.StoreNearbyEnabled,
+            StoreNearbyRadius = inventory.StoreNearbyRadius,
+            RequireLandClaimPermission = inventory.RequireLandClaimPermission,
+            AllowHotbarRefill = inventory.AllowHotbarRefill,
+            AllowProjectileTracker = inventory.AllowProjectileTracker,
+            EnableStackSizeModifier = stacks.Enabled,
+            GlobalStackMultiplier = stacks.GlobalMultiplier,
+            BuildingBlocksStackMultiplier = stacks.BuildingBlocksMultiplier,
+            ResourcesStackMultiplier = stacks.ResourcesMultiplier,
+            FoodStackMultiplier = stacks.FoodMultiplier,
+            MiscStackMultiplier = stacks.MiscMultiplier,
+            AllowUnstackableContainersAndFurniture = stacks.AllowUnstackableContainersAndFurniture,
+            EmptyContainersMaxStack = stacks.EmptyContainersMaxStack,
+            FurnitureUtilityMaxStack = stacks.FurnitureUtilityMaxStack,
+            ClothingMaxStack = stacks.ClothingMaxStack,
+            MaxStackSizeCap = stacks.MaxStackSizeCap,
+            StackSizeBlacklist = stacks.Blacklist.ToList(),
             StackSizeOverridePatterns = overridePatterns,
             StackSizeOverrideValues = overrideValues,
-            EnableBackpackExpansion = policy.EnableBackpackExpansion,
-            GlobalBackpackMultiplier = policy.GlobalBackpackMultiplier,
-            StandardBackpacksMultiplier = policy.StandardBackpacksMultiplier,
-            SpecializedBagsMultiplier = policy.SpecializedBagsMultiplier,
-            SaddlebagsMultiplier = policy.SaddlebagsMultiplier,
-            ModdedBackpacksMultiplier = policy.ModdedBackpacksMultiplier,
-            MaxBackpackSlotsCap = policy.MaxBackpackSlotsCap,
-            BackpackBlacklist = policy.BackpackBlacklist.ToList(),
+            EnableBackpackExpansion = backpacks.Enabled,
+            GlobalBackpackMultiplier = backpacks.GlobalMultiplier,
+            StandardBackpacksMultiplier = backpacks.StandardBackpacksMultiplier,
+            SpecializedBagsMultiplier = backpacks.SpecializedBagsMultiplier,
+            SaddlebagsMultiplier = backpacks.SaddlebagsMultiplier,
+            ModdedBackpacksMultiplier = backpacks.ModdedBackpacksMultiplier,
+            MaxBackpackSlotsCap = backpacks.MaxSlotsCap,
+            BackpackBlacklist = backpacks.Blacklist.ToList(),
             BackpackOverridePatterns = backpackPatterns,
             BackpackOverrideValues = backpackValues,
-            AllowHandbookNearbyCrafting = policy.AllowHandbookNearbyCrafting,
-            EnableAutoLoot = policy.EnableAutoLoot,
-            AutoLootRequireSneak = policy.AutoLootRequireSneak,
-            AutoLootSkipPlayerCorpses = policy.AutoLootSkipPlayerCorpses,
-            AutoLootMaxDistance = policy.AutoLootMaxDistance,
-            AutoLootBlacklist = policy.AutoLootBlacklist.ToList(),
-            AllowSortingRuinedContainers = policy.AllowSortingRuinedContainers
+            AllowHandbookNearbyCrafting = inventory.AllowHandbookNearbyCrafting,
+            EnableAutoLoot = autoLoot.Enabled,
+            AutoLootRequireSneak = autoLoot.RequireSneak,
+            AutoLootSkipPlayerCorpses = autoLoot.SkipPlayerCorpses,
+            AutoLootMaxDistance = autoLoot.MaxDistance,
+            AutoLootBlacklist = autoLoot.Blacklist.ToList(),
+            AllowSortingRuinedContainers = inventory.AllowSortingRuinedContainers
         };
     }
 
-    public EffectiveServerPolicy ToDisplayPolicy()
+    public SharedPolicy ToPolicy()
     {
         Dictionary<string, int> overrides = MergeOverrideDictionary(StackSizeOverridePatterns, StackSizeOverrideValues);
         Dictionary<string, int> backpackOverrides = MergeOverrideDictionary(BackpackOverridePatterns, BackpackOverrideValues);
 
-        return new EffectiveServerPolicy(
-            EnableFaunaRebalance,
-            SmallPreyHealthMultiplier,
-            MediumLargePreyHealthMultiplier,
-            PredatorHealthMultiplier,
-            MeatDropMultiplier,
-            FatDropMultiplier,
-            HideDropMultiplier,
-            ByproductDropMultiplier,
-            ScaleDomesticatedHealth,
-            ScaleDomesticatedDrops,
-            IncludeAquaticFauna: false,
-            FaunaWhitelist: new HashSet<string>(),
-            FaunaBlacklist: new HashSet<string>(),
-            EnableInventoryManagement,
-            EnableStoreNearby,
-            StoreNearbyRadius,
-            RequireLandClaimPermission,
-            AdditionalContainerWhitelist: new HashSet<string>(),
-            ContainerBlacklist: new HashSet<string>(),
-            AllowHotbarRefill,
-            AllowProjectileTracker,
-            EnableStackSizeModifier,
-            GlobalStackMultiplier,
-            BuildingBlocksStackMultiplier,
-            ResourcesStackMultiplier,
-            FoodStackMultiplier,
-            MiscStackMultiplier,
-            AllowUnstackableContainersAndFurniture,
-            EmptyContainersMaxStack,
-            FurnitureUtilityMaxStack,
-            ClothingMaxStack,
-            MaxStackSizeCap,
-            new HashSet<string>(StackSizeBlacklist, StringComparer.OrdinalIgnoreCase),
-            overrides,
-            EnableBackpackExpansion,
-            GlobalBackpackMultiplier,
-            StandardBackpacksMultiplier,
-            SpecializedBagsMultiplier,
-            SaddlebagsMultiplier,
-            ModdedBackpacksMultiplier,
-            MaxBackpackSlotsCap,
-            new HashSet<string>(BackpackBlacklist, StringComparer.OrdinalIgnoreCase),
-            backpackOverrides,
-            AllowHandbookNearbyCrafting,
-            EnableAutoLoot,
-            AutoLootRequireSneak,
-            AutoLootSkipPlayerCorpses,
-            AutoLootMaxDistance,
-            new HashSet<string>(AutoLootBlacklist, StringComparer.OrdinalIgnoreCase),
-            AllowSortingRuinedContainers);
+        return new SharedPolicy
+        {
+            Version = Version,
+            Fauna = new FaunaPolicy
+            {
+                Enabled = EnableFaunaRebalance,
+                SmallPreyHealthMultiplier = SmallPreyHealthMultiplier,
+                MediumLargePreyHealthMultiplier = MediumLargePreyHealthMultiplier,
+                PredatorHealthMultiplier = PredatorHealthMultiplier,
+                MeatDropMultiplier = MeatDropMultiplier,
+                FatDropMultiplier = FatDropMultiplier,
+                HideDropMultiplier = HideDropMultiplier,
+                ByproductDropMultiplier = ByproductDropMultiplier,
+                ScaleDomesticatedHealth = ScaleDomesticatedHealth,
+                ScaleDomesticatedDrops = ScaleDomesticatedDrops,
+                IncludeAquaticFauna = false,
+                Whitelist = new HashSet<string>(),
+                Blacklist = new HashSet<string>()
+            },
+            Stacks = new StackPolicy
+            {
+                Enabled = EnableStackSizeModifier,
+                GlobalMultiplier = GlobalStackMultiplier,
+                BuildingBlocksMultiplier = BuildingBlocksStackMultiplier,
+                ResourcesMultiplier = ResourcesStackMultiplier,
+                FoodMultiplier = FoodStackMultiplier,
+                MiscMultiplier = MiscStackMultiplier,
+                AllowUnstackableContainersAndFurniture = AllowUnstackableContainersAndFurniture,
+                EmptyContainersMaxStack = EmptyContainersMaxStack,
+                FurnitureUtilityMaxStack = FurnitureUtilityMaxStack,
+                ClothingMaxStack = ClothingMaxStack,
+                MaxStackSizeCap = MaxStackSizeCap,
+                Blacklist = new HashSet<string>(StackSizeBlacklist, StringComparer.OrdinalIgnoreCase),
+                Overrides = overrides
+            },
+            Backpacks = new BackpackPolicy
+            {
+                Enabled = EnableBackpackExpansion,
+                GlobalMultiplier = GlobalBackpackMultiplier,
+                StandardBackpacksMultiplier = StandardBackpacksMultiplier,
+                SpecializedBagsMultiplier = SpecializedBagsMultiplier,
+                SaddlebagsMultiplier = SaddlebagsMultiplier,
+                ModdedBackpacksMultiplier = ModdedBackpacksMultiplier,
+                MaxSlotsCap = MaxBackpackSlotsCap,
+                Blacklist = new HashSet<string>(BackpackBlacklist, StringComparer.OrdinalIgnoreCase),
+                Overrides = backpackOverrides
+            },
+            Inventory = new InventoryPolicy
+            {
+                Enabled = EnableInventoryManagement,
+                StoreNearbyEnabled = EnableStoreNearby,
+                StoreNearbyRadius = StoreNearbyRadius,
+                RequireLandClaimPermission = RequireLandClaimPermission,
+                AdditionalContainerWhitelist = new HashSet<string>(),
+                ContainerBlacklist = new HashSet<string>(),
+                AllowHotbarRefill = AllowHotbarRefill,
+                AllowProjectileTracker = AllowProjectileTracker,
+                AllowHandbookNearbyCrafting = AllowHandbookNearbyCrafting,
+                AllowSortingRuinedContainers = AllowSortingRuinedContainers
+            },
+            AutoLoot = new AutoLootPolicy
+            {
+                Enabled = EnableAutoLoot,
+                RequireSneak = AutoLootRequireSneak,
+                SkipPlayerCorpses = AutoLootSkipPlayerCorpses,
+                MaxDistance = AutoLootMaxDistance,
+                Blacklist = new HashSet<string>(AutoLootBlacklist, StringComparer.OrdinalIgnoreCase)
+            }
+        };
     }
 
     private static (List<string> Patterns, List<int> Values) SplitOverrideDictionary(IReadOnlyDictionary<string, int> source)
@@ -235,6 +261,62 @@ public sealed class UpdateLockedSlotsPacket
 {
     [ProtoMember(1)] public string InventoryClass { get; set; } = string.Empty;
     [ProtoMember(2)] public List<int> SlotIndices { get; set; } = new();
+}
+
+[ProtoContract]
+public sealed class PlayerLockedSlotsPacket
+{
+    [ProtoMember(1)] public string InventoryClass { get; set; } = string.Empty;
+    [ProtoMember(2)] public List<int> SlotIndices { get; set; } = new();
+}
+
+[ProtoContract]
+public sealed class PlayerStateSyncPacket
+{
+    [ProtoMember(1)] public uint Version { get; set; }
+    [ProtoMember(2)] public List<string> Favorites { get; set; } = new();
+    [ProtoMember(3)] public List<PlayerLockedSlotsPacket> LockedSlots { get; set; } = new();
+
+    public static PlayerStateSyncPacket FromSnapshot(PlayerStateSnapshot snapshot)
+    {
+        var packet = new PlayerStateSyncPacket
+        {
+            Version = snapshot.Version,
+            Favorites = snapshot.Favorites.ToList()
+        };
+
+        foreach (KeyValuePair<string, IReadOnlySet<int>> entry in snapshot.LockedSlots)
+        {
+            packet.LockedSlots.Add(new PlayerLockedSlotsPacket
+            {
+                InventoryClass = entry.Key,
+                SlotIndices = entry.Value.Order().ToList()
+            });
+        }
+
+        return packet;
+    }
+
+    public PlayerStateSnapshot ToSnapshot()
+    {
+        var lockedSlots = new Dictionary<string, IReadOnlySet<int>>(StringComparer.OrdinalIgnoreCase);
+        foreach (PlayerLockedSlotsPacket entry in LockedSlots ?? new List<PlayerLockedSlotsPacket>())
+        {
+            if (string.IsNullOrWhiteSpace(entry.InventoryClass) || entry.SlotIndices == null)
+            {
+                continue;
+            }
+
+            lockedSlots[entry.InventoryClass] = entry.SlotIndices.ToHashSet();
+        }
+
+        return new PlayerStateSnapshot
+        {
+            Version = Version,
+            Favorites = new HashSet<string>(Favorites ?? new List<string>(), StringComparer.OrdinalIgnoreCase),
+            LockedSlots = lockedSlots
+        };
+    }
 }
 
 [ProtoContract]
@@ -368,4 +450,17 @@ public sealed class AutoLootCompletedPacket
     [ProtoMember(1)] public long EntityId { get; set; }
     [ProtoMember(2)] public List<AutoLootedItemPacket> Items { get; set; } = new();
     [ProtoMember(3)] public bool HasLeftovers { get; set; }
+}
+
+
+[ProtoContract]
+public sealed class SettingsCommitRequest
+{
+    [ProtoMember(1)] public string Reason { get; set; } = string.Empty;
+}
+
+[ProtoContract]
+public sealed class ServerSettingsPreviewPacket
+{
+    [ProtoMember(1)] public string Json { get; set; } = string.Empty;
 }

@@ -1,6 +1,6 @@
 # Índice de tareas ODD
 
-- **Última actualización:** 2026-12-09
+- **Última actualización:** 2026-12-10
 - **Convención:** P0 = regresión activa; P1 = base transversal; P2 = reemplazo estructural; P3 = feature pendiente; P4 = cierre visual (sin tareas activas); P5 = cierre documental.
 - **Regla:** cada tarea pendiente vive en su ODD. Los ODD cerrados y no relacionados se conservan en `archive/`.
 
@@ -11,6 +11,8 @@ to-migration.md (debug/UI heredados)
         │
         ├── shared-policy-authority.md (config/red/autoridad)
         │           │
+        │           ├── player-state-authority.md (favoritos/locks por jugador)
+        │           │
         │           └── item-event-history.md (historial canónico)
         │                       │
         │                       └── crafting-tracking.md (seguimiento de crafteo, referencia)
@@ -18,6 +20,7 @@ to-migration.md (debug/UI heredados)
 
 - [`to-migration.md`](../../to-migration.md): inventario de debug heredado, UI hardcodeada, service locator y deuda de config. No es un ODD de implementación.
 - [`shared-policy-authority.md`](./shared-policy-authority.md): fuente única de política, `SettingsService`, red versionada y fachada read-only.
+- [`player-state-authority.md`](./player-state-authority.md): estado por jugador versionado (favoritos, locks; item activity queda a la espera de `item-event-history.md`).
 - [`item-event-history.md`](./item-event-history.md): reemplazo del historial de ítems por `ItemObservation` → `ItemEvent` → proyecciones.
 - [`crafting-tracking.md`](./crafting-tracking.md): referencia del seguimiento de crafteo; consume `Craft`, `RecipeId` y `TransactionId` del ledger.
 - [`item-pickup-and-drop-history.md`](./item-pickup-and-drop-history.md): ODD anterior, marcado `superseded`; se conserva como referencia de la iteración 2 y de la QA visual.
@@ -26,7 +29,8 @@ to-migration.md (debug/UI heredados)
 
 | Prioridad | Tarea | ODD | Estado | Depende de |
 |---|---|---|---|---|
-| **P1** | Política compartida y autoridad cliente/servidor | [`shared-policy-authority.md`](./shared-policy-authority.md) | `in-progress`, 43 abiertos | — |
+| **P1** | Política compartida y autoridad cliente/servidor | [`shared-policy-authority.md`](./shared-policy-authority.md) | `completed`, 0 abiertos; MP dedicado verificado 2026-12-10 | — |
+| **P1** | Estado por jugador (favoritos, locks, item activity) | [`player-state-authority.md`](./player-state-authority.md) | `in-progress` | Política compartida; `item-event-history.md` Fases 0-5 para item activity |
 | **P2** | `ItemEvent` e historial canónico | [`item-event-history.md`](./item-event-history.md) | `in-progress`, planificado | Política compartida Fases 1-2 |
 | **P3** | Integraciones universales (mochilas modulares y crisoles) | [`universal-mod-integrations.md`](./universal-mod-integrations.md) | `in-progress`, 10 abiertos | — |
 | **P5** | Cierre documental de utilidades compartidas | [`shared-utils-extraction.md`](./shared-utils-extraction.md) | `completed`, 1 checkbox abierto | — |
@@ -37,14 +41,22 @@ to-migration.md (debug/UI heredados)
 ### 1. Fuente única de verdad para política compartida
 
 - **ODD:** [`shared-policy-authority.md`](./shared-policy-authority.md)
-- **Abiertos:** Fases 0-7, con alcance inicial Fases 0-5.
+- **Abiertos:** ninguno; Fases 0-5 y 7 cerradas, Fase 6 trasladada a [`player-state-authority.md`](./player-state-authority.md).
+- **Smoke MP dedicado (2026-12-10):** cliente real conectado al servidor local; el admin confirmó cambios desde ConfigLib (políticas v2/v3), el servidor reaplicó assets y el cliente dedicado recibió/aplicó el snapshot versionado. Sin errores de SeraphQoL. El rechazo a no-admin queda cubierto por la validación de `controlserver`, no probado en runtime.
 - **Por qué primero:** elimina la superposición cliente/servidor, el push bidireccional de ConfigLib y la aplicación no idempotente de assets. Es la base para el estado por jugador y para la Fase 6 de `ItemEvent`.
 - **Relación:** cierra ítems de [`to-migration.md`](../../to-migration.md) (ConfigLib, service locator, `EffectiveServerPolicy`) y valida la idempotencia que menciona el ODD de bugfixes.
-- **Siguiente paso:** Fase 0 — contratos, `PolicyBuilder` puro y pruebas de ownership/idempotencia.
+- **Siguiente paso:** ninguno aquí; el estado por jugador continúa en [`player-state-authority.md`](./player-state-authority.md).
+
+### 2. Estado por jugador
+
+- **ODD:** [`player-state-authority.md`](./player-state-authority.md)
+- **Alcance inicial:** favoritos y slots bloqueados autoritativos en servidor, réplica read-only versionada en cliente.
+- **Bloqueado parcialmente:** la migración de item activity espera `item-event-history.md` Fases 0-5; no se duplica su ledger.
+- **Siguiente paso:** smoke SP/MP de favoritos y locks (persistencia al reconectar, aislamiento entre jugadores y migración); 6B queda a la espera de `item-event-history.md`.
 
 ## P2 — Reemplazo estructural del historial
 
-### 2. `ItemEvent` e historial canónico
+### 3. `ItemEvent` e historial canónico
 
 - **ODD:** [`item-event-history.md`](./item-event-history.md)
 - **Alcance inicial:** Fases 0-5, cliente primero.
@@ -55,7 +67,7 @@ to-migration.md (debug/UI heredados)
 
 ## P3 — Features pendientes
 
-### 3. Integraciones universales
+### 4. Integraciones universales
 
 - **ODD:** [`universal-mod-integrations.md`](./universal-mod-integrations.md)
 - **Abiertos:** contratos y pruebas de Modular Backpacks (1.2-1.6); contexto de Crucibulum (2.1-2.5).
@@ -64,14 +76,14 @@ to-migration.md (debug/UI heredados)
 
 ## P5 — Cierre documental
 
-### 4. Utilidades compartidas
+### 5. Utilidades compartidas
 
 - **ODD:** [`shared-utils-extraction.md`](./shared-utils-extraction.md)
 - **Abierto:** documentación y changelogs (checkbox 7); el resto está completado.
 - **Relación:** `ItemStackResolver.SerializeIdentityAttributes` es la base actual de identidad que `item-event-history.md` debe endurecer.
 - **Siguiente paso:** cerrar la documentación pendiente o mover el checkbox a una tarea de documentación si ya no aplica.
 
-### 5. Endurecimiento de seguridad y rendimiento
+### 6. Endurecimiento de seguridad y rendimiento
 
 - **ODD:** [`security-performance-hardening.md`](./security-performance-hardening.md)
 - **Estado:** `completed`; checklist A-D y cierre en verde.

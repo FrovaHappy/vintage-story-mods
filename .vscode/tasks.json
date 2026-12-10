@@ -122,6 +122,47 @@
         "reveal": "always",
         "panel": "dedicated"
       }
+    },
+    {
+      "label": "MP: prepare and start local server",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\scripts\\start-multiplayer-dev.ps1",
+        "-Port",
+        "42421",
+        "-Mods",
+        "seraphqol,tradersoverhaul"
+      ],
+      "problemMatcher": "$msCompile",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "MP: stop local server",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\scripts\\start-local-test-server.ps1",
+        "-Stop",
+        "-Port",
+        "42421"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
     }
   ]
 }

@@ -1,5 +1,5 @@
 using Newtonsoft.Json.Linq;
-using SeraphQoL.Config;
+using SeraphQoL.Policy;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Datastructures;
@@ -11,7 +11,7 @@ namespace SeraphQoL.Fauna;
 /// <summary>
 /// Aplica el rebalanceo de Fauna QoL en AssetsFinalize (definiciones) y OnEntitySpawn (salvaje vs. domesticado).
 /// </summary>
-public sealed class FaunaAssetsService
+public sealed class FaunaAssetsService : IPolicyModule
 {
     private readonly FaunaClassifier _classifier = new();
     private readonly FaunaBalanceCalculator _calculator = new();
@@ -20,7 +20,35 @@ public sealed class FaunaAssetsService
     private readonly Dictionary<string, (double Avg, double Var)> _baseDropQuantities = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, FaunaCategory> _cachedCategoryByEntityCode = new(StringComparer.OrdinalIgnoreCase);
 
-    public void ApplyToEntityTypes(ICoreServerAPI sapi, EffectiveServerPolicy policy)
+    public string ModuleId => "fauna";
+
+    public void CaptureBaseline(ICoreAPI api)
+    {
+        if (api is not ICoreServerAPI sapi || sapi.World?.EntityTypes == null) return;
+
+        foreach (EntityProperties entityType in sapi.World.EntityTypes)
+        {
+            FaunaEntityDescriptor descriptor = BuildDescriptor(entityType, sapi);
+            ScaleHealthBehavior(entityType, descriptor, FaunaCategory.Excluded, FaunaPolicy.Vanilla);
+            ScaleHarvestableBehavior(entityType, descriptor.Code, FaunaCategory.Excluded, FaunaPolicy.Vanilla);
+        }
+    }
+
+    public void Apply(ICoreAPI api, SharedPolicy policy, PolicyOwnership ownership)
+    {
+        if (!PolicyOwnershipResolver.ShouldApplyAssetPolicy(ownership))
+        {
+            api.Logger.Debug("[SeraphQoL] Fauna policy left to the integrated server in single-player (shared entity types).");
+            return;
+        }
+
+        if (api is ICoreServerAPI sapi)
+        {
+            ApplyToEntityTypes(sapi, policy.Fauna);
+        }
+    }
+
+    public void ApplyToEntityTypes(ICoreServerAPI sapi, FaunaPolicy policy)
     {
         int adjustedCount = 0;
         foreach (EntityProperties entityType in sapi.World.EntityTypes)
@@ -33,7 +61,7 @@ public sealed class FaunaAssetsService
                 continue;
             }
 
-            FaunaCategory effectiveCategory = policy.EnableFaunaRebalance ? category : FaunaCategory.Excluded;
+            FaunaCategory effectiveCategory = policy.Enabled ? category : FaunaCategory.Excluded;
             if (ScaleHealthBehavior(entityType, descriptor, effectiveCategory, policy))
             {
                 ScaleHarvestableBehavior(entityType, descriptor.Code, effectiveCategory, policy);
@@ -47,7 +75,7 @@ public sealed class FaunaAssetsService
         sapi.Logger.Notification("[SeraphQoL] Fauna rebalance applied to {0} entity types.", adjustedCount);
     }
 
-    public void AdjustLoadedEntities(ICoreServerAPI sapi, EffectiveServerPolicy policy)
+    public void AdjustLoadedEntities(ICoreServerAPI sapi, FaunaPolicy policy)
     {
         if (sapi.World?.LoadedEntities == null) return;
         foreach (Entity entity in sapi.World.LoadedEntities.Values)
@@ -56,7 +84,7 @@ public sealed class FaunaAssetsService
         }
     }
 
-    public void AdjustSpawnedEntity(Entity entity, EffectiveServerPolicy policy)
+    public void AdjustSpawnedEntity(Entity entity, FaunaPolicy policy)
     {
         string? code = entity.Code?.ToString();
         if (code == null || !_baseMaxHealthByEntityCode.TryGetValue(code, out double baseMaxHealth))
@@ -72,7 +100,7 @@ public sealed class FaunaAssetsService
             ? cat
             : FaunaCategory.Excluded;
 
-        double targetValue = policy.EnableFaunaRebalance && category != FaunaCategory.Excluded
+        double targetValue = policy.Enabled && category != FaunaCategory.Excluded
             ? _calculator.CalculateTargetMaxHealth(baseMaxHealth, category, generation, policy)
             : baseMaxHealth;
 
@@ -163,7 +191,7 @@ public sealed class FaunaAssetsService
         EntityProperties props,
         FaunaEntityDescriptor descriptor,
         FaunaCategory category,
-        EffectiveServerPolicy policy)
+        FaunaPolicy policy)
     {
         JsonObject? healthObj = FindServerBehavior(props, "health");
         if (healthObj?.Token is not JObject token) return false;
@@ -180,7 +208,7 @@ public sealed class FaunaAssetsService
             _baseCurrentHealthRatioByEntityCode[descriptor.Code] = baseCurrent > 0 ? baseCurrent / baseMax : 1.0;
         }
 
-        double scaledMax = category != FaunaCategory.Excluded && policy.EnableFaunaRebalance
+        double scaledMax = category != FaunaCategory.Excluded && policy.Enabled
             ? _calculator.CalculateTargetMaxHealth(baseMax, category, generation: 0, policy)
             : baseMax;
         token["maxhealth"] = scaledMax;
@@ -198,12 +226,12 @@ public sealed class FaunaAssetsService
         EntityProperties props,
         string entityCode,
         FaunaCategory category,
-        EffectiveServerPolicy policy)
+        FaunaPolicy policy)
     {
         JsonObject? harvestableObj = FindServerBehavior(props, "harvestable");
         if (harvestableObj?.Token?["drops"] is not JArray drops) return;
 
-        bool applyScaling = category != FaunaCategory.Excluded && policy.EnableFaunaRebalance;
+        bool applyScaling = category != FaunaCategory.Excluded && policy.Enabled;
         int dropIdx = 0;
         foreach (JObject drop in drops.OfType<JObject>())
         {

@@ -1,5 +1,5 @@
-using SeraphQoL.Config;
 using SeraphQoL.Inventory;
+using SeraphQoL.Policy;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Config;
@@ -20,9 +20,9 @@ public sealed class ServerAutoLootService
         _lockedSlots = lockedSlots;
     }
 
-    public AutoLootAttempt TryLoot(IServerPlayer player, EntityBehaviorHarvestable behavior, EffectiveServerPolicy policy)
+    public AutoLootAttempt TryLoot(IServerPlayer player, EntityBehaviorHarvestable behavior, AutoLootPolicy policy)
     {
-        if (!policy.EnableAutoLoot || player.Entity == null) return new AutoLootAttempt(false, Array.Empty<AutoLootedStack>());
+        if (!policy.Enabled || player.Entity == null) return new AutoLootAttempt(false, Array.Empty<AutoLootedStack>());
 
         Entity? entity = behavior.entity;
         if (entity == null) return new AutoLootAttempt(false, Array.Empty<AutoLootedStack>());

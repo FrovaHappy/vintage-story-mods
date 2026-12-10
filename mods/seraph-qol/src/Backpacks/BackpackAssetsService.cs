@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Newtonsoft.Json.Linq;
 using SeraphQoL.Common;
 using SeraphQoL.Config;
+using SeraphQoL.Policy;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -15,23 +16,44 @@ namespace SeraphQoL.Backpacks;
 /// Adaptador de infraestructura que captura los quantitySlots base, aplica capacidades configuradas
 /// sobre CollectibleObject.Attributes y sincroniza slots de mochilas existentes soltando excedentes al suelo.
 /// </summary>
-public sealed class BackpackAssetsService
+public sealed class BackpackAssetsService : IPolicyModule
 {
     private static readonly ConcurrentDictionary<string, int> BaseQuantitySlots = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly BackpackCapacityCalculator _calculator = new();
     private readonly Dictionary<string, List<ItemStack>> _pendingDropsByPlayerUid = new(StringComparer.Ordinal);
 
-    public void ApplyToCollectibles(ICoreAPI api, EffectiveServerPolicy policy)
+    public string ModuleId => "backpacks";
+
+    public void CaptureBaseline(ICoreAPI api)
     {
         if (api.World?.Collectibles == null) return;
+        foreach (CollectibleObject collectible in api.World.Collectibles)
+        {
+            string? code = collectible?.Code?.ToString();
+            if (collectible == null || collectible.Id == 0 || string.IsNullOrWhiteSpace(code))
+            {
+                continue;
+            }
 
-        if (AssetPolicyApplyGate.ShouldSkip(api))
+            if (TryGetBackpackSlots(collectible, out int currentSlots))
+            {
+                GetBaseQuantitySlots(code, currentSlots);
+            }
+        }
+    }
+
+    public void Apply(ICoreAPI api, SharedPolicy policy, PolicyOwnership ownership)
+    {
+        if (!PolicyOwnershipResolver.ShouldApplyAssetPolicy(ownership))
         {
             api.Logger.Debug("[SeraphQoL] Backpack capacity policy left to the integrated server in single-player (shared collectibles).");
             return;
         }
 
+        if (api.World?.Collectibles == null) return;
+
+        BackpackPolicy backpackPolicy = policy.Backpacks;
         int updatedCount = 0;
         foreach (CollectibleObject collectible in api.World.Collectibles)
         {
@@ -41,19 +63,15 @@ public sealed class BackpackAssetsService
                 continue;
             }
 
-            if (collectible.Attributes?.Token is not JObject rootObj
-                || rootObj["backpack"] is not JObject backpackObj
-                || backpackObj["quantitySlots"] is not JValue quantityVal
-                || (quantityVal.Type != JTokenType.Integer && quantityVal.Type != JTokenType.Float))
+            if (!TryGetBackpackSlotsAndObject(collectible, out int currentSlots, out JObject backpackObj))
             {
                 continue;
             }
 
-            int currentSlots = Math.Max(1, quantityVal.Value<int>());
             int baseSlots = GetBaseQuantitySlots(code, currentSlots);
 
             BackpackCollectibleDescriptor descriptor = BuildDescriptor(collectible, code, baseSlots, backpackObj);
-            int targetSlots = _calculator.CalculateTargetSlots(descriptor, policy);
+            int targetSlots = _calculator.CalculateTargetSlots(descriptor, backpackPolicy);
 
             if (currentSlots != targetSlots)
             {
@@ -62,13 +80,33 @@ public sealed class BackpackAssetsService
             }
         }
 
-        if (policy.EnableBackpackExpansion || updatedCount > 0)
+        if (backpackPolicy.Enabled || updatedCount > 0)
         {
             api.Logger.Notification(
                 "[SeraphQoL] Backpack capacity policy applied ({0}): {1} bag(s) updated.",
-                policy.EnableBackpackExpansion ? "enabled" : "vanilla",
+                backpackPolicy.Enabled ? "enabled" : "vanilla",
                 updatedCount);
         }
+    }
+
+    private static bool TryGetBackpackSlots(CollectibleObject collectible, out int currentSlots) =>
+        TryGetBackpackSlotsAndObject(collectible, out currentSlots, out _);
+
+    private static bool TryGetBackpackSlotsAndObject(CollectibleObject collectible, out int currentSlots, out JObject backpackObj)
+    {
+        backpackObj = null!;
+        currentSlots = 0;
+        if (collectible.Attributes?.Token is not JObject rootObj
+            || rootObj["backpack"] is not JObject bagObj
+            || bagObj["quantitySlots"] is not JValue quantityVal
+            || (quantityVal.Type != JTokenType.Integer && quantityVal.Type != JTokenType.Float))
+        {
+            return false;
+        }
+
+        backpackObj = bagObj;
+        currentSlots = Math.Max(1, quantityVal.Value<int>());
+        return true;
     }
 
     internal int GetBaseQuantitySlots(string code, int currentSlots) =>

@@ -195,6 +195,8 @@
   "config-include-aquatic-fauna": "Incluir fauna acuática",
   "config-include-aquatic-fauna-comment": "Incluye animales acuáticos en el rebalanceo de fauna.",
 
+  "config-singleplayer-restart-warning-title": "Aviso para un jugador",
+  "config-singleplayer-restart-warning-text": "Los cambios de política del servidor se guardan al pulsar Guardar, pero en un mundo de un solo jugador pueden no reflejarse en la partida hasta que reinicies el mundo.",
   "config-section-server-policy": "15. Políticas de Servidor y Permisos (Solo Servidor)",
   "config-enable-inventory-management": "Activar QoL de inventario",
   "config-enable-inventory-management-comment": "Interruptor del servidor que habilita ordenar, descarga rápida y guardar cerca para todos los jugadores.",

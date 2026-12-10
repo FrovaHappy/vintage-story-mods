@@ -1,6 +1,7 @@
 using ProtoBuf;
 using SeraphQoL.Config;
 using SeraphQoL.Network;
+using SeraphQoL.Policy;
 using Vintagestory.API.Datastructures;
 using Xunit;
 
@@ -169,16 +170,23 @@ public sealed class SeraphQoLConfigTests
     }
 
     [Fact]
-    public void ClientConfig_ToggleLockedSlot_TracksIndicesPerInventory()
+    public void ClientConfig_Normalize_SanitizesLegacyLockedSlots()
     {
-        var cfg = new SeraphQoLClientConfig();
+        var cfg = new SeraphQoLClientConfig
+        {
+            LockedSlots = new Dictionary<string, HashSet<int>>(StringComparer.Ordinal)
+            {
+                ["backpack"] = new HashSet<int> { 3, -1, 5 },
+                ["hotbar"] = new HashSet<int>(),
+                [""] = new HashSet<int> { 1 }
+            }
+        };
 
-        Assert.True(cfg.ToggleLockedSlot("backpack", 3));
-        Assert.True(cfg.IsSlotLocked("backpack", 3));
-        Assert.False(cfg.IsSlotLocked("hotbar", 3));
+        cfg.Normalize();
 
-        Assert.False(cfg.ToggleLockedSlot("backpack", 3));
-        Assert.False(cfg.IsSlotLocked("backpack", 3));
+        Assert.Equal(new[] { 3, 5 }, cfg.LockedSlots["backpack"].Order());
+        Assert.False(cfg.LockedSlots.ContainsKey("hotbar"));
+        Assert.False(cfg.LockedSlots.ContainsKey(""));
     }
 
     [Fact]
@@ -374,7 +382,7 @@ public sealed class SeraphQoLConfigTests
     }
 
     [Fact]
-    public void EffectiveServerPolicy_FromServerConfig_CopiesSettingsAndNormalizes()
+    public void PolicyBuilder_FromServerConfig_CopiesSettingsAndNormalizes()
     {
         var server = new SeraphQoLServerConfig
         {
@@ -386,16 +394,18 @@ public sealed class SeraphQoLConfigTests
             AllowProjectileTracker = false,
             AllowSortingRuinedContainers = true
         };
+        server.Normalize();
 
-        EffectiveServerPolicy effective = EffectiveServerPolicy.FromServerConfig(server);
+        SharedPolicy effective = PolicyBuilder.Build(server, 7);
 
-        Assert.False(effective.EnableFaunaRebalance);
-        Assert.Equal(3.25, effective.PredatorHealthMultiplier);
-        Assert.False(effective.EnableStoreNearby);
-        Assert.Equal(SeraphQoLServerConfig.MaxStoreNearbyRadius, effective.StoreNearbyRadius);
-        Assert.False(effective.AllowHotbarRefill);
-        Assert.False(effective.AllowProjectileTracker);
-        Assert.True(effective.AllowSortingRuinedContainers);
+        Assert.Equal(7u, effective.Version);
+        Assert.False(effective.Fauna.Enabled);
+        Assert.Equal(3.25, effective.Fauna.PredatorHealthMultiplier);
+        Assert.False(effective.Inventory.StoreNearbyEnabled);
+        Assert.Equal(SeraphQoLServerConfig.MaxStoreNearbyRadius, effective.Inventory.StoreNearbyRadius);
+        Assert.False(effective.Inventory.AllowHotbarRefill);
+        Assert.False(effective.Inventory.AllowProjectileTracker);
+        Assert.True(effective.Inventory.AllowSortingRuinedContainers);
     }
 
     [Fact]
@@ -410,9 +420,9 @@ public sealed class SeraphQoLConfigTests
         Assert.True(cfg.AllowSortingRuinedContainers);
 
         var decoded = RoundTrip(
-            ServerPolicySyncPacket.FromPolicy(EffectiveServerPolicy.FromServerConfig(cfg)));
+            ServerPolicySyncPacket.FromPolicy(PolicyBuilder.Build(cfg, 1)));
         Assert.True(decoded.AllowSortingRuinedContainers);
-        Assert.True(decoded.ToDisplayPolicy().AllowSortingRuinedContainers);
+        Assert.True(decoded.ToPolicy().Inventory.AllowSortingRuinedContainers);
     }
 
     [Fact]
@@ -452,12 +462,12 @@ public sealed class SeraphQoLConfigTests
         Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.BuildingBlocksStackMultiplier), new DoubleAttribute(3.5)));
         Assert.Equal(StackSizePreset.Custom, cfg.StackSizePreset);
 
-        var sync = ServerPolicySyncPacket.FromPolicy(EffectiveServerPolicy.FromServerConfig(cfg));
+        var sync = ServerPolicySyncPacket.FromPolicy(PolicyBuilder.Build(cfg, 1));
         ServerPolicySyncPacket decoded = RoundTrip(sync);
-        EffectiveServerPolicy restored = decoded.ToDisplayPolicy();
-        Assert.True(restored.EnableStackSizeModifier);
-        Assert.Equal(3.5, restored.BuildingBlocksStackMultiplier);
-        Assert.Equal(8, restored.EmptyContainersMaxStack);
+        SharedPolicy restored = decoded.ToPolicy();
+        Assert.True(restored.Stacks.Enabled);
+        Assert.Equal(3.5, restored.Stacks.BuildingBlocksMultiplier);
+        Assert.Equal(8, restored.Stacks.EmptyContainersMaxStack);
     }
 
     [Fact]
@@ -479,13 +489,13 @@ public sealed class SeraphQoLConfigTests
         cfg.BackpackBlacklist.Add("game:basket-*");
         cfg.BackpackOverrides["game:backpack-sturdy"] = 24;
 
-        var sync = ServerPolicySyncPacket.FromPolicy(EffectiveServerPolicy.FromServerConfig(cfg));
+        var sync = ServerPolicySyncPacket.FromPolicy(PolicyBuilder.Build(cfg, 1));
         ServerPolicySyncPacket decoded = RoundTrip(sync);
-        EffectiveServerPolicy restored = decoded.ToDisplayPolicy();
-        Assert.True(restored.EnableBackpackExpansion);
-        Assert.Equal(2.5, restored.SaddlebagsMultiplier);
-        Assert.Contains("game:basket-*", restored.BackpackBlacklist);
-        Assert.Equal(24, restored.BackpackOverrides["game:backpack-sturdy"]);
+        SharedPolicy restored = decoded.ToPolicy();
+        Assert.True(restored.Backpacks.Enabled);
+        Assert.Equal(2.5, restored.Backpacks.SaddlebagsMultiplier);
+        Assert.Contains("game:basket-*", restored.Backpacks.Blacklist);
+        Assert.Equal(24, restored.Backpacks.Overrides["game:backpack-sturdy"]);
     }
 
     [Fact]
@@ -739,14 +749,14 @@ public sealed class SeraphQoLConfigTests
         };
         cfg.AutoLootBlacklist.Add("game:gear-*");
 
-        EffectiveServerPolicy restored = RoundTrip(ServerPolicySyncPacket.FromPolicy(
-            EffectiveServerPolicy.FromServerConfig(cfg))).ToDisplayPolicy();
+        SharedPolicy restored = RoundTrip(ServerPolicySyncPacket.FromPolicy(
+            PolicyBuilder.Build(cfg, 1))).ToPolicy();
 
-        Assert.True(restored.EnableAutoLoot);
-        Assert.True(restored.AutoLootRequireSneak);
-        Assert.False(restored.AutoLootSkipPlayerCorpses);
-        Assert.Equal(9, restored.AutoLootMaxDistance);
-        Assert.Contains("game:gear-*", restored.AutoLootBlacklist);
+        Assert.True(restored.AutoLoot.Enabled);
+        Assert.True(restored.AutoLoot.RequireSneak);
+        Assert.False(restored.AutoLoot.SkipPlayerCorpses);
+        Assert.Equal(9, restored.AutoLoot.MaxDistance);
+        Assert.Contains("game:gear-*", restored.AutoLoot.Blacklist);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using SeraphQoL.Client;
 using SeraphQoL.Config;
 using SeraphQoL.Inventory;
+using SeraphQoL.Policy;
 using Xunit;
 
 namespace SeraphQoL.Tests;
@@ -47,7 +48,7 @@ public sealed class QuickStoreAndWhitelistTests
         cfg.AdditionalContainerWhitelist.Add("custommod:barrel-*");
         cfg.ContainerBlacklist.Add("game:crate");
 
-        EffectiveServerPolicy policy = EffectiveServerPolicy.FromServerConfig(cfg);
+        InventoryPolicy policy = PolicyBuilder.Build(cfg, 1).Inventory;
 
         Assert.True(ContainerWhitelistPolicy.IsAllowed("game:chest-east", policy));
         Assert.True(ContainerWhitelistPolicy.IsAllowed("game:labeledchest-north", policy));
