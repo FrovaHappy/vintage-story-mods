@@ -1,6 +1,6 @@
 # Índice de tareas ODD
 
-- **Última actualización:** 2026-12-10
+- **Última actualización:** 2026-12-11
 - **Convención:** P0 = regresión activa; P1 = base transversal; P2 = reemplazo estructural; P3 = feature pendiente; P4 = cierre visual (sin tareas activas); P5 = cierre documental.
 - **Regla:** cada tarea pendiente vive en su ODD. Los ODD cerrados y no relacionados se conservan en `archive/`.
 
@@ -14,15 +14,12 @@ to-migration.md (debug/UI heredados)
         │           ├── player-state-authority.md (favoritos/locks por jugador)
         │           │
         │           └── item-event-history.md (historial canónico)
-        │                       │
-        │                       └── crafting-tracking.md (seguimiento de crafteo, referencia)
 ```
 
 - [`to-migration.md`](../../to-migration.md): inventario de debug heredado, UI hardcodeada, service locator y deuda de config. No es un ODD de implementación.
 - [`shared-policy-authority.md`](./shared-policy-authority.md): fuente única de política, `SettingsService`, red versionada y fachada read-only.
 - [`player-state-authority.md`](./player-state-authority.md): estado por jugador versionado (favoritos, locks; item activity queda a la espera de `item-event-history.md`).
 - [`item-event-history.md`](./item-event-history.md): reemplazo del historial de ítems por `ItemObservation` → `ItemEvent` → proyecciones; marcado `defective`, a rediseñar desde cero.
-- [`crafting-tracking.md`](./crafting-tracking.md): referencia del seguimiento de crafteo; consume `Craft`, `RecipeId` y `TransactionId` del ledger.
 - [`item-pickup-and-drop-history.md`](./item-pickup-and-drop-history.md): ODD anterior, marcado `superseded`; se conserva como referencia de la iteración 2 y de la QA visual.
 
 ## Prioridades
@@ -32,9 +29,7 @@ to-migration.md (debug/UI heredados)
 | **P1** | Política compartida y autoridad cliente/servidor | [`shared-policy-authority.md`](./shared-policy-authority.md) | `completed`, 0 abiertos; MP dedicado verificado 2026-12-10 | — |
 | **P1** | Estado por jugador (favoritos, locks, item activity) | [`player-state-authority.md`](./player-state-authority.md) | `in-progress` | Política compartida; `item-event-history.md` Fases 0-5 para item activity |
 | **P2** | `ItemEvent` e historial canónico | [`item-event-history.md`](./item-event-history.md) | `defective` (Fases 0-5 implementadas; rediseño desde cero pendiente) | — |
-| **P3** | Integraciones universales (mochilas modulares y crisoles) | [`universal-mod-integrations.md`](./universal-mod-integrations.md) | `in-progress`, 10 abiertos | — |
-| **P5** | Cierre documental de utilidades compartidas | [`shared-utils-extraction.md`](./shared-utils-extraction.md) | `completed`, 1 checkbox abierto | — |
-| **Ref.** | Seguimiento de crafteo (diseño futuro) | [`crafting-tracking.md`](./crafting-tracking.md) | `reference`, no implementar todavía | Rediseño de `item-event-history.md`; `shared-policy-authority.md` Fases 1-4 |
+| **P5** | Cierre documental de utilidades compartidas | [`shared-utils-extraction.md`](./shared-utils-extraction.md) | `completed`, 0 abiertos | — |
 
 ## P1 — Base transversal
 
@@ -66,34 +61,21 @@ to-migration.md (debug/UI heredados)
 - **Relación:** corrige el historial repetido y las cantidades infladas; la identidad estable se apoya en `ItemStackResolver` y en la deuda documentada en [`to-migration.md`](../../to-migration.md).
 - **Siguiente paso:** ninguno hasta el rediseño desde cero que decida el usuario (incluye redefinir si la autoridad de servidor/Fase 6 sigue aplicando).
 
-## P3 — Features pendientes
-
-### 4. Integraciones universales
-
-- **ODD:** [`universal-mod-integrations.md`](./universal-mod-integrations.md)
-- **Abiertos:** contratos y pruebas de Modular Backpacks (1.2-1.6); contexto de Crucibulum (2.1-2.5).
-- **Relación:** la integración de mochilas modulares puede reutilizar la identidad estable de `ItemEvent` y el ownership de política compartida.
-- **Siguiente paso:** definir contratos de origen/destino para anclajes externos y perfiles JSON (1.2).
-
 ## P5 — Cierre documental
 
-### 5. Utilidades compartidas
+### 4. Utilidades compartidas
 
 - **ODD:** [`shared-utils-extraction.md`](./shared-utils-extraction.md)
-- **Abierto:** documentación y changelogs (checkbox 7); el resto está completado.
+- **Estado:** `completed`; documentación y changelogs cerrados (checkbox 7, entradas ya en `v0.3.0` de comerciantes y `v0.4.0` de seraph-qol).
 - **Relación:** `ItemStackResolver.SerializeIdentityAttributes` es la base actual de identidad que `item-event-history.md` debe endurecer.
-- **Siguiente paso:** cerrar la documentación pendiente o mover el checkbox a una tarea de documentación si ya no aplica.
+- **Siguiente paso:** ninguno; se conserva como referencia.
 
-### 6. Endurecimiento de seguridad y rendimiento
+### 5. Endurecimiento de seguridad y rendimiento
 
 - **ODD:** [`security-performance-hardening.md`](./security-performance-hardening.md)
 - **Estado:** `completed`; checklist A-D y cierre en verde.
 - **Relación:** referencia para las validaciones de red y las cachés que tocan `shared-policy-authority.md` e `item-event-history.md`.
 - **Siguiente paso:** ninguno; se conserva como referencia.
-
-## Referencias futuras
-
-- [`crafting-tracking.md`](./crafting-tracking.md): contrato de seguimiento de crafteo. No se implementa hasta cerrar el rediseño de `item-event-history.md` y `shared-policy-authority.md` Fases 1-4. Define `CraftHistoryEntry`, `CraftTransactionTracker`, la fuente `GridRecipe.ConsumeInput` y las proyecciones de historial/progreso.
 
 ## Referencias cerradas relacionadas
 
@@ -104,7 +86,7 @@ Se conservan en `odd/tasks/` porque documentan decisiones que los ODD activos re
 - [`stack-sizes.md`](./stack-sizes.md): cálculo de stacks, relevante para política de stacks.
 - [`loot-and-accessibility-integrations.md`](./loot-and-accessibility-integrations.md): autoloot, HUD de colmenas y perfiles de loot.
 - [`embed-ui-module.md`](./embed-ui-module.md): origen del módulo UI y del naming heredado documentado en `to-migration.md`.
-- [`improved-handbook-recipes.md`](./improved-handbook-recipes.md): base para el futuro seguimiento de recetas.
+- [`improved-handbook-recipes.md`](./improved-handbook-recipes.md): base de recetas del handbook.
 - [`handbook-nearby-and-missing-highlight.md`](./handbook-nearby-and-missing-highlight.md): integración de handbook y cofres cercanos.
 
 ## Archivo
@@ -122,5 +104,3 @@ Los ODD cerrados y no relacionados con los casos abiertos se movieron a [`archiv
 - `remove-settings-ui-and-commands.md`
 - `rename-comerciantes-command-and-cleanup.md`
 - `trader-economy-volume-cap-and-markup.md`
-
-No se borró ningún documento.

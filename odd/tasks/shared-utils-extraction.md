@@ -68,7 +68,7 @@ Completar la deuda técnica detectada al cerrar `embed-ui-module` y corregir el 
   - [x] 6.1 Implementar `modules/utils/src/Compatibility/LegacyModGuard.cs`.
   - [x] 6.2 Invocar el aviso desde `ComerciantesModSystem` y `SeraphQoLModSystem`.
   - [x] 6.3 Documentar la regla en `AGENT.md`.
-- [ ] 7. Documentación y changelogs:
+- [x] 7. Documentación y changelogs:
   - [x] 7.1 `AGENT.md`: marcar cada punto ODD inmediatamente al completarlo.
   - [x] 7.2 `mods/comerciantes/changelogs/unreleased.md`: debug por ConfigLib.
   - [x] 7.3 `mods/seraph-qol/changelogs/unreleased.md`: fix del nombre de variantes.

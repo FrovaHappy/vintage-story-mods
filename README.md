@@ -10,6 +10,7 @@ Monorepo de desarrollo de mods para **Vintage Story** en C# (`.NET 10.0`, `Nulla
 vintage-story-mods/
 ├── AGENT.md                        # Flujo ODD y reglas obligatorias de ingeniería
 ├── README.md
+├── roadmap.md                      # Ideas futuras: prioridades, siguiente paso y buzón sin ODD
 ├── VintageStoryMods.sln
 ├── docs/
 │   └── mod-publisher-guide.md      # Buenas prácticas de publicación y datos por mod

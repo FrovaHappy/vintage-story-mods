@@ -3,14 +3,13 @@
 - **Origen:** `mods/seraph-qol` (`seraphqol`).
 - **Estado:** `defective` — módulo marcado defectuoso por decisión del usuario (2026-12-11): no seguir corrigiendo este pipeline; se rediseñará desde cero más adelante y el código actual queda como base desechable/referencia. Historial previo `in-progress`: (Fase 0 completada 2026-12-10: modelos, `ItemEventReconciler` puro y fixtures/pruebas sintéticas en verde; Fase 1 completada 2026-12-10: `ItemKey` estable sin atributos mutables, `ItemStackState` separado en `ItemIdentityResolver` y `ItemEventLedger` append-only; Fases 2-4 completadas 2026-12-10: fuentes/tracking con monitor cliente, historial y notificaciones adaptados y wiring nuevo en `ModSystem`/drop hook; Fase 5 de código completada 2026-12-11: sistema viejo eliminado (tracker/monitor/slot state/reconciler/cache/correlador), config/publisher actualizados y Zero Dead Code verificado; smoke SP/MP nunca confirmado en juego; tras fixes posteriores el usuario decidió marcar el módulo defectuoso y rediseñarlo desde cero).
 - **Tamaño:** Sustancial / multi-módulo (`mods/seraph-qol`, `tests/SeraphQoL.Tests`).
-- **Orden de ejecución:** Fase 0 (contratos/pruebas) → Fase 1 (identidad + ledger) → Fase 2 (fuentes + tracking) → Fase 3 (historial) → Fase 4 (notificaciones) → Fase 5 (retiro del sistema anterior y verificación) → Fase 6 (autoridad servidor, posterior) → Fase 7 (seguimiento de recetas, futuro).
-- **Alcance inicial:** Fases 0-5, solo cliente. El servidor autoritativo y el seguimiento de recetas quedan preparados por el modelo, pero no se implementan en esta entrega.
+- **Orden de ejecución:** Fase 0 (contratos/pruebas) → Fase 1 (identidad + ledger) → Fase 2 (fuentes + tracking) → Fase 3 (historial) → Fase 4 (notificaciones) → Fase 5 (retiro del sistema anterior y verificación) → Fase 6 (autoridad servidor, posterior).
+- **Alcance inicial:** Fases 0-5, solo cliente. El servidor autoritativo queda preparado por el modelo, pero no se implementa en esta entrega.
 - **Relaciones:**
   - `to-migration.md`: inventario de debug/UI heredados; el nuevo sistema no debe profundizar el acoplamiento a `ModDebug`.
   - `odd/tasks/shared-policy-authority.md`: base de config/red; la Fase 6 reutiliza `SettingsService` y `NetworkGateway`.
   - `odd/tasks/archive/seraphqol-inventory-and-particle-bugfixes.md`: consistencia de cantidades y totales (cerrado); comparte la verificación de stacks.
   - `odd/tasks/item-pickup-and-drop-history.md`: ODD anterior, conservado como referencia de la iteración 2 y de la QA visual.
-  - `odd/tasks/crafting-tracking.md`: referencia del sistema de seguimiento de crafteo; consume `Craft`, `RecipeId` y `TransactionId` de este ledger.
 
 ## Objetivo y Alcance
 
@@ -24,7 +23,6 @@ El resultado esperado es:
 4. **Identidad estable:** el contenido mutable de una mochila o el estado de durabilidad no cambian la identidad del ítem.
 5. **Totales en proyección:** `(total)` se calcula desde el baseline de posesión y los eventos ordenados; no se guarda en el evento.
 6. **Historial y notificaciones desacoplados:** ambos leen el ledger, filtran distinto y no se modifican entre sí.
-7. **Preparación para recetas:** el ledger conserva `TransactionId`, `CorrelationId` y `RecipeId`, y puede retener movimientos internos con `Visible=false`.
 
 Fuera de alcance de las Fases 0-5: interfaz de recetas, persistencia del historial entre sesiones, autoridad de servidor en multijugador, cambios de balance y rediseño visual distinto al actual.
 
@@ -109,13 +107,6 @@ fuentes (inventario, mundo, drop, contenedor, mods)
 - Fase 6: el servidor pasa a ser autoritativo para trade, contenedores y multijugador; el cliente solo conserva observaciones como pistas.
 - La Fase 6 reutiliza `NetworkGateway` y el modelo versionado de `shared-policy-authority.md`; no crea un canal paralelo.
 - El cliente dedicado mantiene su réplica read-only; el cliente single-player no genera autoridad de servidor.
-
-### 9. Preparación para seguimiento de recetas
-
-- `ItemEvent` incluye `TransactionId`, `CorrelationId` y `RecipeId` opcionales.
-- `ItemEventKind` reserva `Craft` y `InternalMove` para que el futuro sistema de recetas pueda reconstruir consumo/producción sin cambiar el ledger.
-- Los movimientos internos pueden persistir en el ledger con `Visible=false`; las proyecciones actuales los ignoran.
-- No se implementa UI, cálculo de recetas ni persistencia de recetas en este ODD.
 
 ## Modelo de tipos
 
@@ -298,13 +289,6 @@ public sealed record ItemNotification(
 - Reutilizar `NetworkGateway` y el versionado de `shared-policy-authority.md`.
 - No iniciar hasta cerrar las Fases 0-5 y la Fase 3-4 de la política compartida.
 
-### Fase 7 — Seguimiento de recetas (futuro)
-
-- Usar `RecipeId`, `TransactionId` y `CorrelationId` para reconstruir consumo/producción.
-- Consumir `Craft` e `InternalMove` del ledger sin cambiar el contrato.
-- El contrato de crafteo, la fuente de grilla y las proyecciones están definidos en [`crafting-tracking.md`](./crafting-tracking.md).
-- No se implementa en esta tarea.
-
 ## Archivos clave
 
 - `mods/seraph-qol/src/Inventory/ItemEvents/ItemEventModels.cs` (nuevo)
@@ -377,10 +361,6 @@ public sealed record ItemNotification(
   - [ ] Eventos autoritativos de trade/contenedor/multijugador
   - [ ] `NetworkGateway` reutilizado
   - [ ] Cliente solo como pista
-- [ ] **Fase 7 — Recetas (futuro)**
-  - [ ] `RecipeId`/`TransactionId` en el ledger
-  - [ ] Reconstrucción de consumo/producción
-  - [ ] Sin cambios de contrato
 
 ## Pruebas de regresión
 
