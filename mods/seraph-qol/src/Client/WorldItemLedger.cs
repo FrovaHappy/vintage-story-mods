@@ -1,6 +1,7 @@
 using Modules.Utils;
 using SeraphQoL.Config;
 using SeraphQoL.Inventory;
+using SeraphQoL.Inventory.ItemEvents;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -8,16 +9,16 @@ using Vintagestory.API.Common.Entities;
 namespace SeraphQoL.Client;
 
 /// <summary>
-/// Client-side tracker of item entities near the player. It turns world item spawns and
-/// pickups into observations consumed by <see cref="WorldItemCorrelator"/> so possession
-/// deltas can be corroborated against real world events.
+/// Client-side tracker of item entities near the player. It reports ground items
+/// collected by the local player as the world-side leg of a pickup observation for
+/// the canonical item-event pipeline.
 /// </summary>
 public sealed class WorldItemLedger : IDisposable
 {
     private const long PendingResolutionTimeoutMs = 2000;
 
     private readonly ICoreClientAPI _capi;
-    private readonly WorldItemCorrelator _correlator;
+    private readonly double _radius;
     private readonly Dictionary<long, TrackedWorldItem> _liveItems = new();
     private readonly Dictionary<long, PendingWorldItem> _pendingItems = new();
     private readonly List<long> _stalePending = new();
@@ -28,14 +29,12 @@ public sealed class WorldItemLedger : IDisposable
     /// <summary>
     /// Raised when a ground item entity was collected by the local player (or very close to them).
     /// </summary>
-    public event Action<ItemIdentity, int>? ItemPickedUp;
+    public event Action<ItemKey, int>? ItemPickedUp;
 
     public WorldItemLedger(ICoreClientAPI capi, SeraphQoLClientConfig config)
     {
         _capi = capi;
-        _correlator = new WorldItemCorrelator(
-            config.ItemActivityWorldCorrelationWindowMs,
-            config.ItemActivityWorldCorrelationRadius);
+        _radius = config.ItemActivityWorldCorrelationRadius;
 
         // Subscribe once here, outside entity dispatch: vanilla entity triggers enumerate
         // their handler lists, so subscribing/unsubscribing from inside a spawn/load
@@ -52,7 +51,6 @@ public sealed class WorldItemLedger : IDisposable
         if (_started || _disposed) return;
 
         _started = true;
-        _correlator.Clear();
         _liveItems.Clear();
         _pendingItems.Clear();
 
@@ -62,7 +60,7 @@ public sealed class WorldItemLedger : IDisposable
         {
             ModDebug.Log(
                 "ItemActivity/World",
-                $"ledger-started seeded={_liveItems.Count} radius={_correlator.Radius:0.##} windowMs={_correlator.WindowMs}",
+                $"ledger-started seeded={_liveItems.Count} radius={_radius:0.##}",
                 echoToChat: false);
         }
     }
@@ -72,42 +70,16 @@ public sealed class WorldItemLedger : IDisposable
         if (!_started) return;
 
         _started = false;
-        _correlator.Clear();
         _liveItems.Clear();
         _pendingItems.Clear();
     }
 
-    public bool TryConsume(
-        ItemIdentity item,
-        int quantity,
-        double x,
-        double y,
-        double z,
-        long nowMs,
-        WorldItemObservationType type)
-    {
-        if (!_started) return false;
-
-        bool matched = _correlator.TryConsume(item, quantity, x, y, z, nowMs, type);
-        if (matched && ModDebug.Enabled)
-        {
-            ModDebug.Log(
-                "ItemActivity/World",
-                $"correlated type={type} item={item.Code ?? item.ItemId.ToString()} qty={quantity} pending={_correlator.PendingCount}",
-                echoToChat: false);
-        }
-
-        return matched;
-    }
-
     /// <summary>
-    /// Prunes expired correlation observations and resolves item entities whose stack data
-    /// was not populated yet when the spawn/load event fired.
+    /// Resolves item entities whose stack data was not populated yet when the
+    /// spawn/load event fired.
     /// </summary>
     public void Prune(long nowMs)
     {
-        _correlator.Prune(nowMs);
-
         if (_pendingItems.Count == 0) return;
 
         _stalePending.Clear();
@@ -135,19 +107,6 @@ public sealed class WorldItemLedger : IDisposable
         {
             _pendingItems.Remove(entityId);
         }
-    }
-
-    public int CountAvailable(
-        ItemIdentity item,
-        double x,
-        double y,
-        double z,
-        long nowMs,
-        WorldItemObservationType type)
-    {
-        return _started
-            ? _correlator.CountAvailable(item, x, y, z, nowMs, type)
-            : 0;
     }
 
     private void SeedLoadedItems()
@@ -211,15 +170,15 @@ public sealed class WorldItemLedger : IDisposable
             return;
         }
 
-        ItemIdentity identity = tracked?.Item
-            ?? ItemIdentityResolver.FromItemStack(item.Itemstack);
+        ItemKey key = tracked?.Item
+            ?? ItemIdentityResolver.ToItemKey(item.Itemstack);
 
-        if (!identity.IsValid && pending != null)
+        if (!key.IsValid && pending != null)
         {
-            identity = ItemIdentityResolver.FromItemStack(pending.Item.Itemstack);
+            key = ItemIdentityResolver.ToItemKey(pending.Item.Itemstack);
         }
 
-        if (!identity.IsValid) return;
+        if (!key.IsValid) return;
 
         var pos = entity.Pos?.XYZ;
         if (pos == null) return;
@@ -230,28 +189,17 @@ public sealed class WorldItemLedger : IDisposable
             ?? 1;
         if (quantity <= 0) quantity = 1;
 
-        long nowMs = _capi.World.ElapsedMilliseconds;
-        _correlator.Observe(new WorldItemObservation(
-            entity.EntityId,
-            identity,
-            quantity,
-            pos.X,
-            pos.Y,
-            pos.Z,
-            nowMs,
-            WorldItemObservationType.PickedUp));
-
         if (ModDebug.Enabled)
         {
             ModDebug.Log(
                 "ItemActivity/World",
-                $"world-picked id={entity.EntityId} reason={reasonData.Reason} item={identity.Code ?? identity.ItemId.ToString()} qty={quantity} pos={pos.X:0.#},{pos.Y:0.#},{pos.Z:0.#} tick={nowMs}",
+                $"world-picked id={entity.EntityId} reason={reasonData.Reason} item={key.Code} qty={quantity} pos={pos.X:0.#},{pos.Y:0.#},{pos.Z:0.#} tick={_capi.World.ElapsedMilliseconds}",
                 echoToChat: false);
         }
 
         if (reasonData.Reason == EnumDespawnReason.PickedUp && IsNearLocalPlayer(pos))
         {
-            ItemPickedUp?.Invoke(identity, quantity);
+            ItemPickedUp?.Invoke(key, quantity);
         }
     }
 
@@ -263,8 +211,7 @@ public sealed class WorldItemLedger : IDisposable
         double dx = pos.X - playerPos.X;
         double dy = pos.Y - playerPos.Y;
         double dz = pos.Z - playerPos.Z;
-        double radius = _correlator.Radius;
-        return dx * dx + dy * dy + dz * dz <= radius * radius;
+        return dx * dx + dy * dy + dz * dz <= _radius * _radius;
     }
 
     private void QueueOrTrack(EntityItem item, bool recordSpawn)
@@ -291,8 +238,8 @@ public sealed class WorldItemLedger : IDisposable
         ItemStack? stack = item.Itemstack;
         if (stack == null || stack.StackSize <= 0) return false;
 
-        ItemIdentity identity = ItemIdentityResolver.FromItemStack(stack);
-        if (!identity.IsValid) return false;
+        ItemKey key = ItemIdentityResolver.ToItemKey(stack);
+        if (!key.IsValid) return false;
 
         var pos = item.Pos?.XYZ;
         if (pos == null) return false;
@@ -310,33 +257,18 @@ public sealed class WorldItemLedger : IDisposable
 
         _liveItems[entityId] = new TrackedWorldItem
         {
-            Item = identity,
+            Item = key,
             Quantity = stack.StackSize,
             X = pos.X,
             Y = pos.Y,
             Z = pos.Z
         };
 
-        // Only real spawns corroborate drops. Entities loaded from saved chunks (including the
-        // initial seed) must not look like new drops.
-        if (!recordSpawn) return true;
-
-        long nowMs = _capi.World.ElapsedMilliseconds;
-        _correlator.Observe(new WorldItemObservation(
-            entityId,
-            identity,
-            stack.StackSize,
-            pos.X,
-            pos.Y,
-            pos.Z,
-            nowMs,
-            WorldItemObservationType.Spawned));
-
-        if (ModDebug.Enabled)
+        if (recordSpawn && ModDebug.Enabled)
         {
             ModDebug.Log(
                 "ItemActivity/World",
-                $"world-spawn id={entityId} item={identity.Code ?? identity.ItemId.ToString()} qty={stack.StackSize} pos={pos.X:0.#},{pos.Y:0.#},{pos.Z:0.#} tick={nowMs}",
+                $"world-spawn id={entityId} item={key.Code} qty={stack.StackSize} pos={pos.X:0.#},{pos.Y:0.#},{pos.Z:0.#} tick={_capi.World.ElapsedMilliseconds}",
                 echoToChat: false);
         }
 
@@ -356,7 +288,7 @@ public sealed class WorldItemLedger : IDisposable
 
     private sealed class TrackedWorldItem
     {
-        public ItemIdentity Item;
+        public ItemKey Item = null!;
         public int Quantity;
         public double X;
         public double Y;

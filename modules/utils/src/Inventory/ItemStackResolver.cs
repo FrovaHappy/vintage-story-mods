@@ -8,11 +8,18 @@ namespace Modules.Utils.Inventory;
 /// </summary>
 public static class ItemStackResolver
 {
+    // Attributes that change during normal play (wear, heat, GUI-rewritten storage)
+    // and must never participate in stable item identity. Mutable per-stack
+    // state is tracked separately (see ItemStackState in seraph-qol).
     private static readonly HashSet<string> TransientAttributeKeys = new(StringComparer.Ordinal)
     {
         "durability",
         "temperature",
-        "transitionstate"
+        "transitionstate",
+        "backpack",
+        "contents",
+        "inventory",
+        "placed_addons"
     };
 
     public static string? SerializeIdentityAttributes(ITreeAttribute? attributes)

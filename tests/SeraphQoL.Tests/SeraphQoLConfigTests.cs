@@ -98,13 +98,7 @@ public sealed class SeraphQoLConfigTests
         Assert.Equal(0, cfg.ItemActivityOverlayOffsetX);
         Assert.Equal(0, cfg.ItemActivityOverlayOffsetY);
         Assert.Equal(10, cfg.ItemActivityMaxVisibleEntries);
-        Assert.Equal(100, cfg.ItemActivityScanIntervalMs);
-        Assert.True(cfg.ItemActivityWorldCorrelationEnabled);
         Assert.Equal(8, cfg.ItemActivityWorldCorrelationRadius);
-        Assert.Equal(5000, cfg.ItemActivityWorldCorrelationWindowMs);
-        Assert.Equal(3000, cfg.ItemActivityWorldCorrelationGraceMs);
-        Assert.False(cfg.ItemActivityUncorroboratedPickups);
-        Assert.False(cfg.ItemActivityUncorroboratedDrops);
         Assert.False(cfg.EnableDebugLogging);
     }
 
@@ -130,11 +124,8 @@ public sealed class SeraphQoLConfigTests
             ItemActivityOverlayOffsetX = 5000,
             ItemActivityOverlayOffsetY = -5000,
             ItemActivityMaxVisibleEntries = 99,
-            ItemActivityScanIntervalMs = 9999,
             ItemActivityTrackContainers = false,
-            ItemActivityWorldCorrelationRadius = 999,
-            ItemActivityWorldCorrelationWindowMs = 1,
-            ItemActivityWorldCorrelationGraceMs = 99999
+            ItemActivityWorldCorrelationRadius = 999
         };
 
         cfg.Normalize();
@@ -159,14 +150,8 @@ public sealed class SeraphQoLConfigTests
         Assert.Equal(SeraphQoLClientConfig.MaxActivityOverlayOffset, cfg.ItemActivityOverlayOffsetX);
         Assert.Equal(SeraphQoLClientConfig.MinActivityOverlayOffset, cfg.ItemActivityOverlayOffsetY);
         Assert.Equal(SeraphQoLClientConfig.MaxActivityMaxVisibleEntries, cfg.ItemActivityMaxVisibleEntries);
-        Assert.Equal(SeraphQoLClientConfig.MaxActivityScanIntervalMs, cfg.ItemActivityScanIntervalMs);
         Assert.True(cfg.ItemActivityTrackContainers);
-        cfg.ItemActivityScanIntervalMs = 1;
-        cfg.Normalize();
-        Assert.Equal(SeraphQoLClientConfig.MinActivityScanIntervalMs, cfg.ItemActivityScanIntervalMs);
         Assert.Equal(SeraphQoLClientConfig.MaxWorldCorrelationRadius, cfg.ItemActivityWorldCorrelationRadius);
-        Assert.Equal(SeraphQoLClientConfig.MinWorldCorrelationWindowMs, cfg.ItemActivityWorldCorrelationWindowMs);
-        Assert.Equal(SeraphQoLClientConfig.MaxWorldCorrelationGraceMs, cfg.ItemActivityWorldCorrelationGraceMs);
     }
 
     [Fact]
@@ -286,9 +271,6 @@ public sealed class SeraphQoLConfigTests
 
         Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityMaxVisibleEntries), new IntAttribute(6)));
         Assert.Equal(6, cfg.ItemActivityMaxVisibleEntries);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityScanIntervalMs), new IntAttribute(150)));
-        Assert.Equal(150, cfg.ItemActivityScanIntervalMs);
 
         Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.EnableDebugLogging), new BoolAttribute(true)));
         Assert.True(cfg.EnableDebugLogging);

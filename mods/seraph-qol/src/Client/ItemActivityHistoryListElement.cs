@@ -1,5 +1,5 @@
 using SeraphQoL.Config;
-using SeraphQoL.Inventory;
+using SeraphQoL.Inventory.ItemEvents;
 using Vintagestory.API.Client;
 
 namespace SeraphQoL.Client;
@@ -9,7 +9,7 @@ internal sealed class ItemActivityHistoryListElement : GuiElement
     private const float RenderZ = 50f;
 
     private readonly ItemActivityCardRenderer _cards;
-    private readonly IReadOnlyList<ItemActivityRecord> _records;
+    private readonly IReadOnlyList<ItemHistoryEntry> _records;
     private readonly long _nowMs;
     private readonly bool _showTotal;
 
@@ -17,7 +17,7 @@ internal sealed class ItemActivityHistoryListElement : GuiElement
         ICoreClientAPI capi,
         ElementBounds bounds,
         ItemActivityCardRenderer cards,
-        IReadOnlyList<ItemActivityRecord> records,
+        IReadOnlyList<ItemHistoryEntry> records,
         long nowMs,
         bool showTotal) : base(capi, bounds)
     {
@@ -62,7 +62,7 @@ internal sealed class ItemActivityHistoryListElement : GuiElement
         var metrics = new List<ItemActivityRowMetrics>(count);
         for (int i = 0; i < count; i++)
         {
-            ItemActivityRecord record = _records[i];
+            ItemHistoryEntry record = _records[i];
             string leading = $"[{FormatRelativeTime(record.TimestampMs, _nowMs)}]";
             ItemActivityCardModel model = _cards.MeasureCard(record, _showTotal, maxRowWidth, leading);
             models.Add(model);

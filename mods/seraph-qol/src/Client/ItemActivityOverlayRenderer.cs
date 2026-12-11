@@ -1,160 +1,58 @@
-using Modules.Utils;
 using SeraphQoL.Config;
-using SeraphQoL.Inventory;
+using SeraphQoL.Inventory.ItemEvents;
 using Vintagestory.API.Client;
 
 namespace SeraphQoL.Client;
 
+/// <summary>
+/// Formats ready-made <see cref="ItemNotification"/> cards in Ortho stage.
+/// The tracking system owns totals and grouping and pushes finished
+/// notifications; this renderer only formats and shows them, with no
+/// calculation of its own.
+/// </summary>
 public sealed class ItemActivityOverlayRenderer : IRenderer
 {
-    private const long MergeWindowMs = 3000;
-    private const int MaxActiveEntries = 32;
+    private const int MaxActiveEntries = ItemNotificationProjection.DefaultMaxEntries;
 
     private readonly ICoreClientAPI _capi;
     private readonly SeraphQoLClientConfig _config;
-    private readonly ItemActivityTracker _tracker;
+    private readonly ItemTrackingSystem _tracking;
     private readonly ItemActivityCardRenderer _cards;
     private readonly List<ActiveOverlayEntry> _activeEntries = new();
     private readonly List<OverlayRenderItem> _renderBuffer = new();
     private readonly List<ItemActivityCardModel> _cardModels = new();
     private readonly List<ItemActivityRowMetrics> _rowMetrics = new();
     private readonly object _lock = new();
-    private long _lastStatsLogMs;
-    private long _lastCacheHits;
-    private long _lastCacheMisses;
-    private long _lastCacheEvictions;
 
     public ItemActivityOverlayRenderer(
         ICoreClientAPI capi,
         SeraphQoLClientConfig config,
-        ItemActivityTracker tracker)
+        ItemTrackingSystem tracking)
     {
         _capi = capi;
         _config = config;
-        _tracker = tracker;
+        _tracking = tracking;
         _cards = new ItemActivityCardRenderer(capi);
-        _tracker.ActivityRecorded += OnActivityRecorded;
-        _tracker.HistoryCleared += OnHistoryCleared;
+        _tracking.NotificationsChanged += OnNotificationsChanged;
+        _tracking.HistoryCleared += OnHistoryCleared;
     }
 
     public double RenderOrder => 0.99;
     public int RenderRange => 1;
 
-    private void OnActivityRecorded(ItemActivityRecord record)
+    private void OnNotificationsChanged(IReadOnlyList<ItemNotification> notifications)
     {
-        if (!_config.ItemActivityNotifierEnabled)
-        {
-            if (ModDebug.Enabled)
-            {
-                ModDebug.LogThrottled(
-                    "ItemActivity/Overlay",
-                    "master-switch-disabled",
-                    1000,
-                    "event=#{0} name='{1}' reason=master-switch-disabled",
-                    record.EventId,
-                    record.DisplayName);
-            }
-            return;
-        }
-
-        if (!_config.ItemActivityTrackDrops && record.ActivityType == ItemActivityType.Dropped)
-        {
-            int queued;
-            lock (_lock)
-            {
-                queued = _activeEntries.Count;
-            }
-
-            if (ModDebug.Enabled)
-            {
-                ModDebug.LogThrottled(
-                    "ItemActivity/Overlay",
-                    "ignored-drop",
-                    1000,
-                    "{0}",
-                    ItemActivityLogFormatter.FormatHistory("ignored-drop", record.EventId, queued));
-            }
-            return;
-        }
-
-        double duration = _config.ItemActivityDisplayDurationMs / 1000.0;
-        bool queueDrop = false;
-        bool queueMerge = false;
-        int queueCount;
-
         lock (_lock)
         {
-            ActiveOverlayEntry? target = FindMergeTarget(record);
-            if (target != null)
+            _activeEntries.Clear();
+            foreach (ItemNotification notification in notifications)
             {
-                ItemActivityRecord merged = target.Record.EventId == record.EventId
-                    ? record
-                    : record with { Quantity = target.Record.Quantity + record.Quantity };
+                if (!_config.ItemActivityTrackDrops && notification.Kind == ItemEventKind.Drop) continue;
 
-                target.Update(merged, duration);
-                _activeEntries.Remove(target);
-                _activeEntries.Insert(0, target);
-                queueMerge = true;
-            }
-            else
-            {
-                _activeEntries.Insert(0, new ActiveOverlayEntry(record, duration));
-                if (_activeEntries.Count > MaxActiveEntries)
-                {
-                    _activeEntries.RemoveAt(_activeEntries.Count - 1);
-                    queueDrop = true;
-                }
-            }
-
-            queueCount = _activeEntries.Count;
-        }
-
-        if (queueMerge)
-        {
-            if (ModDebug.Enabled)
-            {
-                ModDebug.LogThrottled(
-                    "ItemActivity/Overlay",
-                    "queue-merge",
-                    1000,
-                    "event=#{0} queue={1}",
-                    record.EventId,
-                    queueCount);
-            }
-            return;
-        }
-
-        if (ModDebug.Enabled && queueDrop)
-        {
-            ModDebug.LogThrottled(
-                "ItemActivity/Overlay",
-                "queue-limit",
-                1000,
-                "event=#{0} queueLimit={1} action=drop-oldest",
-                record.EventId,
-                MaxActiveEntries);
-        }
-    }
-
-    private ActiveOverlayEntry? FindMergeTarget(ItemActivityRecord record)
-    {
-        foreach (ActiveOverlayEntry entry in _activeEntries)
-        {
-            if (entry.Record.EventId == record.EventId)
-            {
-                return entry;
-            }
-
-            bool sameItem = entry.Record.Item == record.Item;
-            bool sameType = entry.Record.ActivityType == record.ActivityType;
-            long ageMs = Math.Abs(record.TimestampMs - entry.Record.TimestampMs);
-            if (sameItem && sameType && ageMs <= MergeWindowMs)
-            {
-                return entry;
+                _activeEntries.Add(new ActiveOverlayEntry(notification));
+                if (_activeEntries.Count >= MaxActiveEntries) break;
             }
         }
-
-        return null;
     }
 
     private void OnHistoryCleared()
@@ -172,39 +70,40 @@ public sealed class ItemActivityOverlayRenderer : IRenderer
         if (_capi.World?.Player?.Entity == null) return;
 
         _renderBuffer.Clear();
-        int queueCount;
         int maxVisible;
         lock (_lock)
         {
+            if (_activeEntries.Count == 0) return;
+
+            long nowMs = _capi.World?.ElapsedMilliseconds ?? 0;
+            double durationSeconds = _config.ItemActivityDisplayDurationMs / 1000.0;
+
             for (int i = _activeEntries.Count - 1; i >= 0; i--)
             {
-                _activeEntries[i].AgeSeconds += deltaTime;
-                if (_activeEntries[i].IsExpired)
+                if (_activeEntries[i].IsExpired(nowMs, durationSeconds))
                 {
                     _activeEntries.RemoveAt(i);
                 }
             }
 
-            queueCount = _activeEntries.Count;
             maxVisible = Math.Clamp(
                 _config.ItemActivityMaxVisibleEntries,
                 SeraphQoLClientConfig.MinActivityMaxVisibleEntries,
                 SeraphQoLClientConfig.MaxActivityMaxVisibleEntries);
-            int visible = Math.Min(maxVisible, queueCount);
+            int visible = Math.Min(maxVisible, _activeEntries.Count);
             for (int i = 0; i < visible; i++)
             {
                 ActiveOverlayEntry entry = _activeEntries[i];
-                double alpha = entry.CalculateAlpha();
+                double alpha = entry.CalculateAlpha(nowMs, durationSeconds);
                 if (alpha > 0.01)
                 {
-                    _renderBuffer.Add(new OverlayRenderItem(entry.Record, alpha));
+                    _renderBuffer.Add(new OverlayRenderItem(entry.Notification, alpha));
                 }
             }
         }
 
         if (_renderBuffer.Count == 0)
         {
-            LogOverlayStats(queueCount, 0, maxVisible);
             return;
         }
 
@@ -214,7 +113,7 @@ public sealed class ItemActivityOverlayRenderer : IRenderer
         foreach (OverlayRenderItem item in _renderBuffer)
         {
             ItemActivityCardModel model = _cards.MeasureCard(
-                item.Record,
+                item.Notification,
                 _config.ItemActivityShowTotalInPossession,
                 maxRowWidth);
             _cardModels.Add(model);
@@ -243,8 +142,6 @@ public sealed class ItemActivityOverlayRenderer : IRenderer
         {
             _cards.RenderCard(layout.Rows[i], _cardModels[i], _renderBuffer[i].Alpha);
         }
-
-        LogOverlayStats(queueCount, _renderBuffer.Count, maxVisible);
     }
 
     public void Reset()
@@ -255,71 +152,39 @@ public sealed class ItemActivityOverlayRenderer : IRenderer
         }
 
         _cards.Clear();
-        _lastStatsLogMs = Environment.TickCount64;
-        _lastCacheHits = _cards.TextureCacheHits;
-        _lastCacheMisses = _cards.TextureCacheMisses;
-        _lastCacheEvictions = _cards.TextureCacheEvictions;
     }
 
     public void Dispose()
     {
-        _tracker.ActivityRecorded -= OnActivityRecorded;
-        _tracker.HistoryCleared -= OnHistoryCleared;
+        _tracking.NotificationsChanged -= OnNotificationsChanged;
+        _tracking.HistoryCleared -= OnHistoryCleared;
         _cards.Dispose();
     }
 
-    private void LogOverlayStats(int queueCount, int visibleCount, int maxVisible)
-    {
-        long nowMs = Environment.TickCount64;
-        if (!ModDebug.Enabled || nowMs - _lastStatsLogMs < 5000) return;
+    private readonly record struct OverlayRenderItem(ItemNotification Notification, double Alpha);
 
-        long hits = _cards.TextureCacheHits;
-        long misses = _cards.TextureCacheMisses;
-        long evictions = _cards.TextureCacheEvictions;
-        string stats = ItemActivityLogFormatter.FormatOverlay(
-            queueCount,
-            visibleCount,
-            hits - _lastCacheHits,
-            misses - _lastCacheMisses,
-            evictions - _lastCacheEvictions,
-            _cards.CachedTextureCount,
-            queueCount > maxVisible);
-
-        _lastStatsLogMs = nowMs;
-        _lastCacheHits = hits;
-        _lastCacheMisses = misses;
-        _lastCacheEvictions = evictions;
-        ModDebug.LogThrottled("ItemActivity/Overlay", "render-stats", 5000, "{0}", stats);
-    }
-
-    private readonly record struct OverlayRenderItem(ItemActivityRecord Record, double Alpha);
-
+    // Age is derived from the notification timestamp at render time; no per-tick
+    // accumulation happens. The tracker replaces entries with the newest grouped
+    // notification, which restarts the rolling lifetime automatically.
     private sealed class ActiveOverlayEntry
     {
-        public ItemActivityRecord Record { get; private set; }
-        public double AgeSeconds { get; set; }
-        public double MaxDurationSeconds { get; private set; }
+        public ItemNotification Notification { get; }
 
-        public bool IsExpired => AgeSeconds >= MaxDurationSeconds;
-
-        public ActiveOverlayEntry(ItemActivityRecord record, double duration)
+        public ActiveOverlayEntry(ItemNotification notification)
         {
-            Record = record;
-            MaxDurationSeconds = duration;
-            AgeSeconds = 0.0;
+            Notification = notification;
         }
 
-        public void Update(ItemActivityRecord record, double duration)
-        {
-            Record = record;
-            MaxDurationSeconds = duration;
-            AgeSeconds = 0.0;
-        }
+        private static double AgeSeconds(ItemNotification notification, long nowMs) =>
+            Math.Max(0.0, (nowMs - notification.TimestampMs) / 1000.0);
 
-        public double CalculateAlpha()
+        public bool IsExpired(long nowMs, double durationSeconds) =>
+            durationSeconds > 0.0 && AgeSeconds(Notification, nowMs) >= durationSeconds;
+
+        public double CalculateAlpha(long nowMs, double durationSeconds)
         {
-            if (MaxDurationSeconds <= 0.0) return 1.0;
-            double progress = AgeSeconds / MaxDurationSeconds;
+            if (durationSeconds <= 0.0) return 1.0;
+            double progress = AgeSeconds(Notification, nowMs) / durationSeconds;
             if (progress >= 1.0) return 0.0;
 
             if (progress > 0.75)

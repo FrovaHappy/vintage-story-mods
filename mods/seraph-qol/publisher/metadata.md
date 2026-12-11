@@ -41,7 +41,7 @@
 - Persistent player storages, including modded hotbars, hunter bags and pouches, are tracked as possession. Transient system inventories such as the creative catalogue and the `ground` drop-staging inventory are ignored. Before a drop or pickup is written to history, it is corroborated against a matching world item entity appearing or being collected near the player (`~8` blocks, `~1 s`). Internal moves, sorting, quick-swaps and modded inventory reshuffles therefore produce no phantom entries, and resizing a modded inventory silently re-baselines. Container transfers are unaffected.
 - Ruined, collapsed and other retrieve-only containers are not sorted by default. Server admins can opt in with the `AllowSortingRuinedContainers` policy setting (off by default).
 - The HUD defaults to 10 visible cards and supports all four screen corners plus X/Y offsets through ConfigLib.
-- When debug logging is enabled (or `SERAPHQOL_DEV_MODE=1`), diagnostics are written to `client-main.log` without echoing repeated scan/render details to chat. Scan summaries use `tick`, `dirty`, `scanned`, `totalSlots`, `fullScan`, `container`, `elapsed`, and `deltas`; item deltas include `event`, signed quantity, item code, possession total, source, slot scope, and merge state. Overlay summaries report queue/visible counts and texture-cache hits, misses, evictions, and size. Slow scans use `PERF` records and scans over 4 ms use `WARN` records.
+- When debug logging is enabled (or `SERAPHQOL_DEV_MODE=1`), diagnostics are written to `client-main.log` without echoing repeated scan/render details to chat. History summaries report the action, event, and record count.
 
 ## Estado de Media y Templates
 

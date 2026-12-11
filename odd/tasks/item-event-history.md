@@ -1,7 +1,7 @@
 # Task: `ItemEvent` e historial canónico de ítems
 
 - **Origen:** `mods/seraph-qol` (`seraphqol`).
-- **Estado:** `in-progress` (planificado; sin implementación todavía).
+- **Estado:** `defective` — módulo marcado defectuoso por decisión del usuario (2026-12-11): no seguir corrigiendo este pipeline; se rediseñará desde cero más adelante y el código actual queda como base desechable/referencia. Historial previo `in-progress`: (Fase 0 completada 2026-12-10: modelos, `ItemEventReconciler` puro y fixtures/pruebas sintéticas en verde; Fase 1 completada 2026-12-10: `ItemKey` estable sin atributos mutables, `ItemStackState` separado en `ItemIdentityResolver` y `ItemEventLedger` append-only; Fases 2-4 completadas 2026-12-10: fuentes/tracking con monitor cliente, historial y notificaciones adaptados y wiring nuevo en `ModSystem`/drop hook; Fase 5 de código completada 2026-12-11: sistema viejo eliminado (tracker/monitor/slot state/reconciler/cache/correlador), config/publisher actualizados y Zero Dead Code verificado; smoke SP/MP nunca confirmado en juego; tras fixes posteriores el usuario decidió marcar el módulo defectuoso y rediseñarlo desde cero).
 - **Tamaño:** Sustancial / multi-módulo (`mods/seraph-qol`, `tests/SeraphQoL.Tests`).
 - **Orden de ejecución:** Fase 0 (contratos/pruebas) → Fase 1 (identidad + ledger) → Fase 2 (fuentes + tracking) → Fase 3 (historial) → Fase 4 (notificaciones) → Fase 5 (retiro del sistema anterior y verificación) → Fase 6 (autoridad servidor, posterior) → Fase 7 (seguimiento de recetas, futuro).
 - **Alcance inicial:** Fases 0-5, solo cliente. El servidor autoritativo y el seguimiento de recetas quedan preparados por el modelo, pero no se implementan en esta entrega.
@@ -339,40 +339,40 @@ public sealed record ItemNotification(
 
 ## Checklist
 
-- [ ] **Fase 0 — Contratos y pruebas**
-  - [ ] `ItemEventModels.cs` con enums y records
-  - [ ] `ItemEventReconciler` puro
-  - [ ] Fixtures de creativo, vendedor, cofre, drop y mochila
-  - [ ] Pruebas RED de identidad, emparejamiento y cantidades
-- [ ] **Fase 1 — Identidad y ledger**
-  - [ ] `ItemKey` estable sin atributos mutables
-  - [ ] `ItemStackState` separado
-  - [ ] `ItemEventLedger` append-only con capacidad y limpieza
-  - [ ] Pruebas de orden, capacidad e inmutabilidad
-- [ ] **Fase 2 — Fuentes y tracking**
-  - [ ] `ItemObservationSources` (inventario, mundo, drop, mods)
-  - [ ] `PossessionTracker` con baseline
-  - [ ] `ItemTrackingSystem` con delay y emparejamiento
-  - [ ] Creativo/vendedor/estructuras sin eventos
-  - [ ] Contenedores con par Store/Retrieve
-  - [ ] Pruebas de regresión conectadas
-- [ ] **Fase 3 — Historial**
-  - [ ] `ItemHistoryProjection`
-  - [ ] `TotalAfter` calculado en proyección
-  - [ ] Diálogo adaptado a `ItemHistoryEntry`
-  - [ ] Limpiar historial reinicia baseline
-- [ ] **Fase 4 — Notificaciones**
-  - [ ] `ItemNotificationProjection`
-  - [ ] Overlay adaptado a `ItemNotification`
-  - [ ] Agrupación solo visual, sin doble fusión
-  - [ ] Configuración y límites preservados
+- [x] **Fase 0 — Contratos y pruebas**
+  - [x] `ItemEventModels.cs` con enums y records
+  - [x] `ItemEventReconciler` puro
+  - [x] Fixtures de creativo, vendedor, cofre, drop y mochila
+  - [x] Pruebas RED de identidad, emparejamiento y cantidades (45 pruebas `ItemEvent*` en verde, 2026-12-10)
+- [x] **Fase 1 — Identidad y ledger**
+  - [x] `ItemKey` estable sin atributos mutables
+  - [x] `ItemStackState` separado
+  - [x] `ItemEventLedger` append-only con capacidad y limpieza
+  - [x] Pruebas de orden, capacidad e inmutabilidad (8 pruebas `ItemEventLedgerTests` y 9/9 `Utils.Tests` en verde, 2026-12-10)
+- [x] **Fase 2 — Fuentes y tracking**
+  - [x] `ItemObservationSources` (inventario, mundo, drop, mods)
+  - [x] `PossessionTracker` con baseline
+  - [x] `ItemTrackingSystem` con delay y emparejamiento
+  - [x] Creativo/vendedor/estructuras sin eventos
+  - [x] Contenedores con par Store/Retrieve
+  - [x] Pruebas de regresión conectadas (`ItemTrackingMonitor` cliente + `PossessionTrackerTests`/`ItemTrackingSystemTests`/`ItemObservationSourcesTests` en verde, 2026-12-10)
+- [x] **Fase 3 — Historial**
+  - [x] `ItemHistoryProjection`
+  - [x] `TotalAfter` calculado en proyección
+  - [x] Diálogo adaptado a `ItemHistoryEntry`
+  - [x] Limpiar historial reinicia baseline (`ClearHistory` con totales actuales de posesión)
+- [x] **Fase 4 — Notificaciones**
+  - [x] `ItemNotificationProjection`
+  - [x] Overlay adaptado a `ItemNotification`
+  - [x] Agrupación solo visual, sin doble fusión
+  - [x] Configuración y límites preservados (89 pruebas de eventos/historial/notificaciones en verde, 2026-12-10)
 - [ ] **Fase 5 — Retiro y verificación**
-  - [ ] Eliminar tracker/monitor/overlay/slot state/reconciler/WorldItemLedger viejos
-  - [ ] Actualizar ModSystem, parches, config, i18n, publisher y changelog
-  - [ ] Zero Dead Code
-  - [ ] `dotnet test VintageStoryMods.sln --no-restore -m:1`
-  - [ ] `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly`
-  - [ ] Smoke SP y MP dedicado
+  - [x] Eliminar tracker/monitor/overlay/slot state/reconciler/WorldItemLedger viejos (overlay/dialog/card/list y patch de drop conservados con implementación nueva; `WorldItemLedger` conservado adaptado a `ItemKey` como fuente de despawn del monitor, sin correlador)
+  - [x] Actualizar ModSystem, parches, config, i18n, publisher y changelog
+  - [x] Zero Dead Code (sin referencias al pipeline viejo en `src/` ni en tests; campos de config sin lector retirados)
+  - [x] `dotnet test VintageStoryMods.sln --no-restore -m:1` (686 pruebas en verde, 2026-12-11)
+  - [x] `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly` (0 advertencias, 0 errores, 2026-12-11)
+  - [ ] Smoke SP y MP dedicado (pendiente de la prueba del usuario en juego)
 - [ ] **Fase 6 — Servidor (posterior)**
   - [ ] Eventos autoritativos de trade/contenedor/multijugador
   - [ ] `NetworkGateway` reutilizado
@@ -401,3 +401,27 @@ public sealed record ItemNotification(
 - `ModDebug` no debe ser una dependencia nueva del dominio; si se usa en la transición, queda detrás de la migración de `to-migration.md`.
 - La identidad estable es la corrección clave para el bug de mochilas/ropa al abrir creativo o vendedor; no se resuelve solo con ventanas de deduplicación.
 - El ledger no persiste entre sesiones; se reinicia al cambiar de mundo o limpiar el historial.
+
+## Pendiente post-Fase 5: overlay disparado por evento, sin escaneo
+
+- **Síntoma reportado por el usuario (2026-12-11):** al juntar muchos ítems a la vez, el registro sí se crea en el historial, pero el overlay de notificaciones no se muestra (o no se percibe).
+- **Intención del usuario (con diagrama):** `ItemActivityObserver` mantiene el registro de actividad; cuando hay un cambio, dispara un evento y eso muestra el overlay. Mostrar el overlay debe depender 100% de que hubo un cambio: sin estar escaneando ítems para obtener los registros, y el overlay solo moldea (formatea/agrupa) los datos recibidos.
+
+  ```text
+  ItemActivityObserver (registro de actividad)
+          │ cambio detectado
+          ▼
+     disparar evento
+          ▼
+     Mostrar Overlay (solo moldea los datos recibidos)
+  ```
+
+- **Desviación actual:** el monitor obtiene las cantidades escaneando snapshots completos de inventario (diff) tras un gate de intervalo (`ItemActivityScanIntervalMs`, clamp heredado 50–500 ms); el settle delay de 100 ms (heredado de la constante del monitor viejo) difiere la reconciliación; y el overlay no moldea el payload del evento, sino que reconstruye desde la proyección/ledger (modelo pull). Mecanismos candidatos del síntoma en ese diseño: settle starvation con llegadas continuas <100 ms, timestamp del evento retroactivo a la pierna destino (la purga del ledger recorta su ventana visible) y cupo `MaxVisibleEntries=10` newest-first que deja grupos sin mostrar en pilas grandes. En el log no hay excepciones y las stats sí muestran entradas ocasionales (`queue=1 visible=1`), así que el overlay llega tarde/recortado, no roto.
+- **Nota de API:** `SlotModified` de Vintage Story solo trae el `slotId`, sin antes/después; el dato mínimo inevitable es leer el slot cambiado al recibir el evento (lectura disparada por evento, un solo slot, no escaneo de inventarios) y compararlo con el estado cacheado de ese endpoint.
+- [x] Mecanismo dominante confirmado por log + código (2026-12-11): el drop emite la pierna `Direct` del hook **y** una pierna diff `Inferred` de la salida del slot; esta última quedaba retenida y rompía la conservación por ítem del pickup siguiente del mismo ítem en la ventana de retención (2 s), bloqueándolo. Corregido con sombras de drop directo en `ItemTrackingSystem` (`RemoveDirectDropShadows`, test `Flush_DirectDropShadow_DiffLegDoesNotBlockLaterPickup`).
+- [x] `ItemTrackingMonitor`: procesar `SlotModified` al momento (o en el siguiente tick) leyendo solo el slot afectado; sin gate de `ScanIntervalMs` para la posesión (pendientes por `(inventario, slotId)`, lectura con `ReadSlot` + diff contra el estado cacheado del slot).
+- [x] Suscribir el contenedor externo al abrirse, para que tampoco necesite sondeo por intervalo (`UpdateOpenContainerSubscription`: seed silencioso al abrir, desuscripción y purga al cerrar).
+- [x] Tracking: emitir el evento en cuanto la pareja esté completa; el settle solo actúa si faltan contrapartes, apoyado en la retención de emparejamiento (2 s) y la cobertura por cantidades (settle delay eliminado; reconciliación inmediata con flag dirty y retención de no emparejados).
+- [x] Overlay: solo formatea y muestra; el cálculo (totales y agrupación por cadenas) lo hace el tracker al añadir/purgar y entrega las `ItemNotification` listas vía `NotificationsChanged` (la suma ya no depende de un merge externo en el overlay, cuya ventana desde el evento más viejo partía las ráfagas largas).
+- [ ] Verificación: tests afectados en verde y smoke en juego con registro y overlay apareciendo al momento del cambio en recogidas masivas (tests en verde, 2026-12-11; smoke pendiente del usuario en juego).
+- Seguimiento 2026-12-11 — flush único por frame (sin delays): los handlers (`SlotModified`, despawn del mundo, hook de drop, pickups de mods) solo encolan; la reconciliación ocurre una sola vez al final de `ItemTrackingMonitor.Tick` (drain de slots + poll si hay pendientes + `Flush(nowMs, CurrentTotals)`), así las piernas generadas por subsistemas distintos durante el mismo frame comparten lote y emparejan sin ventana de retención. Piernas cuya contraparte llegue en otro frame se siguen descartando al reconciliar.

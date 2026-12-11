@@ -21,7 +21,7 @@ to-migration.md (debug/UI heredados)
 - [`to-migration.md`](../../to-migration.md): inventario de debug heredado, UI hardcodeada, service locator y deuda de config. No es un ODD de implementación.
 - [`shared-policy-authority.md`](./shared-policy-authority.md): fuente única de política, `SettingsService`, red versionada y fachada read-only.
 - [`player-state-authority.md`](./player-state-authority.md): estado por jugador versionado (favoritos, locks; item activity queda a la espera de `item-event-history.md`).
-- [`item-event-history.md`](./item-event-history.md): reemplazo del historial de ítems por `ItemObservation` → `ItemEvent` → proyecciones.
+- [`item-event-history.md`](./item-event-history.md): reemplazo del historial de ítems por `ItemObservation` → `ItemEvent` → proyecciones; marcado `defective`, a rediseñar desde cero.
 - [`crafting-tracking.md`](./crafting-tracking.md): referencia del seguimiento de crafteo; consume `Craft`, `RecipeId` y `TransactionId` del ledger.
 - [`item-pickup-and-drop-history.md`](./item-pickup-and-drop-history.md): ODD anterior, marcado `superseded`; se conserva como referencia de la iteración 2 y de la QA visual.
 
@@ -31,10 +31,10 @@ to-migration.md (debug/UI heredados)
 |---|---|---|---|---|
 | **P1** | Política compartida y autoridad cliente/servidor | [`shared-policy-authority.md`](./shared-policy-authority.md) | `completed`, 0 abiertos; MP dedicado verificado 2026-12-10 | — |
 | **P1** | Estado por jugador (favoritos, locks, item activity) | [`player-state-authority.md`](./player-state-authority.md) | `in-progress` | Política compartida; `item-event-history.md` Fases 0-5 para item activity |
-| **P2** | `ItemEvent` e historial canónico | [`item-event-history.md`](./item-event-history.md) | `in-progress`, planificado | Política compartida Fases 1-2 |
+| **P2** | `ItemEvent` e historial canónico | [`item-event-history.md`](./item-event-history.md) | `defective` (Fases 0-5 implementadas; rediseño desde cero pendiente) | — |
 | **P3** | Integraciones universales (mochilas modulares y crisoles) | [`universal-mod-integrations.md`](./universal-mod-integrations.md) | `in-progress`, 10 abiertos | — |
 | **P5** | Cierre documental de utilidades compartidas | [`shared-utils-extraction.md`](./shared-utils-extraction.md) | `completed`, 1 checkbox abierto | — |
-| **Ref.** | Seguimiento de crafteo (diseño futuro) | [`crafting-tracking.md`](./crafting-tracking.md) | `reference`, no implementar todavía | `item-event-history.md` Fases 0-6; `shared-policy-authority.md` Fases 1-4 |
+| **Ref.** | Seguimiento de crafteo (diseño futuro) | [`crafting-tracking.md`](./crafting-tracking.md) | `reference`, no implementar todavía | Rediseño de `item-event-history.md`; `shared-policy-authority.md` Fases 1-4 |
 
 ## P1 — Base transversal
 
@@ -51,19 +51,20 @@ to-migration.md (debug/UI heredados)
 
 - **ODD:** [`player-state-authority.md`](./player-state-authority.md)
 - **Alcance inicial:** favoritos y slots bloqueados autoritativos en servidor, réplica read-only versionada en cliente.
-- **Bloqueado parcialmente:** la migración de item activity espera `item-event-history.md` Fases 0-5; no se duplica su ledger.
-- **Siguiente paso:** smoke SP/MP de favoritos y locks (persistencia al reconectar, aislamiento entre jugadores y migración); 6B queda a la espera de `item-event-history.md`.
+- **Bloqueado parcialmente:** la migración de item activity espera el rediseño desde cero de `item-event-history.md` (módulo marcado `defective`); no se duplica su ledger.
+- **Siguiente paso:** smoke SP/MP de favoritos y locks (persistencia al reconectar, aislamiento entre jugadores y migración); 6B queda a la espera del rediseño de `item-event-history.md`.
 
 ## P2 — Reemplazo estructural del historial
 
 ### 3. `ItemEvent` e historial canónico
 
 - **ODD:** [`item-event-history.md`](./item-event-history.md)
-- **Alcance inicial:** Fases 0-5, cliente primero.
+- **Estado:** `defective` (2026-12-11). Las Fases 0-5 se implementaron, pero el módulo quedó defectuoso en juego (pickups sin notificaciones fiables pese a varios fixes); no se sigue corrigiendo este pipeline y se rediseñará desde cero más adelante. El código actual se conserva como referencia desechable.
+- **Alcance inicial:** Fases 0-5, cliente primero (histórico; supersedido por el rediseño).
 - **Por qué después de P1:** reutiliza la disciplina de config/red y, en Fase 6, `SettingsService`/`NetworkGateway`. La Fase 0 puede empezar en paralelo sin tocar el pipeline de política.
 - **Reemplaza:** [`item-pickup-and-drop-history.md`](./item-pickup-and-drop-history.md), conservado como referencia.
 - **Relación:** corrige el historial repetido y las cantidades infladas; la identidad estable se apoya en `ItemStackResolver` y en la deuda documentada en [`to-migration.md`](../../to-migration.md).
-- **Siguiente paso:** Fase 0 — modelos, `ItemEventReconciler` puro y fixtures de creativo/vendedor/cofre/mochila.
+- **Siguiente paso:** ninguno hasta el rediseño desde cero que decida el usuario (incluye redefinir si la autoridad de servidor/Fase 6 sigue aplicando).
 
 ## P3 — Features pendientes
 
@@ -92,7 +93,7 @@ to-migration.md (debug/UI heredados)
 
 ## Referencias futuras
 
-- [`crafting-tracking.md`](./crafting-tracking.md): contrato de seguimiento de crafteo. No se implementa hasta cerrar `item-event-history.md` Fases 0-6 y `shared-policy-authority.md` Fases 1-4. Define `CraftHistoryEntry`, `CraftTransactionTracker`, la fuente `GridRecipe.ConsumeInput` y las proyecciones de historial/progreso.
+- [`crafting-tracking.md`](./crafting-tracking.md): contrato de seguimiento de crafteo. No se implementa hasta cerrar el rediseño de `item-event-history.md` y `shared-policy-authority.md` Fases 1-4. Define `CraftHistoryEntry`, `CraftTransactionTracker`, la fuente `GridRecipe.ConsumeInput` y las proyecciones de historial/progreso.
 
 ## Referencias cerradas relacionadas
 

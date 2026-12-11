@@ -1,6 +1,7 @@
 using Cairo;
 using Modules.Utils.Inventory;
 using SeraphQoL.Inventory;
+using SeraphQoL.Inventory.ItemEvents;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -47,11 +48,6 @@ public sealed class ItemActivityCardRenderer : IDisposable
     public double IconGapScaled => GuiElement.scaled(IconGap);
     public double RowSpacingScaled => GuiElement.scaled(RowSpacing);
     public double MaxRowWidthScaled => GuiElement.scaled(MaxRowWidth);
-    public long TextureCacheHits => _textureCache.Hits;
-    public long TextureCacheMisses => _textureCache.Misses;
-    public long TextureCacheEvictions => _textureCache.Evictions;
-    public int CachedTextureCount => _textureCache.Count;
-
     public ItemActivityCardRenderer(ICoreClientAPI capi, int textureCacheCapacity = 128)
     {
         _capi = capi;
@@ -66,15 +62,61 @@ public sealed class ItemActivityCardRenderer : IDisposable
     }
 
     public ItemActivityCardModel MeasureCard(
-        ItemActivityRecord record,
+        ItemHistoryEntry entry,
         bool showTotal,
         double maxRowWidth,
         string? leadingText = null)
     {
-        bool positive = record.ActivityType is ItemActivityType.PickedUp or ItemActivityType.RetrievedFromContainer;
-        string quantityText = (positive ? "+" : "-") + record.Quantity;
-        string? totalText = showTotal && record.TotalInPossession > 0
-            ? $"({record.TotalInPossession})"
+        ItemIdentity identity = ItemIdentityResolver.ToItemIdentity(entry.Item);
+        string iconKey = BuildIconKey(identity);
+        return MeasureCardCore(
+            entry.DisplayName,
+            entry.Sign,
+            entry.Quantity,
+            entry.TotalAfter,
+            showTotal,
+            maxRowWidth,
+            leadingText,
+            ResolveStack(identity, iconKey),
+            iconKey);
+    }
+
+    public ItemActivityCardModel MeasureCard(
+        ItemNotification notification,
+        bool showTotal,
+        double maxRowWidth,
+        string? leadingText = null)
+    {
+        ItemIdentity identity = ItemIdentityResolver.ToItemIdentity(notification.Item);
+        string iconKey = BuildIconKey(identity);
+        bool positive = notification.Sign == "+";
+        return MeasureCardCore(
+            notification.DisplayName,
+            notification.Sign,
+            notification.Quantity,
+            notification.TotalAfter,
+            showTotal,
+            maxRowWidth,
+            leadingText,
+            ResolveStack(identity, iconKey),
+            iconKey);
+    }
+
+    private ItemActivityCardModel MeasureCardCore(
+        string displayName,
+        string sign,
+        int quantity,
+        int totalAfter,
+        bool showTotal,
+        double maxRowWidth,
+        string? leadingText,
+        ItemStack? iconStack,
+        string iconKey)
+    {
+        bool positive = sign == "+";
+        string quantityText = sign.Length > 0 ? sign + quantity : quantity.ToString();
+        string? totalText = showTotal && totalAfter > 0
+            ? $"({totalAfter})"
             : null;
 
         CairoFont quantityFont = positive ? _positiveFont : _negativeFont;
@@ -90,10 +132,9 @@ public sealed class ItemActivityCardRenderer : IDisposable
             + IconGapScaled
             + _iconSize;
         double availableNameWidth = Math.Max(1.0, maxRowWidth - fixedWidth);
-        string name = Ellipsize(record.DisplayName, _nameFont, availableNameWidth);
+        string name = Ellipsize(displayName, _nameFont, availableNameWidth);
         double nameWidth = MeasureWidth(_nameFont, name);
 
-        string iconKey = BuildIconKey(record.Item);
         var metrics = new ItemActivityRowMetrics(leadingWidth, quantityWidth, totalWidth, nameWidth, _iconSize);
         return new ItemActivityCardModel(
             leadingText,
@@ -101,7 +142,7 @@ public sealed class ItemActivityCardRenderer : IDisposable
             totalText,
             name,
             positive,
-            ResolveStack(record.Item, iconKey),
+            iconStack,
             iconKey,
             metrics);
     }

@@ -25,22 +25,15 @@ public sealed class ItemActivityTextureCache : IDisposable
         _capacity = Math.Max(1, capacity);
     }
 
-    public long Hits { get; private set; }
-    public long Misses { get; private set; }
-    public long Evictions { get; private set; }
-    public int Count => _entries.Count;
-
     public LoadedTexture GetOrCreate(string key, Func<LoadedTexture> factory)
     {
         if (_entries.TryGetValue(key, out CacheEntry? existing))
         {
-            Hits++;
             _lru.Remove(existing.Node);
             _lru.AddFirst(existing.Node);
             return existing.Texture;
         }
 
-        Misses++;
         LoadedTexture texture = factory();
         LinkedListNode<string> node = _lru.AddFirst(key);
         _entries[key] = new CacheEntry(texture, node);
@@ -74,7 +67,6 @@ public sealed class ItemActivityTextureCache : IDisposable
             if (_entries.Remove(key, out CacheEntry? entry))
             {
                 entry.Texture.Dispose();
-                Evictions++;
             }
         }
     }

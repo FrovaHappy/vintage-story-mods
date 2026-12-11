@@ -1,6 +1,7 @@
 using Modules.Utils;
 using SeraphQoL.Config;
 using SeraphQoL.Inventory;
+using SeraphQoL.Inventory.ItemEvents;
 using SystemUI;
 using Vintagestory.API.Client;
 using Vintagestory.API.Config;
@@ -19,7 +20,9 @@ public enum ActivityHistoryFilter
 /// </summary>
 public sealed class GuiDialogItemActivityHistory : UiDialogBase
 {
-    private readonly ItemActivityTracker _tracker;
+    private readonly ItemTrackingSystem _tracking;
+    private readonly ItemHistoryProjection _projection;
+    private readonly Func<IReadOnlyDictionary<ItemKey, int>> _currentTotals;
     private readonly SeraphQoLClientConfig _config;
     private readonly ItemActivityCardRenderer _cards;
     private ActivityHistoryFilter _currentFilter = ActivityHistoryFilter.All;
@@ -32,15 +35,22 @@ public sealed class GuiDialogItemActivityHistory : UiDialogBase
     public GuiDialogItemActivityHistory(
         ICoreClientAPI capi,
         SeraphQoLClientConfig config,
-        ItemActivityTracker tracker,
+        ItemTrackingSystem tracking,
+        ItemHistoryProjection projection,
+        Func<IReadOnlyDictionary<ItemKey, int>> currentTotals,
         SystemUITheme? theme = null) : base(capi, theme)
     {
         _config = config;
-        _tracker = tracker;
+        _tracking = tracking;
+        _projection = projection;
+        _currentTotals = currentTotals;
         _cards = new ItemActivityCardRenderer(capi);
-        _tracker.ActivityRecorded += _ => RefreshIfOpen();
-        _tracker.HistoryCleared += RefreshIfOpen;
+        _tracking.EventsAppended += OnEventsAppended;
+        _tracking.EventsPruned += OnEventsAppended;
+        _tracking.HistoryCleared += RefreshIfOpen;
     }
+
+    private void OnEventsAppended(IReadOnlyList<ItemEvent> _) => RefreshIfOpen();
 
     private void RefreshIfOpen()
     {
@@ -60,17 +70,9 @@ public sealed class GuiDialogItemActivityHistory : UiDialogBase
 
         ElementBounds listBounds = ElementBounds.Fixed(0, 36, DialogWidth, DialogHeight - 44);
 
-        var history = _tracker.GetHistory();
         long nowMs = capi.World?.ElapsedMilliseconds ?? 0;
 
-        var filtered = history.Where(r => _currentFilter switch
-        {
-            ActivityHistoryFilter.PickupsOnly => r.ActivityType == ItemActivityType.PickedUp ||
-                                                 r.ActivityType == ItemActivityType.RetrievedFromContainer,
-            ActivityHistoryFilter.DropsOnly => r.ActivityType == ItemActivityType.Dropped ||
-                                               r.ActivityType == ItemActivityType.StoredInContainer,
-            _ => true
-        }).ToList();
+        var filtered = _projection.GetEntries(MapFilter(_currentFilter));
 
         composer
             .AddSmallButton(Lang.Get("seraphqol:itemactivity-filter-all"), () => SetFilter(ActivityHistoryFilter.All), btnAllBounds, EnumButtonStyle.Normal, "btnAll")
@@ -109,7 +111,7 @@ public sealed class GuiDialogItemActivityHistory : UiDialogBase
                 "filter",
                 1000,
                 "{0}",
-                ItemActivityLogFormatter.FormatHistory($"filter-{filter}", null, _tracker.GetHistory().Count));
+                ItemActivityLogFormatter.FormatHistory($"filter-{filter}", null, _projection.GetEntries().Count));
         }
         RefreshView();
         return true;
@@ -117,10 +119,17 @@ public sealed class GuiDialogItemActivityHistory : UiDialogBase
 
     private bool OnClearHistory()
     {
-        _tracker.Clear();
+        _tracking.ClearHistory(_currentTotals());
         RefreshView();
         return true;
     }
+
+    private static ItemHistoryFilter MapFilter(ActivityHistoryFilter filter) => filter switch
+    {
+        ActivityHistoryFilter.PickupsOnly => ItemHistoryFilter.Pickups,
+        ActivityHistoryFilter.DropsOnly => ItemHistoryFilter.Drops,
+        _ => ItemHistoryFilter.All
+    };
 
     public void Reset()
     {
@@ -129,6 +138,9 @@ public sealed class GuiDialogItemActivityHistory : UiDialogBase
 
     public override void Dispose()
     {
+        _tracking.EventsAppended -= OnEventsAppended;
+        _tracking.EventsPruned -= OnEventsAppended;
+        _tracking.HistoryCleared -= RefreshIfOpen;
         _cards.Dispose();
         base.Dispose();
     }

@@ -1,4 +1,5 @@
 using SeraphQoL.Client;
+using SeraphQoL.Inventory.ItemEvents;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.Datastructures;
@@ -13,7 +14,7 @@ public sealed class ItemActivityInventoryTrackingTests
     {
         var inventory = new FakePlayerInventory("custommodhotbar", 10);
 
-        Assert.True(ItemActivityMonitor.IsTrackedInventory(inventory));
+        Assert.True(ItemTrackingMonitor.IsTrackedInventory(inventory));
     }
 
     [Theory]
@@ -23,7 +24,7 @@ public sealed class ItemActivityInventoryTrackingTests
     {
         var inventory = new FakePlayerInventory(className, 10);
 
-        Assert.False(ItemActivityMonitor.IsTrackedInventory(inventory));
+        Assert.False(ItemTrackingMonitor.IsTrackedInventory(inventory));
     }
 
     [Fact]
@@ -31,7 +32,7 @@ public sealed class ItemActivityInventoryTrackingTests
     {
         var inventory = new FakeInventory("chest", 8);
 
-        Assert.False(ItemActivityMonitor.IsTrackedInventory(inventory));
+        Assert.False(ItemTrackingMonitor.IsTrackedInventory(inventory));
     }
 
     [Fact]
@@ -39,7 +40,7 @@ public sealed class ItemActivityInventoryTrackingTests
     {
         var inventory = new FakeInventory(GlobalConstants.hotBarInvClassName, 10);
 
-        Assert.True(ItemActivityMonitor.IsTrackedInventory(inventory));
+        Assert.True(ItemTrackingMonitor.IsTrackedInventory(inventory));
     }
 
     [Theory]
@@ -49,7 +50,7 @@ public sealed class ItemActivityInventoryTrackingTests
     {
         var inventory = new FakePlayerInventory(className, 10);
 
-        Assert.False(ItemActivityMonitor.IsTrackedInventory(inventory));
+        Assert.False(ItemTrackingMonitor.IsTrackedInventory(inventory));
     }
 
     [Fact]
@@ -58,7 +59,7 @@ public sealed class ItemActivityInventoryTrackingTests
         var inventory = new FakePlayerInventory("xskillshotbar", 10);
         var ignored = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "xskillshotbar" };
 
-        Assert.False(ItemActivityMonitor.IsTrackedInventory(inventory, ignored: ignored));
+        Assert.False(ItemTrackingMonitor.IsTrackedInventory(inventory, ignored: ignored));
     }
 
     [Fact]
@@ -67,8 +68,8 @@ public sealed class ItemActivityInventoryTrackingTests
         var inventory = new FakeInventory("custompouch", 4);
         var additional = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "custompouch" };
 
-        Assert.False(ItemActivityMonitor.IsTrackedInventory(inventory));
-        Assert.True(ItemActivityMonitor.IsTrackedInventory(inventory, additionalTracked: additional));
+        Assert.False(ItemTrackingMonitor.IsTrackedInventory(inventory));
+        Assert.True(ItemTrackingMonitor.IsTrackedInventory(inventory, additionalTracked: additional));
     }
 
     [Fact]
@@ -76,7 +77,7 @@ public sealed class ItemActivityInventoryTrackingTests
     {
         var inventory = new FakePlayerInventory("custommodhotbar", 10);
 
-        Assert.False(ItemActivityMonitor.IsExternalContainerInventory(inventory));
+        Assert.False(ItemTrackingMonitor.IsExternalContainerInventory(inventory));
     }
 
     [Fact]
@@ -84,37 +85,7 @@ public sealed class ItemActivityInventoryTrackingTests
     {
         var inventory = new FakeInventory("chest", 8);
 
-        Assert.True(ItemActivityMonitor.IsExternalContainerInventory(inventory));
-    }
-
-    [Fact]
-    public void ActivitySettleDelay_IsShortEnoughToFeelInstant()
-    {
-        Assert.InRange(ItemActivityMonitor.ActivitySettleDelayMs, 50, 150);
-    }
-
-    [Fact]
-    public void HasSettled_ReturnsFalseBeforeDelay_SoQuickSwapsCanFinish()
-    {
-        const long lastActivityChangeMs = 5_000;
-
-        Assert.False(ItemActivityMonitor.HasSettled(
-            lastActivityChangeMs,
-            lastActivityChangeMs));
-
-        Assert.False(ItemActivityMonitor.HasSettled(
-            lastActivityChangeMs + ItemActivityMonitor.ActivitySettleDelayMs - 1,
-            lastActivityChangeMs));
-    }
-
-    [Fact]
-    public void HasSettled_ReturnsTrueAtAndAfterDelay()
-    {
-        const long lastActivityChangeMs = 5_000;
-        long settledAt = lastActivityChangeMs + ItemActivityMonitor.ActivitySettleDelayMs;
-
-        Assert.True(ItemActivityMonitor.HasSettled(settledAt, lastActivityChangeMs));
-        Assert.True(ItemActivityMonitor.HasSettled(settledAt + 1_000, lastActivityChangeMs));
+        Assert.True(ItemTrackingMonitor.IsExternalContainerInventory(inventory));
     }
 
     private class FakeInventory : InventoryBase

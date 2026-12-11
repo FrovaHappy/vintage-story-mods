@@ -48,6 +48,28 @@ public class ItemStackResolverTests
     }
 
     [Fact]
+    public void SerializeIdentityAttributes_IgnoresMutableStorageAttributes()
+    {
+        var attrs = new TreeAttribute();
+        attrs.SetString("type", "wood-oak");
+        attrs.SetBytes("backpack", [1]);
+        attrs.SetBytes("contents", [2]);
+        attrs.SetBytes("inventory", [3]);
+        attrs.SetBytes("placed_addons", [4]);
+
+        string? serialized = ItemStackResolver.SerializeIdentityAttributes(attrs);
+
+        Assert.False(string.IsNullOrEmpty(serialized));
+        var restored = new TreeAttribute();
+        restored.FromBytes(Convert.FromBase64String(serialized!));
+        Assert.Equal("wood-oak", restored.GetString("type"));
+        Assert.False(restored.HasAttribute("backpack"));
+        Assert.False(restored.HasAttribute("contents"));
+        Assert.False(restored.HasAttribute("inventory"));
+        Assert.False(restored.HasAttribute("placed_addons"));
+    }
+
+    [Fact]
     public void SerializeAttributes_UsesProvidedIgnoredKeys()
     {
         var attrs = new TreeAttribute();
