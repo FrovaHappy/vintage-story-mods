@@ -55,6 +55,8 @@ public sealed class ServerPolicySyncPacket
     [ProtoMember(45)] public int AutoLootMaxDistance { get; set; } = 6;
     [ProtoMember(46)] public List<string> AutoLootBlacklist { get; set; } = new();
     [ProtoMember(47)] public bool AllowSortingRuinedContainers { get; set; }
+    [ProtoMember(49)] public bool EnableBloomeryCalculator { get; set; } = true;
+    [ProtoMember(50)] public int BloomeryCapacityMultiplier { get; set; } = 1;
     [ProtoMember(48)] public uint Version { get; set; }
 
     public static ServerPolicySyncPacket FromPolicy(SharedPolicy policy)
@@ -116,7 +118,9 @@ public sealed class ServerPolicySyncPacket
             AutoLootSkipPlayerCorpses = autoLoot.SkipPlayerCorpses,
             AutoLootMaxDistance = autoLoot.MaxDistance,
             AutoLootBlacklist = autoLoot.Blacklist.ToList(),
-            AllowSortingRuinedContainers = inventory.AllowSortingRuinedContainers
+            AllowSortingRuinedContainers = inventory.AllowSortingRuinedContainers,
+            EnableBloomeryCalculator = inventory.BloomeryCalculatorEnabled,
+            BloomeryCapacityMultiplier = inventory.BloomeryCapacityMultiplier
         };
     }
 
@@ -183,7 +187,9 @@ public sealed class ServerPolicySyncPacket
                 AllowHotbarRefill = AllowHotbarRefill,
                 AllowProjectileTracker = AllowProjectileTracker,
                 AllowHandbookNearbyCrafting = AllowHandbookNearbyCrafting,
-                AllowSortingRuinedContainers = AllowSortingRuinedContainers
+                AllowSortingRuinedContainers = AllowSortingRuinedContainers,
+                BloomeryCalculatorEnabled = EnableBloomeryCalculator,
+                BloomeryCapacityMultiplier = BloomeryCapacityMultiplier
             },
             AutoLoot = new AutoLootPolicy
             {
@@ -391,6 +397,36 @@ public sealed class AlloyDepositResultPacket
     [ProtoMember(1)] public BlockPos FirepitPos { get; set; } = new(0);
     [ProtoMember(2)] public int MovedItems { get; set; }
     [ProtoMember(3)] public int MovedFuel { get; set; }
+}
+
+[ProtoContract]
+public sealed class RequestBloomeryScanPacket
+{
+    [ProtoMember(1)] public BlockPos Pos { get; set; } = new(0);
+}
+
+[ProtoContract]
+public sealed class BloomeryScanResultPacket
+{
+    [ProtoMember(1)] public BlockPos Pos { get; set; } = new(0);
+    [ProtoMember(2)] public bool Valid { get; set; }
+    [ProtoMember(4)] public bool FeatureEnabled { get; set; }
+    [ProtoMember(5)] public bool IsBurning { get; set; }
+    [ProtoMember(6)] public bool HasOutput { get; set; }
+    [ProtoMember(7)] public int OreCount { get; set; }
+    [ProtoMember(8)] public string OreCode { get; set; } = string.Empty;
+    [ProtoMember(9)] public int FuelCount { get; set; }
+    [ProtoMember(10)] public string FuelCode { get; set; } = string.Empty;
+    [ProtoMember(11)] public int EffectiveRatio { get; set; } = 1;
+    [ProtoMember(12)] public int CapacityMultiplier { get; set; } = 1;
+    [ProtoMember(13)] public bool HasChimney { get; set; }
+    [ProtoMember(14)] public string MessageKey { get; set; } = string.Empty;
+}
+
+[ProtoContract]
+public sealed class BloomeryClosePacket
+{
+    [ProtoMember(1)] public BlockPos Pos { get; set; } = new(0);
 }
 
 [ProtoContract]

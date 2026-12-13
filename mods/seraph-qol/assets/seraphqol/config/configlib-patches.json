@@ -1214,6 +1214,31 @@
 
     {
       "type": "separator",
+      "title": "seraphqol:config-section-bloomery",
+      "weight": 14.950
+    },
+    {
+      "code": "EnableBloomeryCalculator",
+      "name": "EnableBloomeryCalculator",
+      "ingui": "seraphqol:config-enable-bloomery-calculator",
+      "comment": "seraphqol:config-enable-bloomery-calculator-comment",
+      "type": "boolean",
+      "default": true,
+      "weight": 14.960
+    },
+    {
+      "code": "BloomeryCapacityMultiplier",
+      "name": "BloomeryCapacityMultiplier",
+      "ingui": "seraphqol:config-bloomery-capacity-multiplier",
+      "comment": "seraphqol:config-bloomery-capacity-multiplier-comment",
+      "type": "integer",
+      "default": 1,
+      "range": { "min": 1, "max": 4, "step": 1 },
+      "weight": 14.970
+    },
+
+    {
+      "type": "separator",
       "title": "seraphqol:config-section-fauna",
       "weight": 15.0
     },

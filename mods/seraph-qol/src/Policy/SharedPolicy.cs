@@ -144,6 +144,8 @@ public sealed record InventoryPolicy
     public bool AllowProjectileTracker { get; init; } = true;
     public bool AllowHandbookNearbyCrafting { get; init; } = true;
     public bool AllowSortingRuinedContainers { get; init; }
+    public bool BloomeryCalculatorEnabled { get; init; } = true;
+    public int BloomeryCapacityMultiplier { get; init; } = 1;
 
     public IReadOnlySet<string> AdditionalContainerWhitelist
     {

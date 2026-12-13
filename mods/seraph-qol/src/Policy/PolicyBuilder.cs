@@ -67,7 +67,9 @@ public static class PolicyBuilder
                 AllowHotbarRefill = server.AllowHotbarRefill,
                 AllowProjectileTracker = server.AllowProjectileTracker,
                 AllowHandbookNearbyCrafting = server.AllowHandbookNearbyCrafting,
-                AllowSortingRuinedContainers = server.AllowSortingRuinedContainers
+                AllowSortingRuinedContainers = server.AllowSortingRuinedContainers,
+                BloomeryCalculatorEnabled = server.EnableBloomeryCalculator,
+                BloomeryCapacityMultiplier = server.BloomeryCapacityMultiplier
             },
             AutoLoot = new AutoLootPolicy
             {

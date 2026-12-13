@@ -5,6 +5,7 @@ using Modules.Utils.Compatibility;
 using Modules.Utils.Config;
 using Newtonsoft.Json.Linq;
 using SeraphQoL.Alloy;
+using SeraphQoL.Bloomery;
 using SeraphQoL.Backpacks;
 using SeraphQoL.Client;
 using SeraphQoL.Common;
@@ -83,6 +84,8 @@ public sealed class SeraphQoLModSystem : ModSystem
     private ResourceParticlesService? _resourceParticlesService;
     private AlloyDepositService? _alloyDepositService;
     private GuiDialogAlloyCalculator? _alloyCalculatorDialog;
+    private BloomeryService? _bloomeryService;
+    private GuiDialogBloomeryCalculator? _bloomeryDialog;
     private GuiDialogRadialQuickSwap? _radialQuickSwapDialog;
     private InventoryButtonsComposer? _buttonsComposer;
     private GuiDialogRadialToolMode? _radialToolModeDialog;
@@ -237,6 +240,8 @@ public sealed class SeraphQoLModSystem : ModSystem
             .SetMessageHandler<SwapSlotsPacket>(OnServerSwapSlots)
             .SetMessageHandler<RequestAlloyScanPacket>(OnServerRequestAlloyScan)
             .SetMessageHandler<AlloyDepositPacket>(OnServerAlloyDeposit)
+            .SetMessageHandler<RequestBloomeryScanPacket>(OnServerRequestBloomeryScan)
+            .SetMessageHandler<BloomeryClosePacket>(OnServerBloomeryClose)
             .SetMessageHandler<RequestHandbookScanPacket>(OnServerRequestHandbookScan)
             .SetMessageHandler<HandbookFillGridPacket>(OnServerHandbookFillGrid)
             .SetMessageHandler<SettingsCommitRequest>(OnServerSettingsCommitRequest);
@@ -259,9 +264,18 @@ public sealed class SeraphQoLModSystem : ModSystem
         api.Event.PlayerNowPlaying += OnServerPlayerNowPlaying;
         api.Event.PlayerDisconnect += player =>
         {
+            _inventoryExecutor?.HandleBloomeryDisconnect(player);
             _playerStateService?.ClearPlayer(player.PlayerUID);
             _networkGateway.Throttle.ClearPlayer(player.PlayerUID);
             _backpackService.ClearPendingDrops(player.PlayerUID);
+        };
+        api.Event.GameWorldSave += () =>
+        {
+            if (_inventoryExecutor == null) return;
+            foreach ((IServerPlayer player, BlockPos pos) in _inventoryExecutor.HandleBloomerySaveAll())
+            {
+                _serverChannel?.SendPacket(new BloomeryClosePacket { Pos = pos }, player);
+            }
         };
         api.Event.OnEntitySpawn += entity => _faunaService.AdjustSpawnedEntity(entity, _sharedState.Policy.Fauna);
 
@@ -280,6 +294,8 @@ public sealed class SeraphQoLModSystem : ModSystem
         _slotIndicatorRenderer = new SlotIndicatorRenderer(api, this);
         _alloyDepositService = new AlloyDepositService(api, this);
         _alloyCalculatorDialog = new GuiDialogAlloyCalculator(api, this, _alloyDepositService);
+        _bloomeryService = new BloomeryService(api, this);
+        _bloomeryDialog = new GuiDialogBloomeryCalculator(api, _bloomeryService);
         _radialQuickSwapDialog = new GuiDialogRadialQuickSwap(api, this);
         _resourceParticlesService = new ResourceParticlesService(api, this);
         _handbookRecipeService = new HandbookRecipeService(api, this);
@@ -330,6 +346,8 @@ public sealed class SeraphQoLModSystem : ModSystem
             .SetMessageHandler<ProjectileWaypointPacket>(OnClientProjectileWaypoint)
             .SetMessageHandler<AlloyScanResultPacket>(OnClientAlloyScanResult)
             .SetMessageHandler<AlloyDepositResultPacket>(OnClientAlloyDepositResult)
+            .SetMessageHandler<BloomeryScanResultPacket>(OnClientBloomeryScanResult)
+            .SetMessageHandler<BloomeryClosePacket>(OnClientBloomeryClose)
             .SetMessageHandler<HandbookScanResultPacket>(OnClientHandbookScanResult)
             .SetMessageHandler<HandbookFillResultPacket>(OnClientHandbookFillResult)
             .SetMessageHandler<AutoLootCompletedPacket>(OnClientAutoLootCompleted);
@@ -355,6 +373,8 @@ public sealed class SeraphQoLModSystem : ModSystem
             _radialQuickSwapDialog?.TryClose();
             _alloyCalculatorDialog?.TryClose();
             _alloyDepositService?.ClearScanCache();
+            _bloomeryDialog?.TryClose();
+            _bloomeryService?.Reset();
             _handbookRecipeService?.ClearScanCache();
             _slotIndicatorRenderer?.ClearCache();
             _animalSexRenderer?.Reset();
@@ -471,6 +491,20 @@ public sealed class SeraphQoLModSystem : ModSystem
     }
 
     public void SendAlloyDepositPacket(AlloyDepositPacket packet)
+    {
+        _clientChannel?.SendPacket(packet);
+    }
+
+    public void RequestBloomeryScanFromClient(BlockPos pos)
+    {
+        if (pos == null) return;
+        _clientChannel?.SendPacket(new RequestBloomeryScanPacket
+        {
+            Pos = pos.Copy()
+        });
+    }
+
+    public void SendBloomeryClosePacket(BloomeryClosePacket packet)
     {
         _clientChannel?.SendPacket(packet);
     }
@@ -935,6 +969,38 @@ public sealed class SeraphQoLModSystem : ModSystem
         _alloyCalculatorDialog?.RefreshForFirepitPos(packet.FirepitPos);
     }
 
+    private void OnServerRequestBloomeryScan(IServerPlayer player, RequestBloomeryScanPacket packet)
+    {
+        if (_inventoryExecutor == null) return;
+        if (!_networkGateway.Throttle.TryAcquire(
+                player.PlayerUID,
+                "bloomery-scan",
+                _sapi?.World.ElapsedMilliseconds ?? 0,
+                350))
+        {
+            return;
+        }
+
+        BloomeryScanResultPacket result = _inventoryExecutor.HandleBloomeryScan(player, packet, _sharedState.Policy.Inventory);
+        _serverChannel?.SendPacket(result, player);
+    }
+
+    private void OnServerBloomeryClose(IServerPlayer player, BloomeryClosePacket packet)
+    {
+        if (_inventoryExecutor == null) return;
+        _inventoryExecutor.HandleBloomeryClose(player, packet, _sharedState.Policy.Inventory);
+    }
+
+    private void OnClientBloomeryScanResult(BloomeryScanResultPacket packet)
+    {
+        _bloomeryDialog?.OnScanResult(packet);
+    }
+
+    private void OnClientBloomeryClose(BloomeryClosePacket packet)
+    {
+        _bloomeryDialog?.OnServerClose(packet);
+    }
+
     private void OnClientHandbookScanResult(HandbookScanResultPacket packet)
     {
         _handbookRecipeService?.ApplyServerScanResult(packet);
@@ -994,6 +1060,12 @@ public sealed class SeraphQoLModSystem : ModSystem
     public void OnFirepitSlotModified(GuiDialogBlockEntityFirepit firepitDialog)
     {
         _alloyCalculatorDialog?.RefreshIfOpen(firepitDialog);
+    }
+
+    public void OnBloomeryInteract(BlockPos pos)
+    {
+        if (!_sharedState.Policy.Inventory.BloomeryCalculatorEnabled) return;
+        _bloomeryDialog?.RequestOpen(pos);
     }
 
     public void OnWaypointLayerRebuilt(Vintagestory.GameContent.WaypointMapLayer layer)
@@ -1502,6 +1574,7 @@ public sealed class SeraphQoLModSystem : ModSystem
         _radialToolModeDialog?.Dispose();
         _radialQuickSwapDialog?.Dispose();
         _alloyCalculatorDialog?.Dispose();
+        _bloomeryDialog?.Dispose();
         _groundHighlightRenderer?.Dispose();
         _slotIndicatorRenderer?.Dispose();
         _animalSexRenderer?.Dispose();

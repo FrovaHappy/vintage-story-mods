@@ -1,4 +1,5 @@
 using ProtoBuf;
+using SeraphQoL.Bloomery;
 using SeraphQoL.Config;
 using SeraphQoL.Network;
 using SeraphQoL.Policy;
@@ -864,6 +865,75 @@ public sealed class SeraphQoLConfigTests
 
         Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassOpacity), new DoubleAttribute(0.0)));
         Assert.Equal(SeraphQoLClientConfig.MinCompassOpacity, cfg.CompassOpacity, 3);
+    }
+
+    [Fact]
+    public void ServerConfig_BloomeryDefaultsAreSafe()
+    {
+        var cfg = new SeraphQoLServerConfig();
+
+        Assert.True(cfg.EnableBloomeryCalculator);
+        Assert.Equal(1, cfg.BloomeryCapacityMultiplier);
+    }
+
+    [Fact]
+    public void ServerConfig_BloomerySettingsClampAndRoundTripThroughPolicy()
+    {
+        var cfg = new SeraphQoLServerConfig();
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.EnableBloomeryCalculator), new BoolAttribute(false)));
+        Assert.False(cfg.EnableBloomeryCalculator);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.BloomeryCapacityMultiplier), new IntAttribute(99)));
+        Assert.Equal(BloomeryInteractionGuard.MaxCapacityMultiplier, cfg.BloomeryCapacityMultiplier);
+
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.BloomeryCapacityMultiplier), new IntAttribute(0)));
+        Assert.Equal(BloomeryInteractionGuard.MinCapacityMultiplier, cfg.BloomeryCapacityMultiplier);
+
+        cfg.EnableBloomeryCalculator = true;
+        cfg.BloomeryCapacityMultiplier = 3;
+
+        SharedPolicy restored = RoundTrip(ServerPolicySyncPacket.FromPolicy(
+            PolicyBuilder.Build(cfg, 1))).ToPolicy();
+
+        Assert.True(restored.Inventory.BloomeryCalculatorEnabled);
+        Assert.Equal(3, restored.Inventory.BloomeryCapacityMultiplier);
+    }
+
+    [Fact]
+    public void BloomeryPackets_RoundTripThroughProtobuf()
+    {
+        var scanRequest = RoundTrip(new RequestBloomeryScanPacket
+        {
+            Pos = new Vintagestory.API.MathTools.BlockPos(4, 70, -9)
+        });
+        Assert.Equal(4, scanRequest.Pos.X);
+
+        var scanResult = RoundTrip(new BloomeryScanResultPacket
+        {
+            Pos = new Vintagestory.API.MathTools.BlockPos(4, 70, -9),
+            Valid = true,
+            FeatureEnabled = true,
+            OreCount = 12,
+            OreCode = "game:ore-quartz",
+            FuelCount = 3,
+            FuelCode = "game:charcoal",
+            EffectiveRatio = 4,
+            CapacityMultiplier = 2,
+            HasChimney = true,
+            MessageKey = string.Empty
+        });
+        Assert.True(scanResult.Valid);
+        Assert.Equal("game:ore-quartz", scanResult.OreCode);
+        Assert.Equal(4, scanResult.EffectiveRatio);
+        Assert.Equal(2, scanResult.CapacityMultiplier);
+        Assert.Equal(string.Empty, scanResult.MessageKey);
+
+        var close = RoundTrip(new BloomeryClosePacket
+        {
+            Pos = new Vintagestory.API.MathTools.BlockPos(4, 70, -9)
+        });
+        Assert.Equal(-9, close.Pos.Z);
     }
 
     private static T RoundTrip<T>(T packet)

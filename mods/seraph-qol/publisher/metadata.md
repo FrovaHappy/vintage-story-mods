@@ -26,6 +26,14 @@
 - Los límites de stack se calculan desde una base original inmutable por collectible: las resincronizaciones de política no duplican el máximo, por lo que los merges del cliente coinciden con el servidor y no dejan stacks fantasma. En single-player solo el servidor integrado aplica la política sobre los collectibles compartidos, evitando que el cliente vuelva a duplicar la base; la capacidad de mochila sigue la misma regla.
 - ConfigLib presents settings in contiguous feature groups: inventory/UI, crafting, world awareness, server policy/balance and diagnostics.
 
+## Bloomery Menu
+
+- Right-clicking an unlit bloomery opens a dialog with real inventory slots: two ore slots and one fuel slot support vanilla drag-and-drop and clicks (empty cursor does nothing, clicking a filled slot takes it, clicking with a cursor item adds it). The player inventory opens alongside so items can be dragged in.
+- The second ore slot accepts equivalent materials that produce the same output with the same effective ratio (for example quartz and clear quartz) and converts them into the ore already stored; when the bloomery is empty, the first ore added defines the stored type.
+- The upper row shows the two ore slots, an `=` sign and a non-interactive preview of the expected result; the fuel slot sits below and a message appears when the bloomery is ready to ignite. Fuel capacity is the vanilla 6 per slot (scaled by the server option) and fuel can be loaded before ore.
+- The feature is enabled by default server-side and can be turned off; `BloomeryCapacityMultiplier` (1-4) scales ore and fuel capacity inside the menu only.
+- Vanilla behaviour is preserved: chimney placement, ignitable items, `Ctrl` fast-add, ignition timing and the post-smelt block break are untouched, and a lit or finished bloomery never opens the menu.
+
 ## Loot & Accessibility Integrations
 
 - **AutoLoot** is opt-in and server-authoritative: it runs from a server-side harvest interaction postfix and moves slots through the existing rollback-safe executor. It respects locked slots, maximum distance, optional sneak, player-corpse protection, and a wildcard blacklist. Empty carcasses close cleanly even when they hold no loot, and the contents dialog is suppressed while AutoLoot applies so it never flashes open and closed; leftover items open it. It is skipped automatically when `autolootreforged` is enabled.

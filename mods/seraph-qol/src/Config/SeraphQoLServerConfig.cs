@@ -1,6 +1,7 @@
 using Modules.Utils.Config;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
+using SeraphQoL.Bloomery;
 using SeraphQoL.Loot;
 using Vintagestory.API.Datastructures;
 
@@ -91,6 +92,10 @@ public sealed class SeraphQoLServerConfig
     public int StoreNearbyRadius { get; set; } = 6;
     public bool RequireLandClaimPermission { get; set; } = true;
     public bool AllowSortingRuinedContainers { get; set; } = false;
+
+    // Bajo horno (bloomery)
+    public bool EnableBloomeryCalculator { get; set; } = true;
+    public int BloomeryCapacityMultiplier { get; set; } = 1;
 
     // Fase 2: Refill y Exploracion
     public bool AllowHotbarRefill { get; set; } = true;
@@ -491,6 +496,8 @@ public sealed class SeraphQoLServerConfig
         StoreNearbyRadius = source.StoreNearbyRadius;
         RequireLandClaimPermission = source.RequireLandClaimPermission;
         AllowSortingRuinedContainers = source.AllowSortingRuinedContainers;
+        EnableBloomeryCalculator = source.EnableBloomeryCalculator;
+        BloomeryCapacityMultiplier = source.BloomeryCapacityMultiplier;
         AllowHotbarRefill = source.AllowHotbarRefill;
         AllowProjectileTracker = source.AllowProjectileTracker;
         AllowHandbookNearbyCrafting = source.AllowHandbookNearbyCrafting;
@@ -534,6 +541,7 @@ public sealed class SeraphQoLServerConfig
         HideDropMultiplier = ClampMultiplier(HideDropMultiplier);
         ByproductDropMultiplier = ClampMultiplier(ByproductDropMultiplier);
         StoreNearbyRadius = Math.Clamp(StoreNearbyRadius, MinStoreNearbyRadius, MaxStoreNearbyRadius);
+        BloomeryCapacityMultiplier = BloomeryInteractionGuard.ClampMultiplier(BloomeryCapacityMultiplier);
         AutoLootMaxDistance = Math.Clamp(AutoLootMaxDistance, MinAutoLootDistance, MaxAutoLootDistance);
         LootProfileId = LootProfileLoader.SanitizeId(LootProfileId);
 
@@ -615,6 +623,8 @@ public sealed class SeraphQoLServerConfig
             nameof(StoreNearbyRadius) => ConfigValueParser.TryInt(raw, v => StoreNearbyRadius = v),
             nameof(RequireLandClaimPermission) => ConfigValueParser.TryBool(raw, v => RequireLandClaimPermission = v),
             nameof(AllowSortingRuinedContainers) => ConfigValueParser.TryBool(raw, v => AllowSortingRuinedContainers = v),
+            nameof(EnableBloomeryCalculator) => ConfigValueParser.TryBool(raw, v => EnableBloomeryCalculator = v),
+            nameof(BloomeryCapacityMultiplier) => ConfigValueParser.TryInt(raw, v => BloomeryCapacityMultiplier = v),
             nameof(AllowHotbarRefill) => ConfigValueParser.TryBool(raw, v => AllowHotbarRefill = v),
             nameof(AllowProjectileTracker) => ConfigValueParser.TryBool(raw, v => AllowProjectileTracker = v),
             nameof(AllowHandbookNearbyCrafting) => ConfigValueParser.TryBool(raw, v => AllowHandbookNearbyCrafting = v),

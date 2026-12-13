@@ -16,7 +16,7 @@ namespace SeraphQoL.Inventory;
 /// <summary>
 /// Ejecuta ordenamientos, Quick Store y Store Nearby de forma autoritativa en servidor con snapshot y rollback.
 /// </summary>
-public sealed class ServerInventoryExecutor
+public sealed partial class ServerInventoryExecutor
 {
     private readonly LockedSlotsService _lockedSlots;
 

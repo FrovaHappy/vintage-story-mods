@@ -69,6 +69,44 @@ public static class SeraphQoLCommonPatches
 
         ServerInstance?.TryAutoLootHarvestable(__instance, serverPlayer);
     }
+
+    /// <summary>
+    /// Abre el diálogo del bajo horno con clic derecho. La colocación de chimenea, el gesto de
+    /// encendido (Shift) y la carga rápida vanilla (Ctrl) siguen pasando por el bloque original.
+    /// </summary>
+    [HarmonyPrefix]
+    [HarmonyPatch(typeof(BlockBloomery), nameof(BlockBloomery.OnBlockInteractStart))]
+    public static bool PrefixBloomeryInteract(
+        IWorldAccessor world,
+        IPlayer byPlayer,
+        BlockSelection blockSel,
+        ref bool __result)
+    {
+        if (world == null || byPlayer == null || blockSel == null) return true;
+
+        SeraphQoLModSystem? mod = world.Side == EnumAppSide.Server
+            ? ServerInstance
+            : (ClientInstance ?? ServerInstance);
+        if (mod == null || !mod.SharedState.Policy.Inventory.BloomeryCalculatorEnabled) return true;
+
+        ItemStack? held = byPlayer.InventoryManager?.ActiveHotbarSlot?.Itemstack;
+        if (held?.Class == EnumItemClass.Block
+            && held.Collectible?.Code?.PathStartsWith("bloomerychimney") == true)
+        {
+            return true;
+        }
+
+        if (byPlayer.Entity?.Controls is not { } controls) return true;
+        if (controls.ShiftKey || controls.CtrlKey) return true;
+
+        __result = true;
+        if (world.Side == EnumAppSide.Client)
+        {
+            ClientInstance?.OnBloomeryInteract(blockSel.Position);
+        }
+
+        return false;
+    }
 }
 
 /// <summary>
