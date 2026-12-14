@@ -11,9 +11,9 @@ using Vintagestory.GameContent;
 namespace SeraphQoL.Bloomery;
 
 /// <summary>
-/// Diálogo del bajo horno en etapa de preparación: dos casillas reales de mineral (la segunda
-/// admite minerales equivalentes), el resultado previsto y una casilla real de combustible.
-/// Sin botones: arrastrar y hacer clic funciona igual que en cualquier inventario vanilla.
+/// Diálogo del bajo horno: tres casillas reales de mineral equivalente, el resultado previsto
+/// y una o dos casillas reales de combustible según la mezcla. Durante la combustión el diálogo es
+/// de solo lectura y muestra progreso y, si está permitido, apagar.
 /// </summary>
 public sealed class GuiDialogBloomeryCalculator : UiDialogBase
 {
@@ -40,7 +40,7 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
     protected override string ComposerKey => "seraphqol-bloomery";
     protected override string DialogTitle => SeraphQoLLang.Get("bloomery-ui-title");
     protected override double DialogWidth => 300;
-    protected override double DialogHeight => 250;
+    protected override double DialogHeight => 290;
     public override bool PrefersUngrabbedMouse => false;
     public override double DrawOrder => 0.25;
 
@@ -49,7 +49,8 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
         if (!_service.IsEnabled || pos == null) return;
         if (IsOpened() && _pos != null && _pos.Equals(pos)) return;
 
-        if (capi.World.BlockAccessor.GetBlockEntity(pos) is BlockEntityBloomery { IsBurning: true })
+        if (capi.World.BlockAccessor.GetBlockEntity(pos) is BlockEntityBloomery { IsBurning: true }
+            && !_service.IsBurningMenuAllowed)
         {
             ShowError("bloomery-error-not-prepared");
             return;
@@ -61,12 +62,6 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
     public void OnScanResult(BloomeryScanResultPacket packet)
     {
         _service.ApplySnapshot(packet);
-
-        if (IsOpened() && _service.Menu != null && _service.MenuPos != null
-            && _service.MenuPos.Equals(packet.Pos))
-        {
-            return;
-        }
 
         if (!packet.FeatureEnabled)
         {
@@ -83,7 +78,13 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
             return;
         }
 
-        if (!BloomeryCalculatorLogic.IsPreparationStage(packet.IsBurning, packet.HasOutput))
+        if (IsOpened() && _service.Menu != null && _service.MenuPos != null
+            && _service.MenuPos.Equals(packet.Pos))
+        {
+            return;
+        }
+
+        if (packet.HasOutput || (packet.IsBurning && !packet.IsReadOnly))
         {
             ShowError("bloomery-error-not-prepared");
             if (IsOpened()) TryClose();
@@ -94,7 +95,7 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
         _service.OpenMenu(packet);
 
         if (!IsOpened()) TryOpen();
-        EnsurePlayerInventoryVisible();
+        if (!packet.IsReadOnly) EnsurePlayerInventoryVisible();
     }
 
     /// <summary>
@@ -124,16 +125,22 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
         if (menu == null) return;
 
         double width = DialogWidth;
-        double oreGridWidth = (SlotSize * 2) + SlotPadding;
-        double rowWidth = (SlotSize * 3) + SlotPadding + 28;
+        double oreGridWidth = (SlotSize * BloomeryCalculatorLogic.OreSlotCount) + SlotPadding * 2;
+        double rowWidth = oreGridWidth + 2 + 24 + 2 + SlotSize;
         double startX = (width - rowWidth) * 0.5;
+        if (startX < 0) startX = 0;
         double y = contentBounds.fixedY;
 
         composer.AddItemSlotGrid(
             menu,
             SendSlotPacket,
-            2,
-            new[] { BloomeryMenuInventory.OrePrimarySlotIndex, BloomeryMenuInventory.OreEquivalentSlotIndex },
+            BloomeryCalculatorLogic.OreSlotCount,
+            new[]
+            {
+                BloomeryMenuInventory.OrePrimarySlotIndex,
+                BloomeryMenuInventory.OreEquivalentSlotIndex,
+                BloomeryMenuInventory.OreEquivalent2SlotIndex
+            },
             ElementBounds.Fixed(startX, y, oreGridWidth, SlotSize),
             "gridOre");
 
@@ -161,12 +168,18 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
 
         y += 22;
 
+        int fuelColumns = BloomeryCalculatorLogic.FuelSlotCount(menu.MixedFuelEnabled);
+        int[] fuelSlots = menu.MixedFuelEnabled
+            ? new[] { BloomeryMenuInventory.FuelSlotIndex, BloomeryMenuInventory.FuelSecondarySlotIndex }
+            : new[] { BloomeryMenuInventory.FuelSlotIndex };
+        double fuelGridWidth = (SlotSize * fuelColumns) + (SlotPadding * (fuelColumns - 1));
+
         composer.AddItemSlotGrid(
             menu,
             SendSlotPacket,
-            1,
-            new[] { BloomeryMenuInventory.FuelSlotIndex },
-            ElementBounds.Fixed(startX, y, SlotSize, SlotSize),
+            fuelColumns,
+            fuelSlots,
+            ElementBounds.Fixed(startX, y, fuelGridWidth, SlotSize),
             "gridFuel");
 
         y += SlotSize + 2;
@@ -174,7 +187,7 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
         composer.AddDynamicText(
             string.Empty,
             Theme.MutedFont().WithFontSize(11).WithOrientation(EnumTextOrientation.Center),
-            ElementBounds.Fixed(startX, y, SlotSize, 16),
+            ElementBounds.Fixed(startX, y, fuelGridWidth, 16),
             "txtFuelCapacity");
 
         y += 22;
@@ -187,7 +200,20 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
 
         y += 26;
 
-        string hint = SeraphQoLLang.Get("bloomery-hint-inventory");
+        BloomeryScanResultPacket? snapshot = _service.Snapshot;
+        if (menu.IsReadOnly && snapshot?.CanExtinguish == true)
+        {
+            double buttonWidth = 110;
+            composer.AddSmallButton(
+                SeraphQoLLang.Get("bloomery-btn-extinguish"),
+                () => OnExtinguishClicked(),
+                ElementBounds.Fixed((width - buttonWidth) * 0.5, y, buttonWidth, 24),
+                EnumButtonStyle.Normal,
+                "btnExtinguish");
+            y += 30;
+        }
+
+        string hint = SeraphQoLLang.Get(menu.IsReadOnly ? "bloomery-hint-read-only" : "bloomery-hint-inventory");
         if (menu.CapacityMultiplier > 1)
         {
             hint = $"{hint}  |  {SeraphQoLLang.Get("bloomery-capacity-multiplier", menu.CapacityMultiplier)}";
@@ -199,6 +225,12 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
             EnumTextOrientation.Center,
             ElementBounds.Fixed(0, y, width, 34),
             "txtBloomeryHint");
+    }
+
+    private bool OnExtinguishClicked()
+    {
+        _service.RequestExtinguish(_pos ?? _service.MenuPos);
+        return true;
     }
 
     public override void OnGuiOpened()
@@ -220,7 +252,7 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
         base.OnGuiClosed();
     }
 
-    /// <summary>Actualiza capacidad, resultado previsto y mensaje de encendido en vivo.</summary>
+    /// <summary>Actualiza capacidad, resultado previsto, progreso y mensaje de encendido en vivo.</summary>
     private void RefreshLiveViews()
     {
         BloomeryMenuInventory? menu = _service.Menu;
@@ -228,13 +260,22 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
         if (menu == null || snapshot == null) return;
 
         SetDynamicText("txtOreCapacity", $"{menu.TotalOreCount}/{menu.OreCapacity}");
-        SetDynamicText("txtFuelCapacity",
-            $"{menu[BloomeryMenuInventory.FuelSlotIndex].StackSize}/{menu.FuelCapacity}");
+        SetDynamicText("txtFuelCapacity", $"{menu.TotalFuelCount}/{menu.FuelCapacity}");
 
         _resultSlot.Itemstack = BloomeryMaterialClassifier.DescribeResult(
             menu.CanonicalOreStack,
             capi.World,
             menu.TotalOreCount);
+
+        if (menu.IsReadOnly || snapshot.IsBurning)
+        {
+            int progress = BloomeryCalculatorLogic.BurningProgressPercent(
+                capi.World.Calendar.TotalDays,
+                snapshot.BurningStartTotalDays,
+                snapshot.BurningUntilTotalDays);
+            SetDynamicText("txtStatus", SeraphQoLLang.Get("bloomery-status-burning", progress));
+            return;
+        }
 
         BloomeryHeatStatus status = BloomeryCalculatorLogic.EvaluateHeatStatus(
             snapshot.IsBurning,
@@ -242,7 +283,8 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
             menu.TotalOreCount,
             menu[BloomeryMenuInventory.FuelSlotIndex].StackSize,
             menu.EffectiveRatio,
-            snapshot.HasChimney);
+            snapshot.HasChimney,
+            menu[BloomeryMenuInventory.FuelSecondarySlotIndex].StackSize);
 
         SetDynamicText("txtStatus", status == BloomeryHeatStatus.Ready
             ? SeraphQoLLang.Get("bloomery-status-ready")
@@ -285,8 +327,8 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
     }
 
     /// <summary>
-    /// El servidor cierra el menú (por ejemplo antes de guardar el mundo). Se cierra en silencio
-    /// para no volver a enviar el paquete de cierre.
+    /// El servidor cierra el menú (por ejemplo antes de guardar el mundo o al apagar el horno).
+    /// Se cierra en silencio para no volver a enviar el paquete de cierre.
     /// </summary>
     public void OnServerClose(BloomeryClosePacket packet)
     {

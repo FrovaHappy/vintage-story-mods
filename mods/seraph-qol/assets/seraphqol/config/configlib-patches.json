@@ -1227,6 +1227,42 @@
       "weight": 14.960
     },
     {
+      "code": "BloomeryMixedFuelEnabled",
+      "name": "BloomeryMixedFuelEnabled",
+      "ingui": "seraphqol:config-bloomery-mixed-fuel",
+      "comment": "seraphqol:config-bloomery-mixed-fuel-comment",
+      "type": "boolean",
+      "default": true,
+      "weight": 14.962
+    },
+    {
+      "code": "BloomeryAllowMenuWhileBurning",
+      "name": "BloomeryAllowMenuWhileBurning",
+      "ingui": "seraphqol:config-bloomery-menu-while-burning",
+      "comment": "seraphqol:config-bloomery-menu-while-burning-comment",
+      "type": "boolean",
+      "default": false,
+      "weight": 14.964
+    },
+    {
+      "code": "BloomeryAllowEarlyExtinguish",
+      "name": "BloomeryAllowEarlyExtinguish",
+      "ingui": "seraphqol:config-bloomery-early-extinguish",
+      "comment": "seraphqol:config-bloomery-early-extinguish-comment",
+      "type": "boolean",
+      "default": false,
+      "weight": 14.966
+    },
+    {
+      "code": "BloomeryFastIgnition",
+      "name": "BloomeryFastIgnition",
+      "ingui": "seraphqol:config-bloomery-fast-ignition",
+      "comment": "seraphqol:config-bloomery-fast-ignition-comment",
+      "type": "boolean",
+      "default": false,
+      "weight": 14.968
+    },
+    {
       "code": "BloomeryCapacityMultiplier",
       "name": "BloomeryCapacityMultiplier",
       "ingui": "seraphqol:config-bloomery-capacity-multiplier",

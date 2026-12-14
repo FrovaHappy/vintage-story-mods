@@ -1,4 +1,5 @@
 using SeraphQoL.Network;
+using SeraphQoL.Policy;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -29,10 +30,23 @@ public sealed class BloomeryService
 
     public bool IsEnabled => _modSystem.SharedState.Policy.Inventory.BloomeryCalculatorEnabled;
 
+    public InventoryPolicy Policy => _modSystem.SharedState.Policy.Inventory;
+
+    public bool IsBurningMenuAllowed =>
+        IsEnabled && BloomeryInteractionGuard.AllowsBurningMenu(
+            Policy.BloomeryAllowMenuWhileBurning,
+            Policy.BloomeryAllowEarlyExtinguish);
+
     public void RequestScan(BlockPos pos)
     {
         if (pos == null) return;
         _modSystem.RequestBloomeryScanFromClient(pos);
+    }
+
+    public void RequestExtinguish(BlockPos? pos)
+    {
+        if (!IsEnabled || pos == null) return;
+        _modSystem.SendBloomeryExtinguishPacket(new BloomeryExtinguishPacket { Pos = pos.Copy() });
     }
 
     public void ApplySnapshot(BloomeryScanResultPacket packet)
@@ -55,9 +69,16 @@ public sealed class BloomeryService
             _capi.World.Player.PlayerUID);
 
         var menu = new BloomeryMenuInventory(inventoryId, _capi);
-        menu.Configure(packet.CapacityMultiplier);
+        menu.Configure(packet.CapacityMultiplier, packet.MixedFuelEnabled, packet.IsReadOnly);
         FillSlot(menu, BloomeryMenuInventory.OrePrimarySlotIndex, packet.OreCode, packet.OreCount);
+        FillSlot(menu, BloomeryMenuInventory.OreEquivalentSlotIndex, packet.OreSecondaryCode, packet.OreSecondaryCount);
+        FillSlot(menu, BloomeryMenuInventory.OreEquivalent2SlotIndex, packet.OreTertiaryCode, packet.OreTertiaryCount);
         FillSlot(menu, BloomeryMenuInventory.FuelSlotIndex, packet.FuelCode, packet.FuelCount);
+        FillSlot(
+            menu,
+            BloomeryMenuInventory.FuelSecondarySlotIndex,
+            packet.FuelSecondaryCode,
+            packet.FuelSecondaryCount);
 
         Menu = menu;
         MenuPos = packet.Pos.Copy();

@@ -146,6 +146,10 @@ public sealed record InventoryPolicy
     public bool AllowSortingRuinedContainers { get; init; }
     public bool BloomeryCalculatorEnabled { get; init; } = true;
     public int BloomeryCapacityMultiplier { get; init; } = 1;
+    public bool BloomeryMixedFuelEnabled { get; init; } = true;
+    public bool BloomeryAllowMenuWhileBurning { get; init; }
+    public bool BloomeryAllowEarlyExtinguish { get; init; }
+    public bool BloomeryFastIgnition { get; init; }
 
     public IReadOnlySet<string> AdditionalContainerWhitelist
     {

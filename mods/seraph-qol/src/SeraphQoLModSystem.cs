@@ -194,6 +194,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             if (!Harmony.HasAnyPatches($"{HarmonyId}.server"))
             {
                 _harmony.CreateClassProcessor(typeof(SeraphQoLCommonPatches)).Patch();
+                _harmony.CreateClassProcessor(typeof(BloomeryVanillaPatches)).Patch();
             }
             if (_isClient)
             {
@@ -242,6 +243,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             .SetMessageHandler<AlloyDepositPacket>(OnServerAlloyDeposit)
             .SetMessageHandler<RequestBloomeryScanPacket>(OnServerRequestBloomeryScan)
             .SetMessageHandler<BloomeryClosePacket>(OnServerBloomeryClose)
+            .SetMessageHandler<BloomeryExtinguishPacket>(OnServerBloomeryExtinguish)
             .SetMessageHandler<RequestHandbookScanPacket>(OnServerRequestHandbookScan)
             .SetMessageHandler<HandbookFillGridPacket>(OnServerHandbookFillGrid)
             .SetMessageHandler<SettingsCommitRequest>(OnServerSettingsCommitRequest);
@@ -505,6 +507,11 @@ public sealed class SeraphQoLModSystem : ModSystem
     }
 
     public void SendBloomeryClosePacket(BloomeryClosePacket packet)
+    {
+        _clientChannel?.SendPacket(packet);
+    }
+
+    public void SendBloomeryExtinguishPacket(BloomeryExtinguishPacket packet)
     {
         _clientChannel?.SendPacket(packet);
     }
@@ -989,6 +996,31 @@ public sealed class SeraphQoLModSystem : ModSystem
     {
         if (_inventoryExecutor == null) return;
         _inventoryExecutor.HandleBloomeryClose(player, packet, _sharedState.Policy.Inventory);
+    }
+
+    private void OnServerBloomeryExtinguish(IServerPlayer player, BloomeryExtinguishPacket packet)
+    {
+        if (_inventoryExecutor == null) return;
+        if (!_networkGateway.Throttle.TryAcquire(
+                player.PlayerUID,
+                "bloomery-extinguish",
+                _sapi?.World.ElapsedMilliseconds ?? 0,
+                350))
+        {
+            return;
+        }
+
+        BloomeryScanResultPacket? error = _inventoryExecutor.HandleBloomeryExtinguish(
+            player,
+            packet,
+            _sharedState.Policy.Inventory);
+        if (error != null)
+        {
+            _serverChannel?.SendPacket(error, player);
+            return;
+        }
+
+        _serverChannel?.SendPacket(new BloomeryClosePacket { Pos = packet.Pos?.Copy() ?? new BlockPos(0) }, player);
     }
 
     private void OnClientBloomeryScanResult(BloomeryScanResultPacket packet)
@@ -1564,6 +1596,15 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     public override void Dispose()
     {
+        if (_sapi != null)
+        {
+            _sapi.Event.UnregisterEventBusListener(OnServerConfigLibSettingChanged);
+        }
+        if (_capi != null)
+        {
+            _capi.Event.UnregisterEventBusListener(OnClientConfigLibSettingChanged);
+            _capi.Event.UnregisterEventBusListener(OnClientConfigLibSaved);
+        }
         if (_capi != null && _clientTickListenerId != 0)
         {
             _capi.Event.UnregisterGameTickListener(_clientTickListenerId);

@@ -28,11 +28,14 @@
 
 ## Bloomery Menu
 
-- Right-clicking an unlit bloomery opens a dialog with real inventory slots: two ore slots and one fuel slot support vanilla drag-and-drop and clicks (empty cursor does nothing, clicking a filled slot takes it, clicking with a cursor item adds it). The player inventory opens alongside so items can be dragged in.
-- The second ore slot accepts equivalent materials that produce the same output with the same effective ratio (for example quartz and clear quartz) and converts them into the ore already stored; when the bloomery is empty, the first ore added defines the stored type.
-- The upper row shows the two ore slots, an `=` sign and a non-interactive preview of the expected result; the fuel slot sits below and a message appears when the bloomery is ready to ignite. Fuel capacity is the vanilla 6 per slot (scaled by the server option) and fuel can be loaded before ore.
+- Right-clicking an unlit bloomery opens a dialog with real inventory slots: three ore slots and one or two fuel slots support vanilla drag-and-drop and clicks (empty cursor does nothing, clicking a filled slot takes it, clicking with a cursor item adds it). The player inventory opens alongside so items can be dragged in.
+- All three ore slots accept equivalent materials that produce the same output with the same effective ratio (for example quartz and clear quartz, or different rocks/grades of the same ore) and share the same total ore capacity. Each slot keeps its own type and amount: hematite and magnetite are never merged when the menu closes. They are only combined when combustion finishes, producing the expected result, and reopening the menu while burning shows the original stacks intact. Non-equivalent ore is rejected inside the menu and returned unchanged if it ever reaches the drain.
+- Mixed fuel (enabled by default, `BloomeryMixedFuelEnabled`) adds a second fuel slot and stores a fourth slot in the bloomery block. Both fuel slots share the vanilla total fuel capacity (`6 × BloomeryCapacityMultiplier`) and accept different fuel types.
+- The upper row shows the three ore slots, an `=` sign and a non-interactive preview of the expected result; the fuel slot(s) sit below and a message appears when the bloomery is ready to ignite. Fuel can be loaded before ore.
 - The feature is enabled by default server-side and can be turned off; `BloomeryCapacityMultiplier` (1-4) scales ore and fuel capacity inside the menu only.
-- Vanilla behaviour is preserved: chimney placement, ignitable items, `Ctrl` fast-add, ignition timing and the post-smelt block break are untouched, and a lit or finished bloomery never opens the menu.
+- `BloomeryAllowMenuWhileBurning` (off by default) lets you open the menu while the bloomery is burning in read-only mode, showing contents, progress and status without moving items out of the block. `BloomeryAllowEarlyExtinguish` (off by default) also allows opening while burning and adds an `Extinguish` button that stops combustion and preserves the ore and fuel in the block. Completed-output bloomeries never open the menu.
+- `BloomeryFastIgnition` (off by default) lowers the ignition hold threshold from 4 seconds to 1 second on both client and server; all other vanilla ignition conditions remain unchanged.
+- Vanilla behaviour is preserved when these options are off: chimney placement, ignitable items, `Ctrl` fast-add, ignition timing, burning time and the post-smelt block break are untouched.
 
 ## Loot & Accessibility Integrations
 

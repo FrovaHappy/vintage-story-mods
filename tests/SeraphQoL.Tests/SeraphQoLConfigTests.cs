@@ -874,6 +874,10 @@ public sealed class SeraphQoLConfigTests
 
         Assert.True(cfg.EnableBloomeryCalculator);
         Assert.Equal(1, cfg.BloomeryCapacityMultiplier);
+        Assert.True(cfg.BloomeryMixedFuelEnabled);
+        Assert.False(cfg.BloomeryAllowMenuWhileBurning);
+        Assert.False(cfg.BloomeryAllowEarlyExtinguish);
+        Assert.False(cfg.BloomeryFastIgnition);
     }
 
     [Fact]
@@ -890,6 +894,15 @@ public sealed class SeraphQoLConfigTests
         Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.BloomeryCapacityMultiplier), new IntAttribute(0)));
         Assert.Equal(BloomeryInteractionGuard.MinCapacityMultiplier, cfg.BloomeryCapacityMultiplier);
 
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.BloomeryMixedFuelEnabled), new BoolAttribute(false)));
+        Assert.False(cfg.BloomeryMixedFuelEnabled);
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.BloomeryAllowMenuWhileBurning), new BoolAttribute(true)));
+        Assert.True(cfg.BloomeryAllowMenuWhileBurning);
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.BloomeryAllowEarlyExtinguish), new BoolAttribute(true)));
+        Assert.True(cfg.BloomeryAllowEarlyExtinguish);
+        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.BloomeryFastIgnition), new BoolAttribute(true)));
+        Assert.True(cfg.BloomeryFastIgnition);
+
         cfg.EnableBloomeryCalculator = true;
         cfg.BloomeryCapacityMultiplier = 3;
 
@@ -898,6 +911,10 @@ public sealed class SeraphQoLConfigTests
 
         Assert.True(restored.Inventory.BloomeryCalculatorEnabled);
         Assert.Equal(3, restored.Inventory.BloomeryCapacityMultiplier);
+        Assert.False(restored.Inventory.BloomeryMixedFuelEnabled);
+        Assert.True(restored.Inventory.BloomeryAllowMenuWhileBurning);
+        Assert.True(restored.Inventory.BloomeryAllowEarlyExtinguish);
+        Assert.True(restored.Inventory.BloomeryFastIgnition);
     }
 
     [Fact]
@@ -921,19 +938,47 @@ public sealed class SeraphQoLConfigTests
             EffectiveRatio = 4,
             CapacityMultiplier = 2,
             HasChimney = true,
-            MessageKey = string.Empty
+            MessageKey = string.Empty,
+            FuelSecondaryCount = 2,
+            FuelSecondaryCode = "game:coal",
+            IsReadOnly = true,
+            BurningStartTotalDays = 12.5,
+            BurningUntilTotalDays = 12.9166,
+            CanExtinguish = true,
+            MixedFuelEnabled = true,
+            OreSecondaryCount = 60,
+            OreSecondaryCode = "game:ore-medium-hematite-andesite",
+            OreTertiaryCount = 15,
+            OreTertiaryCode = "game:ore-medium-hematite-granite"
         });
         Assert.True(scanResult.Valid);
         Assert.Equal("game:ore-quartz", scanResult.OreCode);
         Assert.Equal(4, scanResult.EffectiveRatio);
         Assert.Equal(2, scanResult.CapacityMultiplier);
         Assert.Equal(string.Empty, scanResult.MessageKey);
+        Assert.Equal(2, scanResult.FuelSecondaryCount);
+        Assert.Equal("game:coal", scanResult.FuelSecondaryCode);
+        Assert.True(scanResult.IsReadOnly);
+        Assert.Equal(12.5, scanResult.BurningStartTotalDays, 3);
+        Assert.Equal(12.9166, scanResult.BurningUntilTotalDays, 3);
+        Assert.True(scanResult.CanExtinguish);
+        Assert.True(scanResult.MixedFuelEnabled);
+        Assert.Equal(60, scanResult.OreSecondaryCount);
+        Assert.Equal("game:ore-medium-hematite-andesite", scanResult.OreSecondaryCode);
+        Assert.Equal(15, scanResult.OreTertiaryCount);
+        Assert.Equal("game:ore-medium-hematite-granite", scanResult.OreTertiaryCode);
 
         var close = RoundTrip(new BloomeryClosePacket
         {
             Pos = new Vintagestory.API.MathTools.BlockPos(4, 70, -9)
         });
         Assert.Equal(-9, close.Pos.Z);
+
+        var extinguish = RoundTrip(new BloomeryExtinguishPacket
+        {
+            Pos = new Vintagestory.API.MathTools.BlockPos(4, 70, -9)
+        });
+        Assert.Equal(70, extinguish.Pos.Y);
     }
 
     private static T RoundTrip<T>(T packet)

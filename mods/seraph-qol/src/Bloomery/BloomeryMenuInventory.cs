@@ -102,8 +102,10 @@ public sealed class BloomeryMenuInventory : InventoryGeneric
 {
     public const int OrePrimarySlotIndex = 0;
     public const int OreEquivalentSlotIndex = 1;
-    public const int FuelSlotIndex = 2;
-    public const int SlotCount = 3;
+    public const int OreEquivalent2SlotIndex = 2;
+    public const int FuelSlotIndex = 3;
+    public const int FuelSecondarySlotIndex = 4;
+    public const int SlotCount = 5;
 
     private int _capacityMultiplier = 1;
 
@@ -116,6 +118,12 @@ public sealed class BloomeryMenuInventory : InventoryGeneric
     {
     }
 
+    public static bool IsOreSlot(int slotIndex) =>
+        slotIndex >= OrePrimarySlotIndex && slotIndex <= OreEquivalent2SlotIndex;
+
+    public static bool IsFuelSlot(int slotIndex) =>
+        slotIndex == FuelSlotIndex || slotIndex == FuelSecondarySlotIndex;
+
     /// <summary>
     /// Identificador estable por jugador y bloque, para que ambos lados creen la misma instancia.
     /// </summary>
@@ -124,8 +132,14 @@ public sealed class BloomeryMenuInventory : InventoryGeneric
 
     public int CapacityMultiplier => _capacityMultiplier;
 
+    public bool MixedFuelEnabled { get; private set; } = true;
+
+    public bool IsReadOnly { get; private set; }
+
     public ItemStack? CanonicalOreStack =>
-        this[OrePrimarySlotIndex].Itemstack ?? this[OreEquivalentSlotIndex].Itemstack;
+        this[OrePrimarySlotIndex].Itemstack
+        ?? this[OreEquivalentSlotIndex].Itemstack
+        ?? this[OreEquivalent2SlotIndex].Itemstack;
 
     public BloomeryMaterial? CanonicalOre =>
         BloomeryMaterialClassifier.DescribeOre(CanonicalOreStack, Api.World);
@@ -137,17 +151,26 @@ public sealed class BloomeryMenuInventory : InventoryGeneric
     public int FuelCapacity => BloomeryCalculatorLogic.FuelCapacity(_capacityMultiplier);
 
     public int TotalOreCount =>
-        this[OrePrimarySlotIndex].StackSize + this[OreEquivalentSlotIndex].StackSize;
+        this[OrePrimarySlotIndex].StackSize
+        + this[OreEquivalentSlotIndex].StackSize
+        + this[OreEquivalent2SlotIndex].StackSize;
 
-    public void Configure(int capacityMultiplier)
+    public int TotalFuelCount =>
+        this[FuelSlotIndex].StackSize + this[FuelSecondarySlotIndex].StackSize;
+
+    public void Configure(int capacityMultiplier, bool mixedFuelEnabled = true, bool readOnly = false)
     {
         _capacityMultiplier = BloomeryInteractionGuard.ClampMultiplier(capacityMultiplier);
+        MixedFuelEnabled = mixedFuelEnabled;
+        IsReadOnly = readOnly;
+        PutLocked = readOnly;
+        TakeLocked = readOnly;
     }
 }
 
 /// <summary>
-/// Casilla del menú: valida tipo, equivalencia y capacidad compartida entre las dos casillas de
-/// mineral. Al usarse en ambos lados, un movimiento inválido nunca llega a aplicarse.
+/// Casilla del menú: valida tipo, capacidad compartida entre las casillas de mineral y de
+/// combustible. Al usarse en ambos lados, un movimiento inválido nunca llega a aplicarse.
 /// </summary>
 public sealed class BloomeryMenuSlot : ItemSlot
 {
@@ -163,9 +186,11 @@ public sealed class BloomeryMenuSlot : ItemSlot
 
     public override int GetRemainingSlotSpace(ItemStack forItemstack)
     {
-        if (_index == BloomeryMenuInventory.FuelSlotIndex)
+        if (_menu.IsReadOnly) return 0;
+
+        if (BloomeryMenuInventory.IsFuelSlot(_index))
         {
-            return Math.Max(0, _menu.FuelCapacity - StackSize);
+            return Math.Max(0, _menu.FuelCapacity - _menu.TotalFuelCount);
         }
 
         return Math.Max(0, _menu.OreCapacity - _menu.TotalOreCount);
@@ -173,24 +198,27 @@ public sealed class BloomeryMenuSlot : ItemSlot
 
     public override bool CanTakeFrom(ItemSlot sourceSlot, EnumMergePriority priority = EnumMergePriority.AutoMerge)
     {
+        if (_menu.IsReadOnly || _menu.TakeLocked) return false;
         if (!base.CanTakeFrom(sourceSlot, priority)) return false;
         return Accepts(sourceSlot?.Itemstack);
     }
 
     public override bool CanHold(ItemSlot sourceSlot)
     {
+        if (_menu.IsReadOnly || _menu.PutLocked) return false;
         return Accepts(sourceSlot?.Itemstack);
     }
 
     private bool Accepts(ItemStack? stack)
     {
         if (stack?.Collectible == null) return false;
-        if (_menu.PutLocked) return false;
+        if (_menu.IsReadOnly || _menu.PutLocked || _menu.TakeLocked) return false;
 
         IWorldAccessor world = _menu.Api.World;
 
-        if (_index == BloomeryMenuInventory.FuelSlotIndex)
+        if (BloomeryMenuInventory.IsFuelSlot(_index))
         {
+            if (_index == BloomeryMenuInventory.FuelSecondarySlotIndex && !_menu.MixedFuelEnabled) return false;
             if (BloomeryMaterialClassifier.DescribeFuel(stack, world) == null) return false;
             if (!Empty && !stack.Equals(world, Itemstack, GlobalConstants.IgnoredStackAttributes)) return false;
             return GetRemainingSlotSpace(stack) > 0;

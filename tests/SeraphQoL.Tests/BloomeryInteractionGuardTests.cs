@@ -78,6 +78,7 @@ public sealed class BloomeryInteractionGuardTests
         Assert.Equal("bloomery-error-out-of-range", BloomeryInteractionGuard.MessageKey(BloomeryRejection.OutOfRange));
         Assert.Equal("bloomery-error-not-prepared", BloomeryInteractionGuard.MessageKey(BloomeryRejection.NotPrepared));
         Assert.Equal("bloomery-error-unsupported", BloomeryInteractionGuard.MessageKey(BloomeryRejection.Unsupported));
+        Assert.Equal("bloomery-error-extinguish-disabled", BloomeryInteractionGuard.MessageKey(BloomeryRejection.ExtinguishDisabled));
         Assert.Equal(string.Empty, BloomeryInteractionGuard.MessageKey(BloomeryRejection.None));
     }
 }

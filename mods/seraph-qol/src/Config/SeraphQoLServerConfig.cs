@@ -96,6 +96,10 @@ public sealed class SeraphQoLServerConfig
     // Bajo horno (bloomery)
     public bool EnableBloomeryCalculator { get; set; } = true;
     public int BloomeryCapacityMultiplier { get; set; } = 1;
+    public bool BloomeryMixedFuelEnabled { get; set; } = true;
+    public bool BloomeryAllowMenuWhileBurning { get; set; } = false;
+    public bool BloomeryAllowEarlyExtinguish { get; set; } = false;
+    public bool BloomeryFastIgnition { get; set; } = false;
 
     // Fase 2: Refill y Exploracion
     public bool AllowHotbarRefill { get; set; } = true;
@@ -498,6 +502,10 @@ public sealed class SeraphQoLServerConfig
         AllowSortingRuinedContainers = source.AllowSortingRuinedContainers;
         EnableBloomeryCalculator = source.EnableBloomeryCalculator;
         BloomeryCapacityMultiplier = source.BloomeryCapacityMultiplier;
+        BloomeryMixedFuelEnabled = source.BloomeryMixedFuelEnabled;
+        BloomeryAllowMenuWhileBurning = source.BloomeryAllowMenuWhileBurning;
+        BloomeryAllowEarlyExtinguish = source.BloomeryAllowEarlyExtinguish;
+        BloomeryFastIgnition = source.BloomeryFastIgnition;
         AllowHotbarRefill = source.AllowHotbarRefill;
         AllowProjectileTracker = source.AllowProjectileTracker;
         AllowHandbookNearbyCrafting = source.AllowHandbookNearbyCrafting;
@@ -625,6 +633,10 @@ public sealed class SeraphQoLServerConfig
             nameof(AllowSortingRuinedContainers) => ConfigValueParser.TryBool(raw, v => AllowSortingRuinedContainers = v),
             nameof(EnableBloomeryCalculator) => ConfigValueParser.TryBool(raw, v => EnableBloomeryCalculator = v),
             nameof(BloomeryCapacityMultiplier) => ConfigValueParser.TryInt(raw, v => BloomeryCapacityMultiplier = v),
+            nameof(BloomeryMixedFuelEnabled) => ConfigValueParser.TryBool(raw, v => BloomeryMixedFuelEnabled = v),
+            nameof(BloomeryAllowMenuWhileBurning) => ConfigValueParser.TryBool(raw, v => BloomeryAllowMenuWhileBurning = v),
+            nameof(BloomeryAllowEarlyExtinguish) => ConfigValueParser.TryBool(raw, v => BloomeryAllowEarlyExtinguish = v),
+            nameof(BloomeryFastIgnition) => ConfigValueParser.TryBool(raw, v => BloomeryFastIgnition = v),
             nameof(AllowHotbarRefill) => ConfigValueParser.TryBool(raw, v => AllowHotbarRefill = v),
             nameof(AllowProjectileTracker) => ConfigValueParser.TryBool(raw, v => AllowProjectileTracker = v),
             nameof(AllowHandbookNearbyCrafting) => ConfigValueParser.TryBool(raw, v => AllowHandbookNearbyCrafting = v),

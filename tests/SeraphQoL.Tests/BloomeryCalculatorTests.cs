@@ -100,19 +100,18 @@ public sealed class BloomeryCalculatorTests
     }
 
     [Fact]
-    public void AreEquivalent_AcceptsQuartzAndClearQuartz()
+    public void AreEquivalent_AcceptsDifferentOresWithSameOutputAndRatio()
     {
+        Assert.True(BloomeryCalculatorLogic.AreEquivalent(Quartz, Quartz));
         Assert.True(BloomeryCalculatorLogic.AreEquivalent(Quartz, ClearQuartz));
-        Assert.True(BloomeryCalculatorLogic.AreEquivalent(ClearQuartz, Quartz));
+        Assert.False(BloomeryCalculatorLogic.AreEquivalent(Quartz, OtherGlassOre));
     }
 
     [Fact]
     public void AreEquivalent_UsesRatioPerUnitOfOutput()
     {
-        // Ratio 2 con 1 de salida equivale a ratio 4 con 2 de salida (mismo vidrio por mineral).
-        var halfRatio = ClearQuartz with { OutputStackSize = 1, EffectiveRatio = 2 };
+        BloomeryMaterial halfRatio = ClearQuartz with { OutputStackSize = 1, EffectiveRatio = 2 };
         Assert.True(BloomeryCalculatorLogic.AreEquivalent(Quartz, halfRatio));
-        Assert.False(BloomeryCalculatorLogic.AreEquivalent(Quartz, OtherGlassOre));
     }
 
     [Fact]
@@ -121,6 +120,8 @@ public sealed class BloomeryCalculatorTests
         Assert.False(BloomeryCalculatorLogic.AreEquivalent(Quartz, Iron));
         Assert.False(BloomeryCalculatorLogic.AreEquivalent(Quartz, Charcoal));
         Assert.False(BloomeryCalculatorLogic.AreEquivalent(Quartz, ClearQuartz with { MergeUnits = true }));
+        Assert.False(BloomeryCalculatorLogic.AreEquivalent(Quartz, Quartz with { Code = string.Empty }));
+        Assert.False(BloomeryCalculatorLogic.AreEquivalent(Quartz, ClearQuartz with { OutputCode = null }));
     }
 
     [Fact]
@@ -151,5 +152,83 @@ public sealed class BloomeryCalculatorTests
             BloomeryCalculatorLogic.EvaluateHeatStatus(false, false, 8, 2, 4, true));
         Assert.Equal(BloomeryHeatStatus.Ready,
             BloomeryCalculatorLogic.EvaluateHeatStatus(false, false, 4, 6, 4, true));
+    }
+
+    [Fact]
+    public void Slots_FollowMixedFuelAndOreSlotConstants()
+    {
+        Assert.Equal(3, BloomeryCalculatorLogic.OreSlotCount);
+        Assert.Equal(2, BloomeryCalculatorLogic.FuelSlotCount(mixedFuelEnabled: true));
+        Assert.Equal(1, BloomeryCalculatorLogic.FuelSlotCount(mixedFuelEnabled: false));
+    }
+
+    [Fact]
+    public void TotalFuelCount_SumsBothSlots()
+    {
+        Assert.Equal(5, BloomeryCalculatorLogic.TotalFuelCount(3, 2));
+        Assert.Equal(3, BloomeryCalculatorLogic.TotalFuelCount(3));
+        Assert.Equal(0, BloomeryCalculatorLogic.TotalFuelCount(-2, 0));
+    }
+
+    [Fact]
+    public void EvaluateHeatStatus_UsesCombinedFuelFromBothSlots()
+    {
+        Assert.Equal(BloomeryHeatStatus.Ready,
+            BloomeryCalculatorLogic.EvaluateHeatStatus(false, false, 8, 1, 4, true, secondaryFuelCount: 1));
+        Assert.Equal(BloomeryHeatStatus.NotEnoughFuel,
+            BloomeryCalculatorLogic.EvaluateHeatStatus(false, false, 8, 1, 4, true, secondaryFuelCount: 0));
+        Assert.Equal(BloomeryHeatStatus.Empty,
+            BloomeryCalculatorLogic.EvaluateHeatStatus(false, false, 8, 0, 4, true, secondaryFuelCount: 0));
+    }
+
+    [Fact]
+    public void IgnitionThreshold_IsOneSecondWhenFastEnabled()
+    {
+        Assert.Equal(1f, BloomeryCalculatorLogic.IgnitionThresholdSeconds(true));
+        Assert.Equal(4f, BloomeryCalculatorLogic.IgnitionThresholdSeconds(false));
+    }
+
+    [Fact]
+    public void BurningProgressPercent_ClampsToRange()
+    {
+        Assert.Equal(0, BloomeryCalculatorLogic.BurningProgressPercent(1.0, 1.0, 1.0 + 5.0 / 12.0));
+        Assert.Equal(50, BloomeryCalculatorLogic.BurningProgressPercent(1.0 + 5.0 / 24.0, 1.0, 1.0 + 5.0 / 12.0));
+        Assert.Equal(100, BloomeryCalculatorLogic.BurningProgressPercent(3.0, 1.0, 1.0 + 5.0 / 12.0));
+        Assert.Equal(0, BloomeryCalculatorLogic.BurningProgressPercent(1.0, 2.0, 2.0));
+    }
+
+    [Fact]
+    public void ValidateOpen_AllowsBurningWithPolicyOptions()
+    {
+        var burning = new BloomeryOpenState(true, true, true, 3, true, false);
+        Assert.Equal(BloomeryRejection.NotPrepared, BloomeryInteractionGuard.ValidateOpen(burning));
+        Assert.Equal(BloomeryRejection.None,
+            BloomeryInteractionGuard.ValidateOpen(burning with { AllowMenuWhileBurning = true }));
+        Assert.Equal(BloomeryRejection.None,
+            BloomeryInteractionGuard.ValidateOpen(burning with { AllowEarlyExtinguish = true }));
+
+        var withOutput = burning with { HasOutput = true, AllowMenuWhileBurning = true, AllowEarlyExtinguish = true };
+        Assert.Equal(BloomeryRejection.NotPrepared, BloomeryInteractionGuard.ValidateOpen(withOutput));
+    }
+
+    [Fact]
+    public void ValidateExtinguish_ChecksEveryCondition()
+    {
+        var valid = new BloomeryExtinguishState(true, true, true, true, 3, true, false);
+        Assert.Equal(BloomeryRejection.None, BloomeryInteractionGuard.ValidateExtinguish(valid));
+        Assert.Equal(BloomeryRejection.FeatureDisabled,
+            BloomeryInteractionGuard.ValidateExtinguish(valid with { FeatureEnabled = false }));
+        Assert.Equal(BloomeryRejection.ExtinguishDisabled,
+            BloomeryInteractionGuard.ValidateExtinguish(valid with { AllowEarlyExtinguish = false }));
+        Assert.Equal(BloomeryRejection.BlockMissing,
+            BloomeryInteractionGuard.ValidateExtinguish(valid with { BlockFound = false }));
+        Assert.Equal(BloomeryRejection.OutOfRange,
+            BloomeryInteractionGuard.ValidateExtinguish(valid with { Distance = 7.0 }));
+        Assert.Equal(BloomeryRejection.NotPrepared,
+            BloomeryInteractionGuard.ValidateExtinguish(valid with { IsBurning = false }));
+        Assert.Equal(BloomeryRejection.NotPrepared,
+            BloomeryInteractionGuard.ValidateExtinguish(valid with { HasOutput = true }));
+        Assert.Equal(BloomeryRejection.Unsupported,
+            BloomeryInteractionGuard.ValidateExtinguish(valid with { InventorySupported = false }));
     }
 }

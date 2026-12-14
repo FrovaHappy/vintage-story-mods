@@ -69,7 +69,11 @@ public static class PolicyBuilder
                 AllowHandbookNearbyCrafting = server.AllowHandbookNearbyCrafting,
                 AllowSortingRuinedContainers = server.AllowSortingRuinedContainers,
                 BloomeryCalculatorEnabled = server.EnableBloomeryCalculator,
-                BloomeryCapacityMultiplier = server.BloomeryCapacityMultiplier
+                BloomeryCapacityMultiplier = server.BloomeryCapacityMultiplier,
+                BloomeryMixedFuelEnabled = server.BloomeryMixedFuelEnabled,
+                BloomeryAllowMenuWhileBurning = server.BloomeryAllowMenuWhileBurning,
+                BloomeryAllowEarlyExtinguish = server.BloomeryAllowEarlyExtinguish,
+                BloomeryFastIgnition = server.BloomeryFastIgnition
             },
             AutoLoot = new AutoLootPolicy
             {

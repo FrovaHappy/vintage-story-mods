@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using ProtoBuf;
 using SeraphQoL.PlayerState;
 using SeraphQoL.Policy;
@@ -57,6 +58,10 @@ public sealed class ServerPolicySyncPacket
     [ProtoMember(47)] public bool AllowSortingRuinedContainers { get; set; }
     [ProtoMember(49)] public bool EnableBloomeryCalculator { get; set; } = true;
     [ProtoMember(50)] public int BloomeryCapacityMultiplier { get; set; } = 1;
+    [ProtoMember(51), DefaultValue(true)] public bool BloomeryMixedFuelEnabled { get; set; } = true;
+    [ProtoMember(52)] public bool BloomeryAllowMenuWhileBurning { get; set; }
+    [ProtoMember(53)] public bool BloomeryAllowEarlyExtinguish { get; set; }
+    [ProtoMember(54)] public bool BloomeryFastIgnition { get; set; }
     [ProtoMember(48)] public uint Version { get; set; }
 
     public static ServerPolicySyncPacket FromPolicy(SharedPolicy policy)
@@ -120,7 +125,11 @@ public sealed class ServerPolicySyncPacket
             AutoLootBlacklist = autoLoot.Blacklist.ToList(),
             AllowSortingRuinedContainers = inventory.AllowSortingRuinedContainers,
             EnableBloomeryCalculator = inventory.BloomeryCalculatorEnabled,
-            BloomeryCapacityMultiplier = inventory.BloomeryCapacityMultiplier
+            BloomeryCapacityMultiplier = inventory.BloomeryCapacityMultiplier,
+            BloomeryMixedFuelEnabled = inventory.BloomeryMixedFuelEnabled,
+            BloomeryAllowMenuWhileBurning = inventory.BloomeryAllowMenuWhileBurning,
+            BloomeryAllowEarlyExtinguish = inventory.BloomeryAllowEarlyExtinguish,
+            BloomeryFastIgnition = inventory.BloomeryFastIgnition
         };
     }
 
@@ -189,7 +198,11 @@ public sealed class ServerPolicySyncPacket
                 AllowHandbookNearbyCrafting = AllowHandbookNearbyCrafting,
                 AllowSortingRuinedContainers = AllowSortingRuinedContainers,
                 BloomeryCalculatorEnabled = EnableBloomeryCalculator,
-                BloomeryCapacityMultiplier = BloomeryCapacityMultiplier
+                BloomeryCapacityMultiplier = BloomeryCapacityMultiplier,
+                BloomeryMixedFuelEnabled = BloomeryMixedFuelEnabled,
+                BloomeryAllowMenuWhileBurning = BloomeryAllowMenuWhileBurning,
+                BloomeryAllowEarlyExtinguish = BloomeryAllowEarlyExtinguish,
+                BloomeryFastIgnition = BloomeryFastIgnition
             },
             AutoLoot = new AutoLootPolicy
             {
@@ -421,10 +434,27 @@ public sealed class BloomeryScanResultPacket
     [ProtoMember(12)] public int CapacityMultiplier { get; set; } = 1;
     [ProtoMember(13)] public bool HasChimney { get; set; }
     [ProtoMember(14)] public string MessageKey { get; set; } = string.Empty;
+    [ProtoMember(15)] public int FuelSecondaryCount { get; set; }
+    [ProtoMember(16)] public string FuelSecondaryCode { get; set; } = string.Empty;
+    [ProtoMember(17)] public bool IsReadOnly { get; set; }
+    [ProtoMember(18)] public double BurningStartTotalDays { get; set; }
+    [ProtoMember(19)] public double BurningUntilTotalDays { get; set; }
+    [ProtoMember(20)] public bool CanExtinguish { get; set; }
+    [ProtoMember(21), DefaultValue(true)] public bool MixedFuelEnabled { get; set; } = true;
+    [ProtoMember(22)] public int OreSecondaryCount { get; set; }
+    [ProtoMember(23)] public string OreSecondaryCode { get; set; } = string.Empty;
+    [ProtoMember(24)] public int OreTertiaryCount { get; set; }
+    [ProtoMember(25)] public string OreTertiaryCode { get; set; } = string.Empty;
 }
 
 [ProtoContract]
 public sealed class BloomeryClosePacket
+{
+    [ProtoMember(1)] public BlockPos Pos { get; set; } = new(0);
+}
+
+[ProtoContract]
+public sealed class BloomeryExtinguishPacket
 {
     [ProtoMember(1)] public BlockPos Pos { get; set; } = new(0);
 }
