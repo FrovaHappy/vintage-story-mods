@@ -177,5 +177,5 @@ Supongamos un **`axe-felling-tinbronze`** con **`ValorBase = 4 ⚙`** (100% dura
 - `BuyPriceMultiplier` se aplica al precio raw del comerciante (lo que paga el jugador).
 - `SellPayoutMultiplier` se aplica al payout final del slot, después de sumar y redondear los lotes; el mínimo es `1 ⚙` si hubo venta.
 - Rango de ambos: `0.1–20.0`. Un valor `5.0` equivale a **×5**.
-- Editar un multiplicador en ConfigLib detecta el preset correspondiente o pasa a `Custom`; cambiar el preset actualiza los valores vinculados en vivo.
+- Editar un multiplicador en el diálogo de ajustes detecta el preset correspondiente o pasa a `Custom`; cambiar el preset actualiza los valores vinculados en vivo.
 - Al cargar una configuración antigua sin los campos nuevos, se siembran desde el preset activo; si los campos existen, se respetan los valores manuales.

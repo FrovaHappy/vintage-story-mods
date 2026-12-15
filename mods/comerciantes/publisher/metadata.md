@@ -10,10 +10,10 @@
 - **Lado (`Side`):** `Universal`
 - **Versión de Vintage Story:** `1.22.0`
 - **Categoría sugerida:** Economy / Gameplay
-- **Tags sugeridos:** `Traders`, `Economy`, `QoL`, `UI`, `ConfigLib`
-- **Dependencias obligatorias:** `game` (`1.22.0`), `survival` (`1.22.0`)
+- **Tags sugeridos:** `Traders`, `Economy`, `QoL`, `UI`, `Settings`
+- **Dependencias obligatorias:** `game` (`1.22.0`), `survival` (`1.22.0`), `vsimgui` (`1.2.7`, solo cliente; renderiza el diálogo de settings)
 - **Idiomas soportados:** `en`, `es-es`, `es-419`, `ru`
-- **Canales de configuración:** `ModConfig/tradersoverhaul.json` (incluyendo `ItemValueOverrides`, `SaturationGroups`, `SaturationCaps` y multiplicadores de compra/venta) + **ConfigLib** (presets de economía, cupos de venta y apertura de directorio vía atajo `K` o botón en la ventana de comercio)
+- **Canales de configuración:** `ModConfig/tradersoverhaul.json` (cliente), `ModConfig/tradersoverhaul-server.json` (reglas de servidor incluyendo `ItemValueOverrides`, `SaturationGroups`, `SaturationCaps` y multiplicadores de compra/venta), overrides de partida en `SaveGame.StoreData` y ajustes locales aislados por servidor/mundo en multijugador mediante el diálogo de settings compartido (`Ctrl+Alt+O`); el directorio se abre con `K` o el botón de la ventana de comercio
 
 ## Short Description (ModDB Tagline, EN, ≤150 chars)
 > Trader economy: universal selling, archetype affinities, daily demand bonuses, anti-farm saturation, buy/sell multipliers, global trader directory.
@@ -25,7 +25,7 @@
 - [x] `publisher/images/external-logo.jpg` (`480x320` JPG — External Logo / social embeds)
 - [x] `publisher/images/icon.jpg` (`1024x1024` JPG)
 - [x] `publisher/images/cover.jpg` (`1376x768` JPG)
-- [x] `publisher/screenshots/` (4 capturas añadidas: ventana de comercio, tasación detallada, directorio global y ConfigLib)
+- [x] `publisher/screenshots/` (4 capturas añadidas: ventana de comercio, tasación detallada, directorio global y diálogo de configuración)
 
 ## URLs y Placeholders pendientes antes de publicar
 - **URL ModDB asignada:** `TBD`

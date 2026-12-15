@@ -1,14 +1,12 @@
-using Modules.Utils.Config;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using SeraphQoL.Bloomery;
 using SeraphQoL.Loot;
-using Vintagestory.API.Datastructures;
 
 namespace SeraphQoL.Config;
 
 /// <summary>
-/// Presets (prefabs) predefinidos para balanceo rapido de Fauna QoL en ConfigLib.
+/// Presets (prefabs) predefinidos para balanceo rapido de Fauna QoL en el diálogo de configuración.
 /// </summary>
 public enum FaunaPreset
 {
@@ -21,7 +19,7 @@ public enum FaunaPreset
 }
 
 /// <summary>
-/// Presets (prefabs) predefinidos para modificacion de tamano de stack en ConfigLib.
+/// Presets (prefabs) predefinidos para modificacion de tamano de stack en el diálogo de configuración.
 /// </summary>
 public enum StackSizePreset
 {
@@ -33,7 +31,7 @@ public enum StackSizePreset
 }
 
 /// <summary>
-/// Presets (prefabs) predefinidos para expansion de capacidad de mochilas en ConfigLib.
+/// Presets (prefabs) predefinidos para expansion de capacidad de mochilas en el diálogo de configuración.
 /// </summary>
 public enum BackpackPreset
 {
@@ -481,64 +479,6 @@ public sealed class SeraphQoLServerConfig
         return list;
     }
 
-    public void SyncConfigSettingsFrom(SeraphQoLServerConfig source)
-    {
-        FaunaPreset = source.FaunaPreset;
-        EnableFaunaRebalance = source.EnableFaunaRebalance;
-        SmallPreyHealthMultiplier = source.SmallPreyHealthMultiplier;
-        MediumLargePreyHealthMultiplier = source.MediumLargePreyHealthMultiplier;
-        PredatorHealthMultiplier = source.PredatorHealthMultiplier;
-        MeatDropMultiplier = source.MeatDropMultiplier;
-        FatDropMultiplier = source.FatDropMultiplier;
-        HideDropMultiplier = source.HideDropMultiplier;
-        ByproductDropMultiplier = source.ByproductDropMultiplier;
-        ScaleDomesticatedHealth = source.ScaleDomesticatedHealth;
-        ScaleDomesticatedDrops = source.ScaleDomesticatedDrops;
-        IncludeAquaticFauna = source.IncludeAquaticFauna;
-        EnableInventoryManagement = source.EnableInventoryManagement;
-        EnableStoreNearby = source.EnableStoreNearby;
-        StoreNearbyRadius = source.StoreNearbyRadius;
-        RequireLandClaimPermission = source.RequireLandClaimPermission;
-        AllowSortingRuinedContainers = source.AllowSortingRuinedContainers;
-        EnableBloomeryCalculator = source.EnableBloomeryCalculator;
-        BloomeryCapacityMultiplier = source.BloomeryCapacityMultiplier;
-        BloomeryMixedFuelEnabled = source.BloomeryMixedFuelEnabled;
-        BloomeryAllowMenuWhileBurning = source.BloomeryAllowMenuWhileBurning;
-        BloomeryAllowEarlyExtinguish = source.BloomeryAllowEarlyExtinguish;
-        BloomeryFastIgnition = source.BloomeryFastIgnition;
-        AllowHotbarRefill = source.AllowHotbarRefill;
-        AllowProjectileTracker = source.AllowProjectileTracker;
-        AllowHandbookNearbyCrafting = source.AllowHandbookNearbyCrafting;
-        StackSizePreset = source.StackSizePreset;
-        EnableStackSizeModifier = source.EnableStackSizeModifier;
-        GlobalStackMultiplier = source.GlobalStackMultiplier;
-        BuildingBlocksStackMultiplier = source.BuildingBlocksStackMultiplier;
-        ResourcesStackMultiplier = source.ResourcesStackMultiplier;
-        FoodStackMultiplier = source.FoodStackMultiplier;
-        MiscStackMultiplier = source.MiscStackMultiplier;
-        AllowUnstackableContainersAndFurniture = source.AllowUnstackableContainersAndFurniture;
-        EmptyContainersMaxStack = source.EmptyContainersMaxStack;
-        FurnitureUtilityMaxStack = source.FurnitureUtilityMaxStack;
-        ClothingMaxStack = source.ClothingMaxStack;
-        MaxStackSizeCap = source.MaxStackSizeCap;
-        BackpackPreset = source.BackpackPreset;
-        EnableBackpackExpansion = source.EnableBackpackExpansion;
-        GlobalBackpackMultiplier = source.GlobalBackpackMultiplier;
-        StandardBackpacksMultiplier = source.StandardBackpacksMultiplier;
-        SpecializedBagsMultiplier = source.SpecializedBagsMultiplier;
-        SaddlebagsMultiplier = source.SaddlebagsMultiplier;
-        ModdedBackpacksMultiplier = source.ModdedBackpacksMultiplier;
-        MaxBackpackSlotsCap = source.MaxBackpackSlotsCap;
-        EnableAutoLoot = source.EnableAutoLoot;
-        AutoLootRequireSneak = source.AutoLootRequireSneak;
-        AutoLootSkipPlayerCorpses = source.AutoLootSkipPlayerCorpses;
-        AutoLootMaxDistance = source.AutoLootMaxDistance;
-        AutoLootBlacklist = new HashSet<string>(source.AutoLootBlacklist, StringComparer.OrdinalIgnoreCase);
-        EnableLootProfile = source.EnableLootProfile;
-        LootProfileId = source.LootProfileId;
-        Normalize();
-    }
-
     public void Normalize()
     {
         SmallPreyHealthMultiplier = ClampMultiplier(SmallPreyHealthMultiplier);
@@ -569,122 +509,6 @@ public sealed class SeraphQoLServerConfig
         SaddlebagsMultiplier = ClampBackpackMultiplier(SaddlebagsMultiplier);
         ModdedBackpacksMultiplier = ClampBackpackMultiplier(ModdedBackpacksMultiplier);
         MaxBackpackSlotsCap = Math.Clamp(MaxBackpackSlotsCap, MinBackpackSlotsCapValue, MaxBackpackSlotsCapValue);
-    }
-
-    public bool ApplySetting(string? code, IAttribute? valueAttr)
-    {
-        if (string.IsNullOrWhiteSpace(code) || valueAttr == null) return false;
-        object? raw = valueAttr.GetValue();
-        if (raw == null) return false;
-
-        if (string.Equals(code, nameof(FaunaPreset), StringComparison.Ordinal))
-        {
-            bool parsed = ConfigValueParser.TryEnum<FaunaPreset>(raw, v =>
-            {
-                if (v == FaunaPreset.Custom) FaunaPreset = FaunaPreset.Custom;
-                else ApplyPreset(v);
-            });
-            if (parsed) Normalize();
-            return parsed;
-        }
-
-        if (string.Equals(code, nameof(StackSizePreset), StringComparison.Ordinal))
-        {
-            bool parsed = ConfigValueParser.TryEnum<StackSizePreset>(raw, v =>
-            {
-                if (v == StackSizePreset.Custom) StackSizePreset = StackSizePreset.Custom;
-                else ApplyStackPreset(v);
-            });
-            if (parsed) Normalize();
-            return parsed;
-        }
-
-        if (string.Equals(code, nameof(BackpackPreset), StringComparison.Ordinal))
-        {
-            bool parsed = ConfigValueParser.TryEnum<BackpackPreset>(raw, v =>
-            {
-                if (v == BackpackPreset.Custom) BackpackPreset = BackpackPreset.Custom;
-                else ApplyBackpackPreset(v);
-            });
-            if (parsed) Normalize();
-            return parsed;
-        }
-
-        bool isFaunaProperty = false;
-        bool isStackProperty = false;
-        bool isBackpackProperty = false;
-        bool applied = code switch
-        {
-            nameof(EnableFaunaRebalance) => MarkGroup(ConfigValueParser.TryBool(raw, v => EnableFaunaRebalance = v), ref isFaunaProperty),
-            nameof(SmallPreyHealthMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => SmallPreyHealthMultiplier = v), ref isFaunaProperty),
-            nameof(MediumLargePreyHealthMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => MediumLargePreyHealthMultiplier = v), ref isFaunaProperty),
-            nameof(PredatorHealthMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => PredatorHealthMultiplier = v), ref isFaunaProperty),
-            nameof(MeatDropMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => MeatDropMultiplier = v), ref isFaunaProperty),
-            nameof(FatDropMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => FatDropMultiplier = v), ref isFaunaProperty),
-            nameof(HideDropMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => HideDropMultiplier = v), ref isFaunaProperty),
-            nameof(ByproductDropMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => ByproductDropMultiplier = v), ref isFaunaProperty),
-            nameof(ScaleDomesticatedHealth) => MarkGroup(ConfigValueParser.TryBool(raw, v => ScaleDomesticatedHealth = v), ref isFaunaProperty),
-            nameof(ScaleDomesticatedDrops) => MarkGroup(ConfigValueParser.TryBool(raw, v => ScaleDomesticatedDrops = v), ref isFaunaProperty),
-            nameof(IncludeAquaticFauna) => MarkGroup(ConfigValueParser.TryBool(raw, v => IncludeAquaticFauna = v), ref isFaunaProperty),
-            nameof(EnableInventoryManagement) => ConfigValueParser.TryBool(raw, v => EnableInventoryManagement = v),
-            nameof(EnableStoreNearby) => ConfigValueParser.TryBool(raw, v => EnableStoreNearby = v),
-            nameof(StoreNearbyRadius) => ConfigValueParser.TryInt(raw, v => StoreNearbyRadius = v),
-            nameof(RequireLandClaimPermission) => ConfigValueParser.TryBool(raw, v => RequireLandClaimPermission = v),
-            nameof(AllowSortingRuinedContainers) => ConfigValueParser.TryBool(raw, v => AllowSortingRuinedContainers = v),
-            nameof(EnableBloomeryCalculator) => ConfigValueParser.TryBool(raw, v => EnableBloomeryCalculator = v),
-            nameof(BloomeryCapacityMultiplier) => ConfigValueParser.TryInt(raw, v => BloomeryCapacityMultiplier = v),
-            nameof(BloomeryMixedFuelEnabled) => ConfigValueParser.TryBool(raw, v => BloomeryMixedFuelEnabled = v),
-            nameof(BloomeryAllowMenuWhileBurning) => ConfigValueParser.TryBool(raw, v => BloomeryAllowMenuWhileBurning = v),
-            nameof(BloomeryAllowEarlyExtinguish) => ConfigValueParser.TryBool(raw, v => BloomeryAllowEarlyExtinguish = v),
-            nameof(BloomeryFastIgnition) => ConfigValueParser.TryBool(raw, v => BloomeryFastIgnition = v),
-            nameof(AllowHotbarRefill) => ConfigValueParser.TryBool(raw, v => AllowHotbarRefill = v),
-            nameof(AllowProjectileTracker) => ConfigValueParser.TryBool(raw, v => AllowProjectileTracker = v),
-            nameof(AllowHandbookNearbyCrafting) => ConfigValueParser.TryBool(raw, v => AllowHandbookNearbyCrafting = v),
-            nameof(EnableAutoLoot) => ConfigValueParser.TryBool(raw, v => EnableAutoLoot = v),
-            nameof(AutoLootRequireSneak) => ConfigValueParser.TryBool(raw, v => AutoLootRequireSneak = v),
-            nameof(AutoLootSkipPlayerCorpses) => ConfigValueParser.TryBool(raw, v => AutoLootSkipPlayerCorpses = v),
-            nameof(AutoLootMaxDistance) => ConfigValueParser.TryInt(raw, v => AutoLootMaxDistance = v),
-            nameof(EnableLootProfile) => ConfigValueParser.TryBool(raw, v => EnableLootProfile = v),
-            nameof(LootProfileId) => ConfigValueParser.TryString(raw, v => LootProfileId = v),
-            nameof(EnableStackSizeModifier) => MarkGroup(ConfigValueParser.TryBool(raw, v => EnableStackSizeModifier = v), ref isStackProperty),
-            nameof(GlobalStackMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => GlobalStackMultiplier = v), ref isStackProperty),
-            nameof(BuildingBlocksStackMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => BuildingBlocksStackMultiplier = v), ref isStackProperty),
-            nameof(ResourcesStackMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => ResourcesStackMultiplier = v), ref isStackProperty),
-            nameof(FoodStackMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => FoodStackMultiplier = v), ref isStackProperty),
-            nameof(MiscStackMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => MiscStackMultiplier = v), ref isStackProperty),
-            nameof(AllowUnstackableContainersAndFurniture) => MarkGroup(ConfigValueParser.TryBool(raw, v => AllowUnstackableContainersAndFurniture = v), ref isStackProperty),
-            nameof(EmptyContainersMaxStack) => MarkGroup(ConfigValueParser.TryInt(raw, v => EmptyContainersMaxStack = v), ref isStackProperty),
-            nameof(FurnitureUtilityMaxStack) => MarkGroup(ConfigValueParser.TryInt(raw, v => FurnitureUtilityMaxStack = v), ref isStackProperty),
-            nameof(ClothingMaxStack) => MarkGroup(ConfigValueParser.TryInt(raw, v => ClothingMaxStack = v), ref isStackProperty),
-            nameof(MaxStackSizeCap) => MarkGroup(ConfigValueParser.TryInt(raw, v => MaxStackSizeCap = v), ref isStackProperty),
-            nameof(EnableBackpackExpansion) => MarkGroup(ConfigValueParser.TryBool(raw, v => EnableBackpackExpansion = v), ref isBackpackProperty),
-            nameof(GlobalBackpackMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => GlobalBackpackMultiplier = v), ref isBackpackProperty),
-            nameof(StandardBackpacksMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => StandardBackpacksMultiplier = v), ref isBackpackProperty),
-            nameof(SpecializedBagsMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => SpecializedBagsMultiplier = v), ref isBackpackProperty),
-            nameof(SaddlebagsMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => SaddlebagsMultiplier = v), ref isBackpackProperty),
-            nameof(ModdedBackpacksMultiplier) => MarkGroup(ConfigValueParser.TryDouble(raw, v => ModdedBackpacksMultiplier = v), ref isBackpackProperty),
-            nameof(MaxBackpackSlotsCap) => MarkGroup(ConfigValueParser.TryInt(raw, v => MaxBackpackSlotsCap = v), ref isBackpackProperty),
-            _ => false
-        };
-
-        if (applied)
-        {
-            Normalize();
-            if (isFaunaProperty)
-            {
-                FaunaPreset = DetectMatchingPreset();
-            }
-            if (isStackProperty)
-            {
-                StackSizePreset = DetectMatchingStackPreset();
-            }
-            if (isBackpackProperty)
-            {
-                BackpackPreset = DetectMatchingBackpackPreset();
-            }
-        }
-
-        return applied;
     }
 
     private bool MatchesFaunaValues(SeraphQoLServerConfig other) =>
@@ -723,12 +547,6 @@ public sealed class SeraphQoLServerConfig
         && MaxBackpackSlotsCap == other.MaxBackpackSlotsCap;
 
     private static bool ApproxEqual(double a, double b) => Math.Abs(a - b) < 0.001;
-
-    private static bool MarkGroup(bool result, ref bool groupFlag)
-    {
-        groupFlag = result;
-        return result;
-    }
 
     private static double ClampMultiplier(double value) =>
         double.IsNaN(value) || double.IsInfinity(value)

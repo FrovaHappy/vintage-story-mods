@@ -517,16 +517,3 @@ public sealed class AutoLootCompletedPacket
     [ProtoMember(2)] public List<AutoLootedItemPacket> Items { get; set; } = new();
     [ProtoMember(3)] public bool HasLeftovers { get; set; }
 }
-
-
-[ProtoContract]
-public sealed class SettingsCommitRequest
-{
-    [ProtoMember(1)] public string Reason { get; set; } = string.Empty;
-}
-
-[ProtoContract]
-public sealed class ServerSettingsPreviewPacket
-{
-    [ProtoMember(1)] public string Json { get; set; } = string.Empty;
-}

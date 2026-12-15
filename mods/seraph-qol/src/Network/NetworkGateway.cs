@@ -39,9 +39,7 @@ public sealed class NetworkGateway
             .RegisterMessageType<HandbookScanResultPacket>()
             .RegisterMessageType<HandbookFillGridPacket>()
             .RegisterMessageType<HandbookFillResultPacket>()
-            .RegisterMessageType<AutoLootCompletedPacket>()
-            .RegisterMessageType<SettingsCommitRequest>()
-            .RegisterMessageType<ServerSettingsPreviewPacket>();
+            .RegisterMessageType<AutoLootCompletedPacket>();
     }
 
     public IClientNetworkChannel RegisterClient(ICoreClientAPI api)
@@ -70,8 +68,6 @@ public sealed class NetworkGateway
             .RegisterMessageType<HandbookScanResultPacket>()
             .RegisterMessageType<HandbookFillGridPacket>()
             .RegisterMessageType<HandbookFillResultPacket>()
-            .RegisterMessageType<AutoLootCompletedPacket>()
-            .RegisterMessageType<SettingsCommitRequest>()
-            .RegisterMessageType<ServerSettingsPreviewPacket>();
+            .RegisterMessageType<AutoLootCompletedPacket>();
     }
 }

@@ -46,7 +46,7 @@ Campos mínimos requeridos y buenas prácticas:
 - `authors` y `contributors`: atribución explícita de autoría e inspiraciones/referencias.
 - `description`: una sola frase en inglés, precisa y de máximo 150 caracteres, para el listado del Gestor de Mods.
 - `iconPath`: `"modicon.png"` (junto al archivo `modicon.png` copiado a la raíz del `.zip` compilado).
-- `dependencies`: incluir `"game": "1.22.0"` y `"survival": "1.22.0"` (si aplica). Las mods de este monorepo ya no dependen de `seraphui`; `modules/ui` se compila en cada proyecto.
+- `dependencies`: incluir `"game": "1.22.0"` y `"survival": "1.22.0"` (si aplica). Los mods de este monorepo ya no dependen de `seraphui`, `ConfigLib` ni `seraphsettinglib`; `modules/ui`, `modules/utils` y `modules/setting` se compilan dentro de cada proyecto (el módulo de settings selecciona en runtime la copia más reciente como host). La única dependencia de mod externa es `vsimgui` (≥1.2.7, solo cliente), que renderiza el diálogo de settings; debe declararse en `modinfo.json` y en los metadatos de publicación.
 
 ### 2.2. `publisher/metadata.md` (Datos de ficha en ModDB)
 Todo mod debe tener completos y revisados los siguientes campos antes de publicar:
@@ -55,7 +55,7 @@ Todo mod debe tener completos y revisados los siguientes campos antes de publica
 - **Side** (`Client` / `Server` / `Universal`) & **Supported Game Versions**
 - **Category & Tags** (máx. 5–8 tags relevantes, p. ej. `QoL`, `Inventory`, `UI`, `Economy`, `Library`)
 - **Dependencies & Compatibility** (incluyendo enlaces reales a ModDB en reemplazo de placeholders como `#SERAPH_UI_MODDB_URL`)
-- **Configuration Channels** (`ModConfig/<modid>.json` / `ModConfig/<modid>-server.json` + **ConfigLib**; sin comandos personalizados de chat)
+- **Configuration Channels** (`ModConfig/<modid>.json` / `ModConfig/<modid>-server.json` + diálogo propio de settings compartido con `Ctrl+Alt+O`; capas de mundo en `SaveGame.StoreData`; sin comandos personalizados de chat)
 - **Media & Assets Status** (`modicon.png`, `icon.jpg`, `cover.jpg`, `screenshots/`)
 - **Release Checklist & Changelog**
 
@@ -73,14 +73,14 @@ Todo mod debe tener completos y revisados los siguientes campos antes de publica
 3. **Template HTML de ModDB (`publisher/description.html`)**:
    - Usar **100% CSS inline** compatible con TinyMCE (`mods.vintagestory.at` -> *Source code `<>`*); evitar `<style>`, `<script>` o clases externas.
    - Mantener idioma **inglés** en el HTML público de ModDB, con la paleta retro de Vintage Story (`#4a3b2c`, `#31261c`, `#534231`, bordes biselados).
-   - No documentar comandos o atajos inexistentes o retirados; mantener sincronía exacta con `assets/<modid>/lang/*.json` y `configlib-patches.json`.
+   - No documentar comandos o atajos inexistentes o retirados; mantener sincronía exacta con `assets/<modid>/lang/*.json` y los descriptores `SettingDescriptor` del proveedor del mod.
 3. **Capturas de pantalla (`publisher/screenshots/`)**:
    - Formato 16:9 (`1920x1080` o `1376x768`), PNG o JPG de alta calidad, sin overlay de FPS/debug (`F3`) ni marcas de agua.
    - Nombres descriptivos en kebab-case (`01-trade-window.png`, `02-alloy-calculator.png`).
-4. **Configuración limpia (ConfigLib + `.json`)**:
-   - Persistir preferencias en `ModConfig/<modid>.json` (y `<modid>-server.json` si hay reglas autoritativas de servidor).
-   - Proveer `configlib-patches.json` con traducciones completas en los 4 idiomas del monorepo (`en`, `es-es`, `es-419`, `ru`).
-   - No implementar comandos personalizados de chat (usar atajos reconfigurables en Controles del juego y ConfigLib / `.json`).
+4. **Configuración limpia (módulo compartido de settings + `.json`)**:
+   - Persistir preferencias en `ModConfig/<modid>.json` (y `<modid>-server.json` si hay reglas autoritativas de servidor), más overrides de partida en `SaveGame.StoreData` y ajustes aislados de cliente MP gestionados por la librería.
+   - Declarar un `ISettingsProvider` con descriptores, rangos, defaults, presets y claves de localización completas en los 4 idiomas (`en`, `es-es`, `es-419`, `ru`).
+   - No implementar comandos personalizados de chat (usar el diálogo propio con `Ctrl+Alt+O` y archivos `.json`).
 5. **Empaquetado y prueba aislada**:
    - Compilar en `Release` y verificar el contenido del `.zip` con `scripts/package-mods.ps1` (incluyendo prueba aislada con `-IsolateMods` antes de publicar una nueva versión).
 
@@ -90,16 +90,16 @@ Aplica a **todos** los `publisher/description.html` del monorepo (la ficha públ
 
 1. **Contenedor único:** todo el HTML es auto-contenido en un solo `<div>` exterior con `width:100%`, 100% CSS inline compatible con TinyMCE; sin `<style>`, `<script>`, clases externas ni flexbox (las grillas son `<table>`).
 2. **Paleta marrón de Vintage Story:** fondo `#4a3b2c`, paneles `#31261c`, chips `#534231`, bordes biselados claro `#78634c`/oscuro `#241c14` (interiores `#1e1711`/`#695641`), acento ámbar `#e8a835`, subtítulos `#ffd57e` y texto secundario `#dfd6cb`.
-3. **Encabezado fijo:** chips superiores (sección, `Side`, versión de VS, `ConfigLib & JSON`, idiomas), título 24px con el `modid` en `<code>`, panel de introducción de una frase y aviso ámbar de *Early development* con borde izquierdo ámbar.
+3. **Encabezado fijo:** chips superiores (sección, `Side`, versión de VS, `Settings & JSON`, idiomas), título 24px con el `modid` en `<code>`, panel de introducción de una frase y aviso ámbar de *Early development* con borde izquierdo ámbar.
 4. **Descripciones cortas pero precisas:** cada módulo muestra una frase corta visible y el resto va en un spoiler nativo `Details`. Se recorta la prosa, nunca el dato: nombres de presets, números, rangos, defaults, teclas y nombres de archivos/claves se conservan visibles o dentro del spoiler.
 5. **What's New (máximo 4 cards):** grilla de 2 columnas en `<table>` con borde superior ámbar y máximo **4** cards con las últimas adiciones/novedades interesantes. Es una lista *rolling*: al entrar una novedad, sale la más antigua; nunca hay más de cuatro. Las cards corresponden exactamente a los módulos marcados `NEW` en la lista de módulos.
 6. **Módulos agrupados por categoría:** tabla `Module | What it does` con filas de categoría en mayúsculas. Seraph QoL usa sus 5 categorías fijas (*Inventory & Storage*, *Crafting & Tools*, *Exploration & HUD*, *Creatures & Loot*, *Feedback*); cada mod define las suyas coherentes y las mantiene estables.
 7. **Insignias:** los módulos nuevos llevan insignia `NEW` (ámbar `#e8a835`), fondo `#3a2d20` y borde izquierdo ámbar de 4px — solo mientras figuren en *What's New*. Los módulos controlados por el servidor llevan insignia `SERVER` (azul `#2d4252`/`#cfe6f5`); no se usa en mods de config universal compartida.
 8. **Hotkeys y archivos como chips/código:** los atajos se muestran como chips biselados en la tabla *Default Hotkeys* (verificados contra el registro de hotkeys del código, con su tecla real por defecto); nombres de archivo, claves y teclas sueltas van en `<code>`.
-9. **Configuration Files:** panel con las rutas `ModConfig/*.json` reales de cada mod y la nota de edición vía ConfigLib o el JSON directo.
+9. **Configuration Files:** panel con las rutas `ModConfig/*.json` reales de cada mod y la nota de edición vía el diálogo propio (`Ctrl+Alt+O`) o el JSON directo.
 10. **Known Bugs contraído:** la sección se omite si no hay bugs conocidos (no listar «ninguno»). Si hay bugs, cada uno es un `<details>` **cerrado por defecto** (nunca una lista expandida) con la descripción y el *workaround* dentro, en lenguaje ámbar.
 11. **Credits & Inspirations:** solo con créditos reales del mod; enlaces tipo botón biselado con `target="_blank"` y `rel="noopener noreferrer"`. El pie siempre lleva `Author: FrovaHappy`, `AI-Assisted` y `Made in Argentina`.
-12. **Idioma:** inglés en el HTML público; sincronía exacta con `lang/*.json`, `configlib-patches.json` y las clases `*Config` (ningún atajo, preset o default inexistente o retirado).
+12. **Idioma:** inglés en el HTML público; sincronía exacta con `lang/*.json`, el schema del proveedor y las clases `*Config` (ningún atajo, preset o default inexistente o retirado).
 13. **Al cerrar una feature visible:** entran la card y la insignia `NEW` (sacando la card/insignia más antigua si ya hay 4), se actualiza la frase corta y los `Details` del módulo, y se revisa que hotkeys/config sigan coincidiendo con el código.
 
 ---

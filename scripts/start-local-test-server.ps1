@@ -6,7 +6,7 @@
   Copia los paquetes de dist\ (o los compila antes con -Build) a una carpeta de datos
   aislada, siembra serverconfig.json + politica de SeraphQoL si faltan y arranca
   VintagestoryServer.exe con --dataPath=<aislado> --port=<puerto>.
-  Por defecto exige ConfigLib y VSImGui en los mods del usuario (dependencias de ambos mods).
+  Los mods del repo ya no requieren dependencias runtime de configuracion; se copian solo los paquetes de dist.
 
 .EXAMPLE
   pwsh -File scripts/start-local-test-server.ps1 -Build -Visible -Wait
@@ -118,13 +118,6 @@ if ($existingListener) {
     exit 0
 }
 
-$configLib = Get-ChildItem $userMods -Filter 'configlib_*.zip' -ErrorAction SilentlyContinue |
-    Sort-Object LastWriteTime -Descending | Select-Object -First 1
-$vsImgui = Get-ChildItem $userMods -Filter 'vsimgui_*.zip' -ErrorAction SilentlyContinue |
-    Sort-Object LastWriteTime -Descending | Select-Object -First 1
-if ($null -eq $configLib -or $null -eq $vsImgui) {
-    throw "Faltan configlib_*.zip o vsimgui_*.zip en $userMods."
-}
 
 if ($Build) {
     $packageScript = Join-Path $PSScriptRoot 'package-mods.ps1'
@@ -159,8 +152,6 @@ foreach ($modId in $ownModIds) {
         Remove-Item $targetZip -Force
     }
 }
-Copy-Item $configLib.FullName (Join-Path $modsDir $configLib.Name) -Force
-Copy-Item $vsImgui.FullName (Join-Path $modsDir $vsImgui.Name) -Force
 
 $serverConfigPath = Join-Path $DataPath 'serverconfig.json'
 if (-not (Test-Path $serverConfigPath)) {
@@ -172,7 +163,7 @@ if (-not (Test-Path $serverConfigPath)) {
     $serverConfig = Get-Content $serverConfigPath -Raw | ConvertFrom-Json
     $serverConfig.ServerName = 'SeraphQoL Local Test'
     $serverConfig.ServerDescription = 'Servidor local para probar cambios de politica en vivo'
-    $serverConfig.WelcomeMessage = 'Servidor local SeraphQoL. Eres admin: abre ConfigLib para probar cambios.'
+    $serverConfig.WelcomeMessage = 'Servidor local SeraphQoL. Eres admin: abre la configuracion con Ctrl+Alt+O para probar cambios.'
     $serverConfig.Port = $Port
     $serverConfig.Password = $null
     $serverConfig.Upnp = $false
@@ -285,7 +276,7 @@ pause >nul
     Write-Host "  Consola:  ventana 'SeraphQoL Local Test Server'"
     Write-Host "  Cliente:  127.0.0.1:$Port"
     Write-Host "  Rol:      admin por defecto, sin contraseña (solo para pruebas locales)"
-    Write-Host "  Mods:     $($normalizedMods -join ', ') + ConfigLib + vsimgui"
+    Write-Host "  Mods:     $($normalizedMods -join ', ')"
     if ($Wait) {
         Write-Host "Esperando a que el servidor este listo (max $TimeoutSec s)..."
         Wait-ServerReady
@@ -315,7 +306,7 @@ Write-Host "  Consola:  $stdout"
 Write-Host "  Cliente:  127.0.0.1:$Port"
 if ($ip) { Write-Host "  LAN:      ${ip}:$Port" }
 Write-Host "  Rol:      admin por defecto, sin contraseña (solo para pruebas locales)"
-Write-Host "  Mods:     $($normalizedMods -join ', ') + ConfigLib + vsimgui"
+Write-Host "  Mods:     $($normalizedMods -join ', ')"
 if ($Wait) {
     Write-Host "Esperando a que el servidor este listo (max $TimeoutSec s)..."
     Wait-ServerReady -Process $process

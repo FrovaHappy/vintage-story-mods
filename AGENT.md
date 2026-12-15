@@ -6,13 +6,14 @@ Flujo y reglas obligatorias para mods en este monorepo (`VintageStoryMods.sln`).
 
 - **Stack**: C# `.NET 10.0` (`Nullable` on) sobre la API de Vintage Story (`VintagestoryAPI`, `VSEssentials`, `VSSurvivalMod`, `0Harmony`, `protobuf-net`, `Newtonsoft.Json`, `cairo-sharp`).
 - **Código en inglés**: identificadores, claves JSON/config y changelogs, siempre.
-- **Mods** (i18n: `en`, `es-es`, `es-419`, `ru`; todos con ConfigLib):
+- **Mods** (i18n: `en`, `es-es`, `es-419`, `ru`; módulo compartido de settings integrado por fuente):
   - `mods/comerciantes` (`tradersoverhaul`): economía, sync cliente/servidor, parches Harmony.
   - `mods/seraph-qol` (`seraphqol`): suite de calidad de vida.
-- **`modules/`** (`ui`, `utils`): código compartido, incluido por fuente con `<Compile Include>` + `<Link>`; nunca `ProjectReference` ni DLL.
+- **modules/setting**: módulo de settings compartido por fuente (`Setting.props`, motor de settings, persistencia SP/MP, red/permisos, diálogo propio y textos genéricos). Cada mod lo compila dentro de su ensamblado y un hub en runtime elige como host único la copia con la versión de implementación más reciente (desempate por versión de mod); no existe mod-librería separada: la única dependencia externa es el mod de cliente `vsimgui` (≥1.2.7), que renderiza el diálogo de settings (`GuiDialogSettingsImGui`, estilo vanilla VS).
+- **`modules/`** (`ui`, `utils`, `setting`): código compartido, incluido por fuente con `<Compile Include>` + `<Link>`; nunca `ProjectReference` ni DLL ni dependencia de mod. Excepción: `modules/setting` referencia `VSImGui`/`ImGui.NET` (`Private=false`, desde `modules/setting/libs/`) suministradas en runtime por el mod `vsimgui`; no se empaquetan en los zips.
 - **`seraphui` legado**: si sigue instalado, cada mod emite un warning de consola indicando que ya no es requerido y debe eliminarse. No borrar nada automáticamente.
-- **Tests (xUnit)**: `tests/{SystemUI,Utils,Comerciantes,SeraphQoL}.Tests`.
-- **Config**: solo archivos `.json` en `ModConfig/` (`LoadModConfig`/`StoreModConfig`) + `assets/<modid>/config/configlib-patches.json`. Sin comandos de chat ni overrides `/worldconfig`. Toda opción vive en su clase `*Config`; si es editable en UI, tiene handler en `ApplySetting`.
+- **Tests (xUnit)**: `tests/{SystemUI,Utils,Setting,Comerciantes,SeraphQoL}.Tests`.
+- **Config**: archivos `.json` en `ModConfig/` (`<modid>.json` cliente / `<modid>-server.json` servidor) y capas de mundo en `SaveGame.StoreData` mediante `modules/setting`. Sin comandos de chat ni overrides `/worldconfig`. Toda opción vive en su clase `*Config`, expuesta con `SettingDescriptor` dentro de un `ISettingsProvider`; el diálogo se abre con `Ctrl+Alt+O`.
 - **Publicación**: `mods/<mod>/publisher/` (`description.html`, `metadata.md`, `images/`, `screenshots/`, `moddb.json` con `gameVersions`) según [`docs/mod-publisher-guide.md`](docs/mod-publisher-guide.md). El `.csproj` enlaza `publisher\images\modicon.png` como `<Link>modicon.png</Link>` y `modinfo.json` declara `"iconPath": "modicon.png"`. La subida a ModDB se automatiza con `scripts/publish-moddb.mjs` y el workflow manual `Publish to ModDB` (requiere el secret `VSMODDB_COOKIE`). El desplegable de tags se mantiene con `scripts/update-publish-options.mjs` y el workflow `Refresh ModDB publish options`.
 - **Verificación**:
   - `dotnet test VintageStoryMods.sln --no-restore -m:1`
@@ -61,7 +62,7 @@ Decisiones técnicas y bloqueos.
 
 ## 3. Arquitectura
 
-- **Dominio aislado**: la lógica vive junto a su estado en objetos de dominio (`PriceCalculator`, `InventorySortPlanner`, `AlloyCalculatorLogic`, etc.), no en `ModSystem`, `GuiDialog` ni parches Harmony. Estos solo orquestan (ciclo de vida, eventos, red, ConfigLib) y delegan de inmediato.
+- **Dominio aislado**: la lógica vive junto a su estado en objetos de dominio (`PriceCalculator`, `InventorySortPlanner`, `AlloyCalculatorLogic`, etc.), no en `ModSystem`, `GuiDialog` ni parches Harmony. Estos solo orquestan (ciclo de vida, eventos, red, settings) y delegan de inmediato.
 - **Sin motor en el núcleo**: el dominio no depende de `ICoreAPI`/`ICoreServerAPI`/`ICoreClientAPI`, `GuiComposer` ni Harmony; recibe modelos puros o abstracciones pequeñas (`ISharedStateReader`, `ITraderClientGateway`) y dependencias inyectadas por constructor, para testear sin disco, red ni `Lang.CurrentLocale`.
 - **Extensión por datos**: preferir JSON en `assets/<modid>/config/`, tablas y composición antes que cadenas de `if/else`/`switch`.
 - **Subclases y dobles de prueba** (`UiDialogBase`, `TestItem`, etc.) respetan el contrato del tipo base.
@@ -77,7 +78,7 @@ Decisiones técnicas y bloqueos.
 Todo cambio en reglas de negocio, cálculos, config, contratos de red o localización sigue **Red → Green → Refactor**: prueba primero en `tests/<Mod>.Tests` (si la clase no es testeable sin el juego, extraer antes la frontera limpia), implementación mínima, limpieza con todo en verde.
 
 - Los tests no dependen del juego en ejecución: usar stubs (`TestItem`, `TestBlock` en `TestHelpers.cs`) y evitar Cairo/servidores reales.
-- Todo texto para el jugador existe en `en.json`, `es-es.json`, `es-419.json` y `ru.json` y pasa `LocalizationTests` (mismas claves, valores no vacíos, mismos marcadores `{0}`..`{n}`, coherencia con `configlib-patches.json`).
+- Todo texto para el jugador existe en `en.json`, `es-es.json`, `es-419.json` y `ru.json` y pasa `LocalizationTests` (mismas claves, valores no vacíos, mismos marcadores `{0}`..`{n}`, coherencia schema↔claves de localización de proveedores).
 - Reportar tests o build como exitosos solo si se ejecutaron tras la última edición.
 
 ## 5. Seguridad y Rendimiento
@@ -102,7 +103,7 @@ Todo cambio en reglas de negocio, cálculos, config, contratos de red o localiza
 ## 6. Zero Dead Code
 
 - Sin código comentado, métodos/clases sin referencias, `using` innecesarios, parámetros o propiedades sin lector, `[ProtoMember]` sin consumidor ni ramas inalcanzables.
-- Toda clave `lang` y entrada de `configlib-patches.json` tiene uso activo. Al retirar una feature se eliminan también sus archivos, claves, config, docs y pruebas.
+- Toda clave `lang` y descriptor de schema tiene uso activo. Al retirar una feature se eliminan también sus archivos, claves, config, docs y pruebas.
 - Resolver las advertencias (`CS0168`, `CS0169`, `CS0219`, `CS0414`, `IDE0051`, etc.); no silenciarlas con `#pragma warning disable`.
 
 ## 7. Changelog por Mod

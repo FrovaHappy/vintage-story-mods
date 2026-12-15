@@ -28,7 +28,7 @@ $clientSettingsPath = Join-Path $vsDataDir "clientsettings.json"
 $backupPath = Join-Path $vsDataDir "clientsettings.disabledMods.backup.json"
 $distDir = Join-Path $repoRoot "dist"
 $ownModIds = @("tradersoverhaul", "seraphqol", "systemui", "comerciantes")
-$isolationKeepActiveModIds = $ownModIds + @("configlib", "vsimgui")
+$isolationKeepActiveModIds = @("tradersoverhaul", "seraphqol", "systemui", "comerciantes", "vsimgui")
 $ownZipNames = @("tradersoverhaul.zip", "seraphqol.zip")
 $legacyZipNames = @("seraphui.zip", "systemui.zip", "comerciantes.zip")
 
@@ -232,7 +232,7 @@ function Invoke-IsolateMods {
     }
 
     $isolatedCount = ($installed | Where-Object { $isolationKeepActiveModIds -notcontains $_.ModId }).Count
-    Write-Host "Aislamiento activo: $isolatedCount mods de terceros desactivados temporalmente; habilitados solo tradersoverhaul, seraphqol, configlib y vsimgui (mas vanilla)." -ForegroundColor Green
+    Write-Host "Aislamiento activo: $isolatedCount mods de terceros desactivados temporalmente; habilitados solo tradersoverhaul, seraphqol y vsimgui (mas vanilla)." -ForegroundColor Green
 }
 
 function Invoke-CleanDist {
@@ -307,7 +307,7 @@ function Show-CliMenu {
         $items = @(
             @{ Kind = "Toggle"; Key = "Build";     Label = "Compilar solucion y empaquetar en dist\";                    Value = $optBuild },
             @{ Kind = "Toggle"; Key = "Deploy";    Label = "Desplegar .zip en VintagestoryData\Mods";                   Value = $optDeploy },
-            @{ Kind = "Toggle"; Key = "Isolate";   Label = "Aislar mods (desactivar terceros, mantener ConfigLib/ImGui)"; Value = $optIsolate },
+            @{ Kind = "Toggle"; Key = "Isolate";   Label = "Aislar mods (desactivar terceros, mantener VSImGui)"; Value = $optIsolate },
             @{ Kind = "Action"; Key = "Apply";     Label = "Ejecutar configuracion seleccionada" },
             @{ Kind = "Toggle"; Key = "CleanDist"; Label = "Tambien limpiar dist\ al eliminar mods";                    Value = $optCleanDist },
             @{ Kind = "Action"; Key = "Remove";    Label = "Eliminar mods compilados de VintagestoryData\Mods" },

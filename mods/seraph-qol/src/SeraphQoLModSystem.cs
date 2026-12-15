@@ -2,7 +2,7 @@ using System.Reflection;
 using HarmonyLib;
 using Modules.Utils;
 using Modules.Utils.Compatibility;
-using Modules.Utils.Config;
+using Modules.Setting;
 using Newtonsoft.Json.Linq;
 using SeraphQoL.Alloy;
 using SeraphQoL.Bloomery;
@@ -37,7 +37,7 @@ using Vintagestory.GameContent;
 namespace SeraphQoL;
 
 /// <summary>
-/// ModSystem principal de Seraph QoL. Orquesta ciclo de vida, configuracion dual (.json / ConfigLib),
+/// ModSystem principal de Seraph QoL. Orquesta ciclo de vida, configuracion dual (.json / modulo compartido de settings),
 /// Fauna QoL, red ProtoBuf e interfaz de inventario.
 /// </summary>
 public sealed class SeraphQoLModSystem : ModSystem
@@ -56,7 +56,10 @@ public sealed class SeraphQoLModSystem : ModSystem
     private IClientNetworkChannel? _clientChannel;
     private readonly SharedStateRegistry _sharedState = new();
     private readonly NetworkGateway _networkGateway = new();
-    private SettingsService? _settingsService;
+    private SettingModuleRuntime? _settingsSystem;
+    private uint _policyVersion;
+    private Action? _onClientLevelFinalize;
+    private Action<SettingCommittedEventArgs>? _onSettingsCommitted;
     private PolicyApplyPipeline? _serverPipeline;
     private PolicyApplyPipeline? _clientPipeline;
     private PolicyStore? _policyStore;
@@ -100,10 +103,7 @@ public sealed class SeraphQoLModSystem : ModSystem
     private int _clientTickCounter;
     private bool _clientConfigUiDirty;
     private long _lastClientConfigChangeMs;
-    private bool _configLibSeeded;
-    private bool _seedingConfigLib;
-    private bool _applyingConfigLibPreview;
-    private long _settingsCommitCallbackId;
+    private const string ModId = "seraphqol";
 
     public SeraphQoLClientConfig ClientConfig { get; private set; } = new();
     public SeraphQoLServerConfig ServerConfig { get; private set; } = new();
@@ -132,6 +132,11 @@ public sealed class SeraphQoLModSystem : ModSystem
     {
         _isClient = api.Side == EnumAppSide.Client;
         LegacyModGuard.WarnIfLegacySeraphUiInstalled(api, "SeraphQoL");
+        _settingsSystem = api.ModLoader.GetModSystem<SeraphQoLSettingsSystem>()?.Runtime;
+        _settingsSystem?.RegisterProvider(new SeraphQoLSettingsProvider());
+        _onSettingsCommitted = OnSettingsCommitted;
+        SettingsEvents.Committed += _onSettingsCommitted;
+
         if (_isClient)
         {
             ClientConfig = api.LoadModConfig<SeraphQoLClientConfig>(ClientConfigFile) ?? new SeraphQoLClientConfig();
@@ -148,18 +153,8 @@ public sealed class SeraphQoLModSystem : ModSystem
         {
             SeraphQoLServerConfig? loadedServerConfig = api.LoadModConfig<SeraphQoLServerConfig>(ServerConfigFile);
             ServerConfig = loadedServerConfig ?? new SeraphQoLServerConfig();
-            if (loadedServerConfig == null)
-            {
-                MigrateLegacyCombinedConfig(api, ServerConfig);
-            }
             ServerConfig.Normalize();
-            _settingsService = new SettingsService(
-                ServerConfig,
-                config => api.StoreModConfig(config, ServerConfigFile),
-                initialVersion: 1);
-            _settingsService.Persist();
             _serverPipeline = new PolicyApplyPipeline([_faunaService, _stackSizeService, _backpackService]);
-            _sharedState.Publish(_settingsService.CurrentPolicy);
             _lootProfileService = new LootProfileService();
             SeraphQoLCommonPatches.ServerInstance = this;
         }
@@ -175,15 +170,11 @@ public sealed class SeraphQoLModSystem : ModSystem
         else
         {
             _autoLootBlockedByThirdParty = api.ModLoader.IsModEnabled("autolootreforged");
-            _settingsService?.SetAutoLootBlocked(_autoLootBlockedByThirdParty);
             if (_autoLootBlockedByThirdParty && ServerConfig.EnableAutoLoot)
             {
                 api.Logger.Warning("[SeraphQoL] AutoLoot disabled: 'autolootreforged' is enabled to avoid double looting.");
             }
-            if (_settingsService != null)
-            {
-                _sharedState.Publish(_settingsService.CurrentPolicy);
-            }
+            _sharedState.Publish(BuildServerPolicy());
         }
 
         string sideId = _isClient ? $"{HarmonyId}.client" : $"{HarmonyId}.server";
@@ -224,9 +215,18 @@ public sealed class SeraphQoLModSystem : ModSystem
         }
     }
 
+    private void EnsureSettingsSystem()
+    {
+        if (_settingsSystem != null) return;
+        _settingsSystem = _sapi?.ModLoader.GetModSystem<SeraphQoLSettingsSystem>()?.Runtime
+            ?? _capi?.ModLoader.GetModSystem<SeraphQoLSettingsSystem>()?.Runtime;
+        _settingsSystem?.RegisterProvider(new SeraphQoLSettingsProvider());
+    }
+
     public override void StartServerSide(ICoreServerAPI api)
     {
         _sapi = api;
+        EnsureSettingsSystem();
         _playerStateService = new PlayerStateService(LockedSlots);
         _inventoryExecutor = new ServerInventoryExecutor(LockedSlots);
         _autoLootService = new ServerAutoLootService(LockedSlots);
@@ -245,23 +245,12 @@ public sealed class SeraphQoLModSystem : ModSystem
             .SetMessageHandler<BloomeryClosePacket>(OnServerBloomeryClose)
             .SetMessageHandler<BloomeryExtinguishPacket>(OnServerBloomeryExtinguish)
             .SetMessageHandler<RequestHandbookScanPacket>(OnServerRequestHandbookScan)
-            .SetMessageHandler<HandbookFillGridPacket>(OnServerHandbookFillGrid)
-            .SetMessageHandler<SettingsCommitRequest>(OnServerSettingsCommitRequest);
-
-        if (_settingsService != null)
-        {
-            _settingsService.PolicyChanged += OnServerPolicyChanged;
-        }
+            .SetMessageHandler<HandbookFillGridPacket>(OnServerHandbookFillGrid);
 
         _projectileTrackerServer = new ProjectileTrackerServer(api, _serverChannel, () => _sharedState.Policy.Inventory);
         _projectileTrackerServer.Start();
 
-        api.Event.SaveGameLoaded += () =>
-        {
-            if (_settingsService == null) return;
-            _settingsService.ResetDraft();
-            _sharedState.Publish(_settingsService.CurrentPolicy);
-        };
+        api.Event.SaveGameLoaded += SyncConfigFromWorkspace;
         api.Event.PlayerJoin += OnServerPlayerJoin;
         api.Event.PlayerNowPlaying += OnServerPlayerNowPlaying;
         api.Event.PlayerDisconnect += player =>
@@ -281,13 +270,13 @@ public sealed class SeraphQoLModSystem : ModSystem
         };
         api.Event.OnEntitySpawn += entity => _faunaService.AdjustSpawnedEntity(entity, _sharedState.Policy.Fauna);
 
-        TrySeedConfigLib(api);
-        RegisterServerConfigLib(api);
+        SyncConfigFromWorkspace();
     }
 
     public override void StartClientSide(ICoreClientAPI api)
     {
         _capi = api;
+        EnsureSettingsSystem();
         _buttonsComposer = new InventoryButtonsComposer(api, this);
         _radialToolModeDialog = new GuiDialogRadialToolMode(api, this);
         _hotbarRefillMonitor = new HotbarRefillMonitor(api, this);
@@ -343,7 +332,6 @@ public sealed class SeraphQoLModSystem : ModSystem
         _clientChannel = _networkGateway.RegisterClient(api)
             .SetMessageHandler<ServerPolicySyncPacket>(OnClientServerPolicySync)
             .SetMessageHandler<PlayerStateSyncPacket>(OnClientPlayerStateSync)
-            .SetMessageHandler<ServerSettingsPreviewPacket>(OnClientServerSettingsPreview)
             .SetMessageHandler<RemeshContainersPacket>(OnClientRemeshContainers)
             .SetMessageHandler<ProjectileWaypointPacket>(OnClientProjectileWaypoint)
             .SetMessageHandler<AlloyScanResultPacket>(OnClientAlloyScanResult)
@@ -355,11 +343,13 @@ public sealed class SeraphQoLModSystem : ModSystem
             .SetMessageHandler<AutoLootCompletedPacket>(OnClientAutoLootCompleted);
         _sharedState.PolicyChanged += OnClientPolicyChanged;
 
-        api.Event.LevelFinalize += () =>
+        _onClientLevelFinalize = () =>
         {
+            SyncConfigFromWorkspace();
             _animalSexRenderer?.Initialize();
             _resourceParticlesService?.ApplyConfiguredParticles();
         };
+        api.Event.LevelFinalize += _onClientLevelFinalize;
         api.Event.PlayerEntitySpawn += _ =>
         {
             _hotbarRefillMonitor?.Reset();
@@ -407,31 +397,25 @@ public sealed class SeraphQoLModSystem : ModSystem
         }, 50);
 
         RegisterHotkeys(api);
-        RegisterConfigLib(api);
+        SyncConfigFromWorkspace();
     }
 
-    public void SaveClientConfig()
+    private bool SetSettingsValues(params (string Key, SettingRawValue Value)[] values)
     {
-        if (_capi == null) return;
-        _capi.StoreModConfig(ClientConfig, ClientConfigFile);
-    }
-
-    public void SaveServerConfig()
-    {
-        _settingsService?.Persist();
+        if (_settingsSystem == null) return false;
+        return _settingsSystem.SetValuesAndSave(ModId, values).Success;
     }
 
     public void CycleSortOrderFromClient(int step)
     {
         ClientConfig.CycleSortOrder(step);
-        SaveClientConfig();
+        SetSettingsValues((nameof(SeraphQoLClientConfig.SortOrder), SettingRawValue.From(ClientConfig.SortOrder.ToString())));
         RefreshSortButtonTooltips();
     }
 
     public void SetStackPerishablesFromClient(bool value)
     {
-        ClientConfig.StackPerishables = value;
-        SaveClientConfig();
+        SetSettingsValues((nameof(SeraphQoLClientConfig.StackPerishables), SettingRawValue.From(value)));
     }
 
     public void RequestSortFromClient(string inventoryId)
@@ -690,23 +674,7 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     private void OnServerPlayerJoin(IServerPlayer player)
     {
-        TrySeedConfigLib(_sapi);
         _playerStateService?.EnsurePlayer(player);
-    }
-
-    private void TrySeedConfigLib(ICoreAPI? api)
-    {
-        if (_configLibSeeded || api == null || _settingsService == null) return;
-
-        _seedingConfigLib = true;
-        try
-        {
-            _configLibSeeded = ConfigLibAdapter.SeedServerSettings(api, _settingsService.Config);
-        }
-        finally
-        {
-            _seedingConfigLib = false;
-        }
     }
 
     private void OnServerPlayerNowPlaying(IServerPlayer player)
@@ -929,7 +897,6 @@ public sealed class SeraphQoLModSystem : ModSystem
     {
         if (ClientConfig.LockedSlotsMigratedToServer) return;
 
-        ClientConfig.LockedSlotsMigratedToServer = true;
         if (_playerState.State.LockedSlots.Count == 0)
         {
             foreach (KeyValuePair<string, HashSet<int>> entry in ClientConfig.LockedSlots)
@@ -947,8 +914,9 @@ public sealed class SeraphQoLModSystem : ModSystem
             }
         }
 
-        ClientConfig.LockedSlots.Clear();
-        SaveClientConfig();
+        SetSettingsValues(
+            (nameof(SeraphQoLClientConfig.LockedSlots), SettingRawValue.From(new JObject())),
+            (nameof(SeraphQoLClientConfig.LockedSlotsMigratedToServer), SettingRawValue.From(true)));
     }
 
     private void OnClientRemeshContainers(RemeshContainersPacket packet)
@@ -1291,12 +1259,6 @@ public sealed class SeraphQoLModSystem : ModSystem
         });
     }
 
-    private void RegisterConfigLib(ICoreClientAPI api)
-    {
-        api.Event.RegisterEventBusListener(OnClientConfigLibSettingChanged, 0.5, "configlib:seraphqol:setting-changed");
-        api.Event.RegisterEventBusListener(OnClientConfigLibSaved, 0.5, "configlib:seraphqol:config-saved");
-    }
-
     private void ApplyItemActivityMasterSwitch(bool enabled)
     {
         if (enabled)
@@ -1318,78 +1280,6 @@ public sealed class SeraphQoLModSystem : ModSystem
             _itemActivityHistoryDialog?.Reset();
             _itemActivityHistoryDialog?.TryClose();
             ModDebug.Log("ItemActivity", "Master switch disabled: activity monitoring stopped.", echoToChat: false);
-        }
-    }
-
-    private void RegisterServerConfigLib(ICoreServerAPI api)
-    {
-        api.Event.RegisterEventBusListener(OnServerConfigLibSettingChanged, 0.5, "configlib:seraphqol:setting-changed");
-    }
-
-    private void OnClientConfigLibSettingChanged(string eventName, ref EnumHandling handling, IAttribute data)
-    {
-        if (_capi == null || _applyingConfigLibPreview
-            || !ConfigLibAdapter.TryReadSetting(data, out string? setting, out IAttribute? value)) return;
-
-        if (SettingsService.IsServerSettingKey(setting))
-        {
-            // Server settings travel through ConfigLib's own controlserver-checked sync.
-            return;
-        }
-
-        if (!ClientConfig.ApplySetting(setting, value)) return;
-
-        SaveClientConfig();
-        if (string.Equals(setting, nameof(SeraphQoLClientConfig.EnableDebugLogging), StringComparison.Ordinal))
-        {
-            ModDebug.Enabled = ClientConfig.EnableDebugLogging;
-        }
-        if (string.Equals(setting, nameof(SeraphQoLClientConfig.AlloySearchNearbyContainers), StringComparison.Ordinal)
-            || string.Equals(setting, nameof(SeraphQoLClientConfig.AlloySearchRadius), StringComparison.Ordinal))
-        {
-            _alloyDepositService?.ClearScanCache();
-        }
-        MarkClientConfigUiDirty();
-
-        if (string.Equals(setting, nameof(SeraphQoLClientConfig.ItemActivityNotifierEnabled), StringComparison.Ordinal))
-        {
-            ApplyItemActivityMasterSwitch(ClientConfig.ItemActivityNotifierEnabled);
-        }
-
-        if (string.Equals(setting, nameof(SeraphQoLClientConfig.EnableCompass), StringComparison.Ordinal)
-            || string.Equals(setting, nameof(SeraphQoLClientConfig.CompassVerticalOffset), StringComparison.Ordinal)
-            || string.Equals(setting, nameof(SeraphQoLClientConfig.CompassScale), StringComparison.Ordinal))
-        {
-            UpdateCompassLayout();
-        }
-    }
-    private void OnClientConfigLibSaved(string eventName, ref EnumHandling handling, IAttribute data)
-    {
-        if (_capi == null) return;
-
-        SeraphQoLClientConfig? loaded = ConfigLibAdapter.LoadClientConfig(_capi, ClientConfigFile);
-        if (loaded != null)
-        {
-            ClientConfig = loaded;
-            ApplyItemActivityMasterSwitch(ClientConfig.ItemActivityNotifierEnabled);
-            UpdateCompassLayout();
-        }
-        MarkClientConfigUiDirty();
-        _clientChannel?.SendPacket(new SettingsCommitRequest { Reason = "config-saved" });
-    }
-
-    private void OnClientServerSettingsPreview(ServerSettingsPreviewPacket packet)
-    {
-        if (_capi == null) return;
-
-        _applyingConfigLibPreview = true;
-        try
-        {
-            ConfigLibAdapter.ApplyServerPreview(_capi, packet.Json);
-        }
-        finally
-        {
-            _applyingConfigLibPreview = false;
         }
     }
 
@@ -1430,104 +1320,6 @@ public sealed class SeraphQoLModSystem : ModSystem
         _resourceParticlesService?.ApplyConfiguredParticles();
     }
 
-    private void OnServerConfigLibSettingChanged(string eventName, ref EnumHandling handling, IAttribute data)
-    {
-        if (_settingsService == null || _seedingConfigLib) return;
-        if (data is ITreeAttribute tree && tree.HasAttribute("player")
-            && !IsAdminUid(tree.GetString("player")))
-        {
-            return;
-        }
-        if (!ConfigLibAdapter.TryReadSetting(data, out string? setting, out IAttribute? value)) return;
-        if (!_settingsService.TryPreview(setting, value)) return;
-
-        _sapi?.Logger.Debug("[SeraphQoL] Settings preview applied: {0}.", setting);
-        if (ConfigLibAdapter.IsPresetKey(setting))
-        {
-            SendSettingsPreviewToAdmins(_settingsService.Draft);
-        }
-    }
-
-    private void OnServerSettingsCommitRequest(IServerPlayer player, SettingsCommitRequest packet)
-    {
-        if (_settingsService == null || _sapi == null
-            || !player.HasPrivilege(Privilege.controlserver))
-        {
-            return;
-        }
-
-        _sapi.Logger.Debug("[SeraphQoL] Settings commit requested by {0}.", player.PlayerName);
-
-        // ConfigLib sends its own save packet on a different channel. A short delay lets
-        // pending live drafts arrive first and lets the native packet reach ConfigLib memory
-        // before we overwrite it with the clamped canonical values.
-        if (_settingsCommitCallbackId != 0)
-        {
-            _sapi.Event.UnregisterCallback(_settingsCommitCallbackId);
-        }
-
-        _settingsCommitCallbackId = _sapi.Event.RegisterCallback(_ =>
-        {
-            _settingsCommitCallbackId = 0;
-            if (_settingsService == null) return;
-            if (!_settingsService.CommitDraft())
-            {
-                _sapi?.Logger.Debug("[SeraphQoL] Settings commit had no draft changes.");
-                return;
-            }
-
-            _sapi?.Logger.Notification(
-                "[SeraphQoL] Server settings committed; policy version {0}.",
-                _settingsService.CurrentPolicy.Version);
-            SyncConfigLibFromSettings();
-            SendSettingsPreviewToAdmins(_settingsService.Config);
-        }, 250);
-    }
-
-    private void SendSettingsPreviewToAdmins(SeraphQoLServerConfig config)
-    {
-        if (_sapi?.World?.AllPlayers == null || _serverChannel == null) return;
-
-        var packet = new ServerSettingsPreviewPacket
-        {
-            Json = ConfigLibAdapter.SerializeServerConfig(config)
-        };
-        foreach (IServerPlayer player in _sapi.World.AllPlayers.OfType<IServerPlayer>())
-        {
-            if (player.HasPrivilege(Privilege.controlserver))
-            {
-                _serverChannel.SendPacket(packet, player);
-            }
-        }
-    }
-
-    private bool IsAdminUid(string? playerUid)
-    {
-        if (string.IsNullOrWhiteSpace(playerUid) || _sapi?.World?.AllPlayers == null)
-        {
-            return false;
-        }
-
-        IPlayer? player = _sapi.World.AllPlayers
-            .FirstOrDefault(candidate => string.Equals(candidate.PlayerUID, playerUid, StringComparison.Ordinal));
-        return player?.HasPrivilege(Privilege.controlserver) == true;
-    }
-
-    private void SyncConfigLibFromSettings()
-    {
-        if (_sapi == null || _settingsService == null || !_configLibSeeded) return;
-
-        _seedingConfigLib = true;
-        try
-        {
-            ConfigLibAdapter.SeedServerSettings(_sapi, _settingsService.Config, writeToFile: false);
-        }
-        finally
-        {
-            _seedingConfigLib = false;
-        }
-    }
-
     private void MarkClientConfigUiDirty()
     {
         if (_capi == null) return;
@@ -1547,25 +1339,124 @@ public sealed class SeraphQoLModSystem : ModSystem
         ReloadOpenInventoryDialogs();
     }
 
-    private static void MigrateLegacyCombinedConfig(ICoreAPI api, SeraphQoLServerConfig target)
+    private SharedPolicy BuildServerPolicy()
     {
-        string configDir = api.GetOrCreateDataPath("ModConfig");
-        string combinedPath = Path.Combine(configDir, ClientConfigFile);
-        if (!File.Exists(combinedPath)) return;
-
-        JObject? combined = api.LoadModConfig<JObject>(ClientConfigFile);
-        if (combined == null) return;
-        if (!combined.Properties().Any(property => SettingsService.IsServerSettingKey(property.Name)))
+        SharedPolicy policy = PolicyBuilder.Build(ServerConfig, ++_policyVersion);
+        if (_autoLootBlockedByThirdParty)
         {
-            return;
+            policy = policy with { AutoLoot = policy.AutoLoot with { Enabled = false } };
         }
+        return policy;
+    }
 
-        SeraphQoLServerConfig? legacy = combined.ToObject<SeraphQoLServerConfig>();
-        if (legacy != null)
+    private void SyncConfigFromWorkspace()
+    {
+        if (_settingsSystem == null) return;
+        SettingRegistry? schema = _settingsSystem.Manager.GetSchema(ModId);
+        JObject? json = _settingsSystem.ExportEffectiveJson(ModId);
+        if (schema == null || json == null) return;
+
+        var client = new SeraphQoLClientConfig();
+        SettingConfigMapper.Apply(json, schema, client, SettingAuthority.Client);
+        client.Normalize();
+        var server = new SeraphQoLServerConfig();
+        SettingConfigMapper.Apply(json, schema, server, SettingAuthority.Server);
+        server.Normalize();
+
+        bool clientChanged = !JToken.DeepEquals(
+            SettingConfigMapper.Write(new JObject(), schema, ClientConfig, SettingAuthority.Client),
+            SettingConfigMapper.Write(new JObject(), schema, client, SettingAuthority.Client));
+        bool serverChanged = !JToken.DeepEquals(
+            SettingConfigMapper.Write(new JObject(), schema, ServerConfig, SettingAuthority.Server),
+            SettingConfigMapper.Write(new JObject(), schema, server, SettingAuthority.Server));
+
+        ClientConfig = client;
+        ServerConfig = server;
+
+        if (_capi != null)
         {
-            target.SyncConfigSettingsFrom(legacy);
+            if (_isClient)
+            {
+                ModDebug.Enabled = IsClientDebugEnabled(ClientConfig);
+            }
+            UpdateCompassLayout();
+            MarkClientConfigUiDirty();
+        }
+        if (serverChanged || _sapi == null && _capi != null)
+        {
+            SharedPolicy policy = BuildServerPolicy();
+            if (_sapi != null) OnServerPolicyChanged(policy);
+            else _sharedState.Publish(policy);
+        }
+        else if (clientChanged && _capi != null)
+        {
+            MarkClientConfigUiDirty();
         }
     }
+
+    private void OnSettingsCommitted(SettingCommittedEventArgs args)
+    {
+        if (!string.Equals(args.ModId, ModId, StringComparison.OrdinalIgnoreCase) || _settingsSystem == null) return;
+        SettingRegistry? schema = _settingsSystem.Manager.GetSchema(ModId);
+        if (schema == null) return;
+        JObject json = _settingsSystem.ExportEffectiveJson(ModId) ?? args.EffectiveJson;
+
+        SeraphQoLClientConfig oldClient = ClientConfig;
+        var nextClient = new SeraphQoLClientConfig();
+        SettingConfigMapper.Apply(json, schema, nextClient, SettingAuthority.Client);
+        nextClient.Normalize();
+        var nextServer = new SeraphQoLServerConfig();
+        SettingConfigMapper.Apply(json, schema, nextServer, SettingAuthority.Server);
+        nextServer.Normalize();
+
+        bool clientChanged = !JToken.DeepEquals(
+            SettingConfigMapper.Write(new JObject(), schema, oldClient, SettingAuthority.Client),
+            SettingConfigMapper.Write(new JObject(), schema, nextClient, SettingAuthority.Client));
+
+        ClientConfig = nextClient;
+        ServerConfig = nextServer;
+
+        if (_capi != null && _isClient)
+        {
+            if (oldClient.EnableDebugLogging != nextClient.EnableDebugLogging)
+            {
+                ModDebug.Enabled = IsClientDebugEnabled(nextClient);
+            }
+            if (oldClient.AlloySearchNearbyContainers != nextClient.AlloySearchNearbyContainers
+                || oldClient.AlloySearchRadius != nextClient.AlloySearchRadius)
+            {
+                _alloyDepositService?.ClearScanCache();
+            }
+            if (oldClient.ItemActivityNotifierEnabled != nextClient.ItemActivityNotifierEnabled)
+            {
+                ApplyItemActivityMasterSwitch(nextClient.ItemActivityNotifierEnabled);
+            }
+            if (oldClient.EnableCompass != nextClient.EnableCompass
+                || oldClient.CompassVerticalOffset != nextClient.CompassVerticalOffset
+                || oldClient.CompassScale != nextClient.CompassScale)
+            {
+                UpdateCompassLayout();
+            }
+            if (clientChanged) MarkClientConfigUiDirty();
+        }
+
+        if (args.Authority == SettingAuthority.Server)
+        {
+            SharedPolicy policy = BuildServerPolicy();
+            if (_sapi != null) OnServerPolicyChanged(policy);
+            else if (_capi != null) _sharedState.Publish(policy);
+        }
+    }
+
+    private static bool IsClientDebugEnabled(SeraphQoLClientConfig config)
+    {
+        bool devMode = string.Equals(
+            Environment.GetEnvironmentVariable("SERAPHQOL_DEV_MODE"),
+            "1",
+            StringComparison.Ordinal);
+        return config.EnableDebugLogging || devMode;
+    }
+
     private void RefreshSortButtonTooltips()
     {
         if (_capi == null) return;
@@ -1596,14 +1487,13 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     public override void Dispose()
     {
-        if (_sapi != null)
+        if (_onSettingsCommitted != null)
         {
-            _sapi.Event.UnregisterEventBusListener(OnServerConfigLibSettingChanged);
+            SettingsEvents.Committed -= _onSettingsCommitted;
         }
-        if (_capi != null)
+        if (_capi != null && _onClientLevelFinalize != null)
         {
-            _capi.Event.UnregisterEventBusListener(OnClientConfigLibSettingChanged);
-            _capi.Event.UnregisterEventBusListener(OnClientConfigLibSaved);
+            _capi.Event.LevelFinalize -= _onClientLevelFinalize;
         }
         if (_capi != null && _clientTickListenerId != 0)
         {

@@ -23,6 +23,9 @@ vintage-story-mods/
 │   │   └── src/
 │   │       ├── Theme/SystemUITheme.cs
 │   │       └── Components/...
+│   ├── setting/                    # Módulo compartido de settings por fuente (Setting.props + hub de versión dominante)
+│   │   ├── Setting.props
+│   │   └── src/
 │   └── utils/
 │       ├── Utils.props
 │       ├── Utils.csproj
@@ -40,13 +43,13 @@ vintage-story-mods/
 │   │   ├── Comerciantes.csproj
 │   │   ├── modinfo.json
 │   │   ├── balance.md              # Referencia numérica de economía y saturación
-│   │   ├── assets/tradersoverhaul/ # Config, ConfigLib e i18n (en, es-es, es-419, ru)
+│   │   ├── assets/tradersoverhaul/ # JSON, texturas e i18n (en, es-es, es-419, ru)
 │   │   ├── publisher/              # description.html, metadata.md, moddb.json, images/, screenshots/
 │   │   └── src/
 │   └── seraph-qol/                 # Seraph QoL (seraphqol)
 │       ├── SeraphQoL.csproj
 │       ├── modinfo.json
-│       ├── assets/seraphqol/       # ConfigLib, shaders, iconos SVG e i18n (en, es-es, es-419, ru)
+│       ├── assets/seraphqol/       # JSON, shaders, iconos SVG e i18n (en, es-es, es-419, ru)
 │       ├── publisher/              # description.html, metadata.md, moddb.json, images/, screenshots/
 │       └── src/
 └── tests/
@@ -66,8 +69,9 @@ vintage-story-mods/
 
 ### Módulos compartidos
 
+- **`modules/setting`** — Módulo de settings integrado por fuente en ambos mods: motor de settings, proveedores, persistencia JSON/SaveGame, sincronización MP, permisos y diálogo propio (`Ctrl+Alt+O`). Un hub en runtime coordina las copias cargadas y la versión de implementación más reciente (desempate por versión de mod) actúa como host único. No requiere mod-librería separada; la única dependencia externa es el mod de cliente `vsimgui` (≥1.2.7), que renderiza el diálogo ImGui con estilo vanilla (sus DLL no se empaquetan).
 - **`modules/ui`** — Sistema de componentes de interfaz (`SystemUITheme`, `UiDialogBase`, `UiComposerExtensions`, etc.). Se compila por componente dentro de cada mod: ningún mod enlaza DLL ni dependencia de runtime.
-- **`modules/utils`** — Utilidades compartidas (`ModDebug` en esta etapa). Expansión futura: parsing de config, i18n, matchers de patrones y helpers de UI.
+- **`modules/utils`** — Utilidades compartidas (`ModDebug`, parsers de valores, i18n, resolución de ítems y compatibilidad legacy).
 
 ---
 

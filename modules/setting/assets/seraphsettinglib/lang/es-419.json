@@ -1,0 +1,23 @@
+{
+  "dialog-title": "Configuración",
+  "home-title": "Selecciona un mod",
+  "empty": "No hay mods registrados con configuración disponible.",
+  "back": "Atrás",
+  "save": "Guardar",
+  "reset-all": "Restablecer todo",
+  "help": "(?)",
+  "globe": "Usar valor global",
+  "reset": "≈",
+  "reset-tooltip": "Restablecer por defecto",
+  "discard-title": "¿Descartar cambios?",
+  "discard-text": "Tienes cambios sin guardar. ¿Descartarlos?",
+  "discard-confirm": "Descartar",
+  "cancel": "Cancelar",
+  "read-only": "Solo lectura",
+  "complex": "Valor complejo (editar vía JSON)",
+  "saved": "Configuración guardada",
+  "invalid": "Algunos valores eran inválidos y se normalizaron",
+  "section-toggle": "Activar sección",
+  "world-override": "Valor del mundo",
+  "hotkey-open": "Abrir configuración"
+}

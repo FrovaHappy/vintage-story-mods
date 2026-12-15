@@ -176,110 +176,6 @@ public sealed class SeraphQoLConfigTests
     }
 
     [Fact]
-    public void ClientConfig_ApplySetting_UpdatesSortOrderAndBooleans()
-    {
-        var cfg = new SeraphQoLClientConfig();
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.SortOrder), new StringAttribute("StackCount")));
-        Assert.Equal(SortOrder.StackCount, cfg.SortOrder);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.StackPerishables), new BoolAttribute(true)));
-        Assert.True(cfg.StackPerishables);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ToolDurabilityThreshold), new IntAttribute(12)));
-        Assert.Equal(12, cfg.ToolDurabilityThreshold);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.RadialToolModeOuterRadius), new IntAttribute(160)));
-        Assert.Equal(160, cfg.RadialToolModeOuterRadius);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.GroundItemHighlightRadius), new IntAttribute(24)));
-        Assert.Equal(24, cfg.GroundItemHighlightRadius);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.EnableProjectileTracker), new BoolAttribute(false)));
-        Assert.False(cfg.EnableProjectileTracker);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ProjectileWaypointTimeoutSeconds), new IntAttribute(120)));
-        Assert.Equal(120, cfg.ProjectileWaypointTimeoutSeconds);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.EnableHandbookRecipeHelpers), new BoolAttribute(false)));
-        Assert.False(cfg.EnableHandbookRecipeHelpers);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ShowItemMaxStackTooltip), new BoolAttribute(false)));
-        Assert.False(cfg.ShowItemMaxStackTooltip);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.HandbookAutoFillSkipLockedSlots), new BoolAttribute(false)));
-        Assert.False(cfg.HandbookAutoFillSkipLockedSlots);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.HighlightMissingHandbookIngredients), new BoolAttribute(false)));
-        Assert.False(cfg.HighlightMissingHandbookIngredients);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.HandbookSearchNearbyContainers), new BoolAttribute(false)));
-        Assert.False(cfg.HandbookSearchNearbyContainers);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.HandbookSearchRadius), new IntAttribute(99)));
-        Assert.Equal(SeraphQoLClientConfig.MaxHandbookSearchRadius, cfg.HandbookSearchRadius);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.EnableEntityHealthBars), new BoolAttribute(false)));
-        Assert.False(cfg.EnableEntityHealthBars);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.HealthBarShowTradersAndNpcs), new BoolAttribute(true)));
-        Assert.True(cfg.HealthBarShowTradersAndNpcs);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.HealthBarRange), new IntAttribute(99)));
-        Assert.Equal(SeraphQoLClientConfig.MaxHealthBarRange, cfg.HealthBarRange);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.HealthBarAlwaysShow), new BoolAttribute(true)));
-        Assert.True(cfg.HealthBarAlwaysShow);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.HealthBarLingerSeconds), new DoubleAttribute(4.0)));
-        Assert.Equal(4.0, cfg.HealthBarLingerSeconds, 3);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.HighlightRuinedChestParticles), new BoolAttribute(false)));
-        Assert.False(cfg.HighlightRuinedChestParticles);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.HighlightCrackedVesselParticles), new BoolAttribute(false)));
-        Assert.False(cfg.HighlightCrackedVesselParticles);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.HighlightBonySoilParticles), new BoolAttribute(true)));
-        Assert.True(cfg.HighlightBonySoilParticles);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityNotifierEnabled), new BoolAttribute(false)));
-        Assert.False(cfg.ItemActivityNotifierEnabled);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityTrackDrops), new BoolAttribute(false)));
-        Assert.False(cfg.ItemActivityTrackDrops);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityTrackContainers), new BoolAttribute(false)));
-        Assert.True(cfg.ItemActivityTrackContainers);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityDisplayDurationMs), new IntAttribute(4500)));
-        Assert.Equal(4500, cfg.ItemActivityDisplayDurationMs);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityHistoryCapacity), new IntAttribute(80)));
-        Assert.Equal(80, cfg.ItemActivityHistoryCapacity);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityOverlayAnchor), new StringAttribute("TopLeft")));
-        Assert.Equal(OverlayAnchor.TopLeft, cfg.ItemActivityOverlayAnchor);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityShowTotalInPossession), new BoolAttribute(false)));
-        Assert.False(cfg.ItemActivityShowTotalInPossession);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityOverlayOffsetX), new IntAttribute(48)));
-        Assert.Equal(48, cfg.ItemActivityOverlayOffsetX);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityOverlayOffsetY), new IntAttribute(-32)));
-        Assert.Equal(-32, cfg.ItemActivityOverlayOffsetY);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.ItemActivityMaxVisibleEntries), new IntAttribute(6)));
-        Assert.Equal(6, cfg.ItemActivityMaxVisibleEntries);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.EnableDebugLogging), new BoolAttribute(true)));
-        Assert.True(cfg.EnableDebugLogging);
-
-        Assert.False(cfg.ApplySetting("UnknownKey", new BoolAttribute(true)));
-    }
-
-    [Fact]
     public void ServerConfig_HasVanillaFaunaAndStoreNearbyDefaults()
     {
         var cfg = new SeraphQoLServerConfig();
@@ -389,96 +285,6 @@ public sealed class SeraphQoLConfigTests
         Assert.False(effective.Inventory.AllowHotbarRefill);
         Assert.False(effective.Inventory.AllowProjectileTracker);
         Assert.True(effective.Inventory.AllowSortingRuinedContainers);
-    }
-
-    [Fact]
-    public void ServerConfig_AllowSortingRuinedContainers_DefaultsToBlockedAndRoundTrips()
-    {
-        var cfg = new SeraphQoLServerConfig();
-        Assert.False(cfg.AllowSortingRuinedContainers);
-
-        Assert.True(cfg.ApplySetting(
-            nameof(SeraphQoLServerConfig.AllowSortingRuinedContainers),
-            new BoolAttribute(true)));
-        Assert.True(cfg.AllowSortingRuinedContainers);
-
-        var decoded = RoundTrip(
-            ServerPolicySyncPacket.FromPolicy(PolicyBuilder.Build(cfg, 1)));
-        Assert.True(decoded.AllowSortingRuinedContainers);
-        Assert.True(decoded.ToPolicy().Inventory.AllowSortingRuinedContainers);
-    }
-
-    [Fact]
-    public void ServerConfig_ApplyPreset_AndManualEditsUpdatePresetState()
-    {
-        var cfg = new SeraphQoLServerConfig();
-        Assert.Equal(FaunaPreset.Vanilla, cfg.FaunaPreset);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.FaunaPreset), new StringAttribute("RealisticHunt")));
-        Assert.Equal(FaunaPreset.RealisticHunt, cfg.FaunaPreset);
-        Assert.Equal(3.5, cfg.PredatorHealthMultiplier);
-        Assert.Equal(2.0, cfg.MeatDropMultiplier);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.FaunaPreset), new StringAttribute("Vanilla")));
-        Assert.Equal(FaunaPreset.Vanilla, cfg.FaunaPreset);
-        Assert.False(cfg.EnableFaunaRebalance);
-        Assert.Equal(1.0, cfg.PredatorHealthMultiplier);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.EnableFaunaRebalance), new BoolAttribute(true)));
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.PredatorHealthMultiplier), new DoubleAttribute(2.8)));
-        Assert.Equal(FaunaPreset.Custom, cfg.FaunaPreset);
-    }
-
-    [Fact]
-    public void ServerConfig_ApplyStackPreset_AndManualEditsUpdateStackPresetState()
-    {
-        var cfg = new SeraphQoLServerConfig();
-        Assert.Equal(StackSizePreset.Vanilla, cfg.StackSizePreset);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.StackSizePreset), new StringAttribute("P1nksBalanced")));
-        Assert.Equal(StackSizePreset.P1nksBalanced, cfg.StackSizePreset);
-        Assert.True(cfg.EnableStackSizeModifier);
-        Assert.Equal(2.0, cfg.BuildingBlocksStackMultiplier);
-        Assert.Equal(8, cfg.EmptyContainersMaxStack);
-        Assert.Equal(16, cfg.ClothingMaxStack);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.BuildingBlocksStackMultiplier), new DoubleAttribute(3.5)));
-        Assert.Equal(StackSizePreset.Custom, cfg.StackSizePreset);
-
-        var sync = ServerPolicySyncPacket.FromPolicy(PolicyBuilder.Build(cfg, 1));
-        ServerPolicySyncPacket decoded = RoundTrip(sync);
-        SharedPolicy restored = decoded.ToPolicy();
-        Assert.True(restored.Stacks.Enabled);
-        Assert.Equal(3.5, restored.Stacks.BuildingBlocksMultiplier);
-        Assert.Equal(8, restored.Stacks.EmptyContainersMaxStack);
-    }
-
-    [Fact]
-    public void ServerConfig_ApplyBackpackPreset_AndManualEditsUpdateBackpackPresetState()
-    {
-        var cfg = new SeraphQoLServerConfig();
-        Assert.Equal(BackpackPreset.Vanilla, cfg.BackpackPreset);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.BackpackPreset), new StringAttribute("BiggerBackpacks2x")));
-        Assert.Equal(BackpackPreset.BiggerBackpacks2x, cfg.BackpackPreset);
-        Assert.True(cfg.EnableBackpackExpansion);
-        Assert.Equal(2.0, cfg.StandardBackpacksMultiplier);
-        Assert.Equal(2.0, cfg.SaddlebagsMultiplier);
-        Assert.Equal(64, cfg.MaxBackpackSlotsCap);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.SaddlebagsMultiplier), new DoubleAttribute(2.5)));
-        Assert.Equal(BackpackPreset.Custom, cfg.BackpackPreset);
-
-        cfg.BackpackBlacklist.Add("game:basket-*");
-        cfg.BackpackOverrides["game:backpack-sturdy"] = 24;
-
-        var sync = ServerPolicySyncPacket.FromPolicy(PolicyBuilder.Build(cfg, 1));
-        ServerPolicySyncPacket decoded = RoundTrip(sync);
-        SharedPolicy restored = decoded.ToPolicy();
-        Assert.True(restored.Backpacks.Enabled);
-        Assert.Equal(2.5, restored.Backpacks.SaddlebagsMultiplier);
-        Assert.Contains("game:basket-*", restored.Backpacks.Blacklist);
-        Assert.Equal(24, restored.Backpacks.Overrides["game:backpack-sturdy"]);
     }
 
     [Fact]
@@ -671,24 +477,6 @@ public sealed class SeraphQoLConfigTests
     }
 
     [Fact]
-    public void ClientConfig_ApplySetting_UpdatesBeehiveHudOptions()
-    {
-        var cfg = new SeraphQoLClientConfig();
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.BeehiveAlertShowDistance), new BoolAttribute(true)));
-        Assert.True(cfg.BeehiveAlertShowDistance);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.BeehiveAlertShowDistance), new BoolAttribute(false)));
-        Assert.False(cfg.BeehiveAlertShowDistance);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.BeehiveAlertIconSize), new IntAttribute(999)));
-        Assert.Equal(SeraphQoLClientConfig.MaxBeehiveAlertIconSize, cfg.BeehiveAlertIconSize);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.BeehiveAlertIconSize), new IntAttribute(1)));
-        Assert.Equal(SeraphQoLClientConfig.MinBeehiveAlertIconSize, cfg.BeehiveAlertIconSize);
-    }
-
-    [Fact]
     public void ServerConfig_AutoLootAndLootProfileDefaultsAreOptIn()
     {
         var cfg = new SeraphQoLServerConfig();
@@ -699,25 +487,6 @@ public sealed class SeraphQoLConfigTests
         Assert.Equal(6, cfg.AutoLootMaxDistance);
         Assert.False(cfg.EnableLootProfile);
         Assert.Equal("betterloot-inspired", cfg.LootProfileId);
-    }
-
-    [Fact]
-    public void ServerConfig_ApplySetting_UpdatesAutoLootAndLootProfile()
-    {
-        var cfg = new SeraphQoLServerConfig();
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.EnableAutoLoot), new BoolAttribute(true)));
-        Assert.True(cfg.EnableAutoLoot);
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.AutoLootRequireSneak), new BoolAttribute(true)));
-        Assert.True(cfg.AutoLootRequireSneak);
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.AutoLootSkipPlayerCorpses), new BoolAttribute(false)));
-        Assert.False(cfg.AutoLootSkipPlayerCorpses);
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.AutoLootMaxDistance), new IntAttribute(99)));
-        Assert.Equal(SeraphQoLServerConfig.MaxAutoLootDistance, cfg.AutoLootMaxDistance);
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.EnableLootProfile), new BoolAttribute(true)));
-        Assert.True(cfg.EnableLootProfile);
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.LootProfileId), new StringAttribute("custom")));
-        Assert.Equal("custom", cfg.LootProfileId);
     }
 
     [Fact]
@@ -829,45 +598,6 @@ public sealed class SeraphQoLConfigTests
     }
 
     [Fact]
-    public void ClientConfig_ApplySetting_UpdatesCompassOptions()
-    {
-        var cfg = new SeraphQoLClientConfig();
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.EnableCompass), new BoolAttribute(false)));
-        Assert.False(cfg.EnableCompass);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassShowOrdinals), new BoolAttribute(false)));
-        Assert.False(cfg.CompassShowOrdinals);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassShowWaypoints), new BoolAttribute(false)));
-        Assert.False(cfg.CompassShowWaypoints);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassShowDistance), new BoolAttribute(false)));
-        Assert.False(cfg.CompassShowDistance);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassShowUnpinned), new BoolAttribute(true)));
-        Assert.True(cfg.CompassShowUnpinned);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassMaxWaypointDistance), new IntAttribute(999999)));
-        Assert.Equal(SeraphQoLClientConfig.MaxCompassMaxWaypointDistance, cfg.CompassMaxWaypointDistance);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassVerticalOffset), new IntAttribute(10)));
-        Assert.Equal(SeraphQoLClientConfig.MinCompassVerticalOffset, cfg.CompassVerticalOffset);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassHorizontalMargin), new IntAttribute(9999)));
-        Assert.Equal(SeraphQoLClientConfig.MaxCompassHorizontalMargin, cfg.CompassHorizontalMargin);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassScale), new DoubleAttribute(5.0)));
-        Assert.Equal(SeraphQoLClientConfig.MaxCompassScale, cfg.CompassScale, 3);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassScale), new DoubleAttribute(double.NaN)));
-        Assert.Equal(1.0, cfg.CompassScale, 3);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLClientConfig.CompassOpacity), new DoubleAttribute(0.0)));
-        Assert.Equal(SeraphQoLClientConfig.MinCompassOpacity, cfg.CompassOpacity, 3);
-    }
-
-    [Fact]
     public void ServerConfig_BloomeryDefaultsAreSafe()
     {
         var cfg = new SeraphQoLServerConfig();
@@ -878,43 +608,6 @@ public sealed class SeraphQoLConfigTests
         Assert.False(cfg.BloomeryAllowMenuWhileBurning);
         Assert.False(cfg.BloomeryAllowEarlyExtinguish);
         Assert.False(cfg.BloomeryFastIgnition);
-    }
-
-    [Fact]
-    public void ServerConfig_BloomerySettingsClampAndRoundTripThroughPolicy()
-    {
-        var cfg = new SeraphQoLServerConfig();
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.EnableBloomeryCalculator), new BoolAttribute(false)));
-        Assert.False(cfg.EnableBloomeryCalculator);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.BloomeryCapacityMultiplier), new IntAttribute(99)));
-        Assert.Equal(BloomeryInteractionGuard.MaxCapacityMultiplier, cfg.BloomeryCapacityMultiplier);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.BloomeryCapacityMultiplier), new IntAttribute(0)));
-        Assert.Equal(BloomeryInteractionGuard.MinCapacityMultiplier, cfg.BloomeryCapacityMultiplier);
-
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.BloomeryMixedFuelEnabled), new BoolAttribute(false)));
-        Assert.False(cfg.BloomeryMixedFuelEnabled);
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.BloomeryAllowMenuWhileBurning), new BoolAttribute(true)));
-        Assert.True(cfg.BloomeryAllowMenuWhileBurning);
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.BloomeryAllowEarlyExtinguish), new BoolAttribute(true)));
-        Assert.True(cfg.BloomeryAllowEarlyExtinguish);
-        Assert.True(cfg.ApplySetting(nameof(SeraphQoLServerConfig.BloomeryFastIgnition), new BoolAttribute(true)));
-        Assert.True(cfg.BloomeryFastIgnition);
-
-        cfg.EnableBloomeryCalculator = true;
-        cfg.BloomeryCapacityMultiplier = 3;
-
-        SharedPolicy restored = RoundTrip(ServerPolicySyncPacket.FromPolicy(
-            PolicyBuilder.Build(cfg, 1))).ToPolicy();
-
-        Assert.True(restored.Inventory.BloomeryCalculatorEnabled);
-        Assert.Equal(3, restored.Inventory.BloomeryCapacityMultiplier);
-        Assert.False(restored.Inventory.BloomeryMixedFuelEnabled);
-        Assert.True(restored.Inventory.BloomeryAllowMenuWhileBurning);
-        Assert.True(restored.Inventory.BloomeryAllowEarlyExtinguish);
-        Assert.True(restored.Inventory.BloomeryFastIgnition);
     }
 
     [Fact]

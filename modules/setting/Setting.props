@@ -1,0 +1,35 @@
+<Project>
+  <!--
+    Modulo compartido de settings por codigo fuente.
+    Se compila dentro de cada mod consumidor (sin mod-libreria ni dependencia externa).
+    Las copias cargadas se coordinan en runtime y la version de implementacion mas reciente
+    actua como host unico (dialogo, red, persistencia y proveedores remotos).
+  -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)src\**\*.cs">
+      <Link>Setting\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </Compile>
+    <Content Include="$(MSBuildThisFileDirectory)assets\seraphsettinglib\lang\*.json">
+      <Link>assets\seraphsettinglib\lang\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)assets\seraphsettinglib\icons\*.svg">
+      <Link>assets\seraphsettinglib\icons\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <!--
+    La UI usa VSImGui (mod de cliente). Las DLL se referencian sin copiar al zip:
+    en runtime las aporta el mod vsimgui, que es dependencia obligatoria de cliente.
+  -->
+  <ItemGroup>
+    <Reference Include="VSImGui">
+      <HintPath>$(MSBuildThisFileDirectory)libs\VSImGui.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="ImGui.NET">
+      <HintPath>$(MSBuildThisFileDirectory)libs\ImGui.NET.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

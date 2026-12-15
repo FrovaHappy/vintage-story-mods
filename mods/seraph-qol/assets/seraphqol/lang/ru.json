@@ -8,7 +8,6 @@
   "config-stack-perishables-comment": "Объединяет еду с разной свежестью, усредняя порчу (переключается также из заголовка инвентаря).",
   "config-skip-favorites-when-sorting": "Пропускать избранное при сортировке",
   "config-skip-favorites-when-sorting-comment": "Оставляет избранные предметы на месте при сортировке (быстрый сброс всегда защищает избранное).",
-
   "config-section-ui": "2. Интерфейс, значки и подсветка",
   "config-enable-matching-highlight": "Подсветка одинаковых предметов",
   "config-enable-matching-highlight-comment": "Подсвечивает светло-коричневым все видимые слоты с таким же предметом, как под курсором или в руке.",
@@ -24,7 +23,6 @@
   "config-hide-store-nearby-button-comment": "Скрывает кнопку сброса в ближайшие сундуки (клавиша по умолчанию: Shift+G).",
   "config-hide-stack-perishables-button": "Скрыть кнопку объединения еды",
   "config-hide-stack-perishables-button-comment": "Скрывает переключатель объединения скоропортящихся продуктов в инвентаре.",
-
   "config-section-slot-indicators": "3. Индикаторы состояния слотов (Заливка фона)",
   "config-enable-slot-indicators": "Включить индикаторы слотов",
   "config-enable-slot-indicators-comment": "Заливает слот за предметом на высоту, пропорциональную его состоянию, заменяя ванильную полосу прочности инструментов, оружия и брони.",
@@ -42,7 +40,6 @@
   "config-slot-durability-comment": "Показывает заливку прочности инструментов, оружия, брони и одежды (заменяет ванильную полосу).",
   "config-slot-night-vision": "Заряд прибора ночного видения",
   "config-slot-night-vision-comment": "Показывает остаток топлива прибора ночного видения.",
-
   "config-section-refill": "5. Автопополнение и свет (Alt+L)",
   "config-enable-hotbar-refill": "Включить автопополнение (Свет: Alt+L)",
   "config-enable-hotbar-refill-comment": "Автоматически пополняет закончившиеся стаки хотбара из незаблокированных слотов рюкзака. Alt+L — взять/убрать самый яркий свет в левую руку (настраивается в Управлении).",
@@ -58,7 +55,6 @@
   "config-refill-delay-ms-comment": "Задержка в миллисекундах перед пополнением для синхронизации.",
   "config-prefer-smallest-refill": "Предпочитать меньший стак",
   "config-prefer-smallest-refill-comment": "Сначала брать из рюкзака наименьший подходящий стак.",
-
   "config-section-radial-menus": "6. Радиальные меню (F Режимы | Alt+F Quick-Swap)",
   "config-enable-radial-tool-mode": "Включить радиальное меню режимов (F)",
   "config-enable-radial-tool-mode-comment": "Заменяет стандартное окно режимов (клавиша F) на круговое меню. Колесо мыши листает страницы (>10 вариантов).",
@@ -70,7 +66,6 @@
   "config-quick-swap-release-comment": "Автоматически переключаться на выбранный предмет при отпускании клавиши Alt+F.",
   "config-radial-tool-mode-radius": "Радиус радиальных меню (px)",
   "config-radial-tool-mode-radius-comment": "Общий внешний радиус обоих радиальных меню (F и Alt+F).",
-
   "config-section-alloy-calculator": "7. Калькулятор сплавов (Костёр с тиглем)",
   "config-enable-alloy-calculator": "Включить калькулятор сплавов",
   "config-enable-alloy-calculator-comment": "Автоматически открывается рядом с костром при наличии тигля для расчёта пропорций без потерь, топлива и быстрой загрузки.",
@@ -80,7 +75,6 @@
   "config-alloy-search-nearby-comment": "Необязательно: учитывать самородки и топливо из контейнеров рядом с костром при расчёте и загрузке.",
   "config-alloy-search-radius": "Радиус поиска рядом (блоки)",
   "config-alloy-search-radius-comment": "Радиус поиска в блоках (от 4 до 10) вокруг костра при включённом поиске в ближайших контейнерах.",
-
   "config-section-bloomery": "21. Меню сыродутной печи (только сервер)",
   "config-enable-bloomery-calculator": "Включить меню сыродутной печи",
   "config-enable-bloomery-calculator-comment": "Нажмите правой кнопкой на сыродутную печь на этапе подготовки, чтобы добавлять и убирать руду и топливо в окне. Ванильное зажигание, установка трубы и быстрая загрузка по Ctrl не меняются.",
@@ -94,7 +88,6 @@
   "config-bloomery-early-extinguish-comment": "Добавляет кнопку «Потушить» в меню горящей печи. Тушение сохраняет руду и топливо в блоке и сбрасывает таймер горения.",
   "config-bloomery-fast-ignition": "Быстрое зажигание",
   "config-bloomery-fast-ignition-comment": "Уменьшает порог удержания для зажигания с 4 секунд до 1 секунды. Остальные ванильные условия не меняются.",
-
   "config-section-exploration": "9. Исследование: предметы на земле (Присед) и снаряды",
   "config-enable-ground-highlight": "Подсветка предметов при приседании",
   "config-enable-ground-highlight-comment": "Удерживайте приседание (Shift) для подсветки предметов на земле; остаётся видимой несколько секунд после подъёма.",
@@ -110,7 +103,6 @@
   "config-enable-projectile-tracker-comment": "Ставит временную метку со стрелой на карте в месте падения ваших стрел или копий; удаляется при подборе или таймауте.",
   "config-projectile-waypoint-timeout": "Таймаут метки снаряда (сек)",
   "config-projectile-waypoint-timeout-comment": "Секунды до автоудаления метки, если снаряд не подобран (по умолчанию 300с = 5 мин; 0 = никогда).",
-
   "config-section-resource-particles": "10. Частицы ресурсов (Блоки мира)",
   "config-enable-resource-particles": "Включить частицы ресурсов",
   "config-enable-resource-particles-comment": "Добавляет встроенные частицы на ключевые блоки ресурсов (применяется сразу без перезапуска).",
@@ -126,7 +118,6 @@
   "config-highlight-cracked-vessel-comment": "Испускает слабую терракотовую пыль и керамические осколки до 1,5 блока над сосудами с добычей, зарытыми в руинах.",
   "config-highlight-bony-soil": "Частицы костяной почвы (выключено по умолчанию)",
   "config-highlight-bony-soil-comment": "Испускает слабую бледно-костяную пыль до 1,5 блока над костяной почвой в руинах. Выключено по умолчанию.",
-
   "config-section-animal-indicators": "11. Индикаторы животных (Присед)",
   "config-enable-animal-sex-indicators": "Пол, беременность и поколение (Присед)",
   "config-enable-animal-sex-indicators-comment": "При удержании приседания (Shift) показывает пол, беременность (♂ / ♀ / ♀+) и поколение римскими цифрами (I, II, III...).",
@@ -138,7 +129,6 @@
   "config-animal-indicator-opacity-comment": "Базовая непрозрачность значков животных до затухания по дистанции.",
   "config-animal-indicator-scale": "Масштаб значков животных",
   "config-animal-indicator-scale-comment": "Множитель размера 3D-значков над животными.",
-
   "config-section-health-bars": "12. Полосы здоровья сущностей (Клиент)",
   "config-enable-entity-health-bars": "Включить полосы здоровья",
   "config-enable-entity-health-bars-comment": "Показывает полосу здоровья в ретро-стиле над ближайшими сущностями (со значками животных над полосой).",
@@ -160,7 +150,6 @@
   "config-healthbar-linger-seconds-comment": "Сколько секунд полоса здоровья остаётся видимой после отведения взгляда (по умолчанию: 2.5с).",
   "config-healthbar-range": "Дальность полосы здоровья (блоки)",
   "config-healthbar-range-comment": "Максимальная дистанция от камеры для отображения полос здоровья.",
-
   "config-section-handbook": "8. Рецепты справочника (Клиент)",
   "config-enable-handbook-recipes": "Включить улучшения рецептов справочника",
   "config-enable-handbook-recipes-comment": "Главный переключатель прокрутки вариантов, кнопок автозаполнения сетки крафта, индикаторов инструментов и макс. размера стака.",
@@ -182,7 +171,6 @@
   "config-handbook-search-nearby-comment": "Сканировать и брать ингредиенты из ближайших закрытых сундуков (удерживайте Shift при нажатии + / *, чтобы пропустить сундуки).",
   "config-handbook-search-radius": "Справочник: радиус поиска сундуков (блоки)",
   "config-handbook-search-radius-comment": "Радиус поиска (от 4 до 10 блоков) вокруг игрока для использования материалов из ближайших контейнеров.",
-
   "config-section-fauna": "16. Ребаланс фауны QoL (Только сервер)",
   "config-fauna-preset": "Пресет фауны (Prefab)",
   "config-fauna-preset-comment": "По умолчанию — Vanilla. Быстро применить профиль здоровья и добычи животных или выбрать Custom при ручной настройке (сервер).",
@@ -208,7 +196,6 @@
   "config-scale-domesticated-drops-comment": "Если включено, одомашненные животные дают масштабированную добычу при разделке.",
   "config-include-aquatic-fauna": "Включить водную фауну",
   "config-include-aquatic-fauna-comment": "Включить водных животных в ребаланс фауны.",
-
   "config-singleplayer-restart-warning-title": "Примечание для одиночной игры",
   "config-singleplayer-restart-warning-text": "Изменения серверных настроек сохраняются при нажатии «Сохранить», но в одиночном мире могут отобразиться только после перезапуска мира.",
   "config-section-server-policy": "15. Правила сервера и доступы (Только сервер)",
@@ -228,7 +215,6 @@
   "config-allow-projectile-tracker-comment": "Серверный переключатель для временных меток упавших снарядов.",
   "config-allow-handbook-nearby": "Разрешить крафт из Справочника по ближайшим сундукам",
   "config-allow-handbook-nearby-comment": "Серверный переключатель, разрешающий клиентам сканировать и брать ингредиенты из ближайших закрытых контейнеров через Справочник.",
-
   "config-section-stack-sizes": "17. Размер стаков (Только сервер)",
   "config-stack-size-preset": "Пресет размера стаков",
   "config-stack-size-preset-comment": "Быстро применить профиль размера стаков (Vanilla, P1nksBalanced, Double2x, Builder4x) или перейти в Custom при ручной настройке (сервер).",
@@ -254,7 +240,6 @@
   "config-clothing-max-stack-comment": "Максимальный стак для небронированной одежды серафа.",
   "config-max-stack-size-cap": "Общий предел размера стака",
   "config-max-stack-size-cap-comment": "Верхний предел для любого изменённого стака (кроме защищённых жидкостей).",
-
   "config-section-backpacks": "18. Рюкзаки и перемётные сумы (Только сервер)",
   "config-backpack-preset": "Пресет вместимости рюкзаков",
   "config-backpack-preset-comment": "Быстрый пресет для слотов рюкзаков и сумок (Vanilla, Balanced 1.5x, Bigger Backpacks 2x, Explorer 3x, Custom). Внимание: при уменьшении вместимости лишние предметы выпадут на землю.",
@@ -272,12 +257,10 @@
   "config-modded-backpacks-mult-comment": "Множитель для обычных рюкзаков, добавленных сторонними модами.",
   "config-max-backpack-slots-cap": "Макс. лимит слотов на сумку",
   "config-max-backpack-slots-cap-comment": "Верхний предел количества слотов для любого изменённого рюкзака или сумки. Внимание: снижение предела выбросит лишние предметы на землю.",
-
   "sort-order-category": "Категория",
   "sort-order-name": "Название",
   "sort-order-code": "Код предмета",
   "sort-order-stackcount": "Количество",
-
   "hotkey-sort-inventory": "[SeraphQoL] Сортировать инвентарь",
   "hotkey-sort-container": "[SeraphQoL] Сортировать открытый контейнер",
   "hotkey-store-nearby": "[SeraphQoL] Сбросить в ближайшие контейнеры",
@@ -286,14 +269,12 @@
   "hotkey-equip-shield-offhand": "[SeraphQoL] Взять лучший щит (левая рука)",
   "hotkey-equip-shield-hotbar": "[SeraphQoL] Взять лучший щит (хотбар)",
   "hotkey-quick-swap": "[SeraphQoL] Радиальное меню Quick-Swap",
-
   "tooltip-sort": "Сортировать ({0})\nКолесо: сменить порядок",
   "tooltip-quick-store": "Быстрый сброс: переместить сюда",
   "tooltip-store-nearby": "Сбросить рядом: в ближайшие сундуки",
   "tooltip-favorite-mode": "Избранное: нажмите на предмет для защиты",
   "tooltip-lock-slot-mode": "Блокировка: нажмите на слот рюкзака/хотбара",
   "tooltip-stack-perishables": "Объединять еду (усредняет свежесть)",
-
   "error-sort-rollback": "Seraph QoL: Ошибка сортировки, инвентарь безопасно восстановлен.",
   "error-sort-no-space": "Seraph QoL: Недостаточно свободных слотов для сортировки без потери предметов. Сортировка отменена.",
   "error-sort-ruined-container": "Seraph QoL: Этот контейнер разрушен или доступен только для извлечения, поэтому сортировка заблокирована. Включите «Разрешить сортировку разрушенных контейнеров» в конфигурации сервера, если хотите всё равно его отсортировать.",
@@ -328,7 +309,6 @@
   "handbook-tooltip-missing-ingredients": "Не хватает ингредиентов",
   "handbook-tooltip-tool-durability": "\nРецепт потратит {0} прочности.\n",
   "handbook-tooltip-max-stack": "\nМакс. размер стака: {0}\n",
-
   "config-section-item-activity": "4. Оповещения и история предметов",
   "config-item-activity-enabled": "Включить оповещения об активности",
   "config-item-activity-enabled-comment": "Главный переключатель Item Activity: мониторинг, история подбора, выбрасывания и перемещений в контейнеры, а также экранные оповещения.",
@@ -350,7 +330,6 @@
   "config-item-activity-max-visible-comment": "Максимальное количество карточек подбора/выброса, отображаемых одновременно.",
   "config-item-activity-scan-interval": "Интервал сканирования (мс)",
   "config-item-activity-scan-interval-comment": "Как часто обрабатываются изменения инвентаря. Большие значения снижают нагрузку на ЦП, но немного задерживают оповещения.",
-
   "hotkey-item-activity-history": "[SeraphQoL] Открыть историю активности предметов",
   "itemactivity-history-title": "История активности предметов",
   "itemactivity-history-empty": "Нет записей недавней активности предметов.",
@@ -359,7 +338,6 @@
   "itemactivity-filter-drops": "Выброшенные (-)",
   "itemactivity-clear": "Очистить историю",
   "itemactivity-total": "всего",
-
   "config-section-loot": "19. AutoLoot и профиль добычи (Только сервер)",
   "config-enable-auto-loot": "Включить AutoLoot на сервере",
   "config-enable-auto-loot-comment": "Автоматически перемещает добычу из освежёванной туши в рюкзак при взаимодействии. Выполняется на сервере.",
@@ -373,7 +351,6 @@
   "config-enable-loot-profile-comment": "Применяет выбранный data-driven профиль добычи к дропу освежёвываемых сущностей. По умолчанию выключено.",
   "config-loot-profile-id": "Профиль добычи",
   "config-loot-profile-id-comment": "Встроенные пресеты: betterloot-inspired (сбалансированный), low-tier-resources, high-tier-resources. Пользовательские файлы читаются из seraphqol/config/loot-profiles (без .json).",
-
   "config-section-beehive-alert": "13. HUD ульев (доступность)",
   "config-enable-beehive-alert": "Включить HUD ульев",
   "config-enable-beehive-alert-comment": "Показывает значок пчелы в нижней части экрана по центру, над панелью быстрого доступа: он плавно переходит из прозрачного в оранжево-жёлтый, а позади него расходится радиальный пульс. При движении анимация замирает и возобновляется после остановки.",
@@ -390,7 +367,6 @@
   "config-beehive-alert-show-distance": "Показывать расстояние",
   "config-beehive-alert-show-distance-comment": "Показывает расстояние в метрах над значком улья. По умолчанию выключено.",
   "beehive-distance": "{0} м",
-
   "config-section-compass": "14. Компас (HUD)",
   "config-enable-compass": "Включить компас (HUD)",
   "config-enable-compass-comment": "Показывает минималистичную золотую полосу компаса в верхней части экрана. При включении HUD информации о блоке смещается вниз.",
@@ -421,8 +397,9 @@
   "compass-dir-w": "З",
   "compass-dir-nw": "СЗ",
   "compass-distance": "{0} м",
-
   "config-section-debug": "20. Отладка и диагностика",
   "config-enable-debug-logging": "Включить отладочные логи",
-  "config-enable-debug-logging-comment": "Записывает диагностику в client-main.log; повторяющиеся сведения о сканировании и отрисовке не выводятся в чат, но предупреждения могут появляться там."
+  "config-enable-debug-logging-comment": "Записывает диагностику в client-main.log; повторяющиеся сведения о сканировании и отрисовке не выводятся в чат, но предупреждения могут появляться там.",
+  "config-tab-client": "Клиент",
+  "config-tab-server": "Сервер"
 }

@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Modules.Utils.Config;
 
 /// <summary>
-/// Parses loosely typed ConfigLib values into strongly typed settings.
+/// Parses loosely typed setting values into strongly typed settings.
 /// </summary>
 public static class ConfigValueParser
 {

@@ -1,0 +1,23 @@
+{
+  "dialog-title": "Settings",
+  "home-title": "Select a mod",
+  "empty": "No registered mods with settings are available.",
+  "back": "Back",
+  "save": "Save",
+  "reset-all": "Reset All",
+  "help": "(?)",
+  "globe": "Use global value",
+  "reset": "≈",
+  "reset-tooltip": "Reset to default",
+  "discard-title": "Discard changes?",
+  "discard-text": "You have unsaved changes. Discard them?",
+  "discard-confirm": "Discard",
+  "cancel": "Cancel",
+  "read-only": "Read-only",
+  "complex": "Complex value (edit via JSON)",
+  "saved": "Settings saved",
+  "invalid": "Some values were invalid and were normalized",
+  "section-toggle": "Enable section",
+  "world-override": "World override",
+  "hotkey-open": "Open settings"
+}

@@ -1,9 +1,11 @@
-using System.Reflection;
 using System.Text;
 using HarmonyLib;
 using Modules.Utils;
 using Modules.Utils.Compatibility;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using Modules.Setting;
+using Comerciantes.Config;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -24,7 +26,8 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
     public const string SellInventoryClass = "comerciantessell";
 
     private const string ChannelName = "tradersoverhaul";
-    private const string ConfigFileName = "tradersoverhaul.json";
+    private const string ModId = "tradersoverhaul";
+    private const string LegacyConfigFileName = "tradersoverhaul.json";
     private const string HarmonyId = "seraphmods.tradersoverhaul";
 
     private Harmony? _harmony;
@@ -36,11 +39,8 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
 
     private readonly Dictionary<string, InventoryGeneric> _serverSellInventories = new();
     private readonly Dictionary<string, long> _activeTraderSessions = new();
-    private DateTime _lastConfigWriteUtc = DateTime.MinValue;
-    private long _configRefreshTickListenerId;
-    private bool _configRefreshDirty;
-    private long _lastConfigChangeMs;
-    private bool _suppressConfigLibEvents;
+    private SettingModuleRuntime? _settingsSystem;
+    private Action? _onClientLevelFinalize;
 
     private GuiDialogCustomTrader? _tradeDialog;
     private GuiDialogTraderDirectory? _directoryDialog;
@@ -58,10 +58,11 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
     public override void Start(ICoreAPI api)
     {
         _side = api.Side;
-        Config = api.LoadModConfig<ComerciantesConfig>(ConfigFileName) ?? new ComerciantesConfig();
+        Config = api.LoadModConfig<ComerciantesConfig>(LegacyConfigFileName) ?? new ComerciantesConfig();
         Config.Normalize();
-        api.StoreModConfig(Config, ConfigFileName);
-        UpdateConfigTimestamp();
+        _settingsSystem = api.ModLoader.GetModSystem<ComerciantesSettingsSystem>()?.Runtime;
+        _settingsSystem?.RegisterProvider(new ComerciantesSettingsProvider());
+        SettingsEvents.Committed += OnSettingsCommitted;
         LegacyModGuard.WarnIfLegacySeraphUiInstalled(api, "TradersOverhaul");
 
         Calculator = new PriceCalculator(Valuations, Affinities, Saturation, SaturationGroups, SaturationCaps, CapLedger);
@@ -89,9 +90,18 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
         SaturationCaps.ApplyConfigCaps(Config.SaturationCaps);
     }
 
+    private void EnsureSettingsSystem()
+    {
+        if (_settingsSystem != null) return;
+        _settingsSystem = _sapi?.ModLoader.GetModSystem<ComerciantesSettingsSystem>()?.Runtime
+            ?? _capi?.ModLoader.GetModSystem<ComerciantesSettingsSystem>()?.Runtime;
+        _settingsSystem?.RegisterProvider(new ComerciantesSettingsProvider());
+    }
+
     public override void StartServerSide(ICoreServerAPI api)
     {
         _sapi = api;
+        EnsureSettingsSystem();
         ModDebug.InitializeServer(api, "TradersOverhaul", IsDebugActive());
 
         api.Event.SaveGameLoaded += () =>
@@ -100,6 +110,7 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
             Saturation.Load(api);
             CapLedger.Load(api);
             Directory.Load(api);
+            SyncConfigFromWorkspace();
         };
         api.Event.GameWorldSave += () =>
         {
@@ -114,9 +125,7 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
             ReturnAndCloseSellInventory(player);
         };
 
-        _configRefreshTickListenerId = api.Event.RegisterGameTickListener(OnConfigRefreshDebounceTick, 100);
-        api.Event.RegisterEventBusListener(OnServerConfigLibSettingChanged, 0.5, "configlib:tradersoverhaul:setting-changed");
-        api.Event.RegisterEventBusListener(OnServerConfigLibSaved, 0.5, "configlib:tradersoverhaul:config-saved");
+        SyncConfigFromWorkspace();
 
         _serverChannel = api.Network.RegisterChannel(ChannelName)
             .RegisterMessageType<OpenTraderRequestPacket>()
@@ -141,12 +150,14 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
     public override void StartClientSide(ICoreClientAPI api)
     {
         _capi = api;
+        EnsureSettingsSystem();
         ModDebug.InitializeClient(api, "TradersOverhaul", IsDebugActive(), echoToChat: true);
         _tradeDialog = new GuiDialogCustomTrader(api, this);
         _directoryDialog = new GuiDialogTraderDirectory(api, this);
 
-        api.Event.RegisterEventBusListener(OnClientConfigLibSettingChanged, 0.5, "configlib:tradersoverhaul:setting-changed");
-        api.Event.RegisterEventBusListener(OnClientConfigLibSaved, 0.5, "configlib:tradersoverhaul:config-saved");
+        _onClientLevelFinalize = SyncConfigFromWorkspace;
+        api.Event.LevelFinalize += _onClientLevelFinalize;
+        SyncConfigFromWorkspace();
 
         _clientChannel = api.Network.RegisterChannel(ChannelName)
             .RegisterMessageType<OpenTraderRequestPacket>()
@@ -191,238 +202,42 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
         }
     }
 
-    public void ReloadConfig(ICoreAPI? api)
+    private void SyncConfigFromWorkspace()
     {
-        if (api == null) return;
-        ComerciantesConfig? loaded = api.LoadModConfig<ComerciantesConfig>(ConfigFileName);
-        if (loaded != null)
-        {
-            loaded.Normalize();
-            Config = loaded;
-        }
+        if (_settingsSystem == null) return;
+        JObject? json = _settingsSystem.ExportEffectiveJson(ModId);
+        SettingRegistry? schema = _settingsSystem.Manager.GetSchema(ModId);
+        if (json == null || schema == null) return;
+        var next = new ComerciantesConfig();
+        SettingConfigMapper.Apply(json, schema, next);
+        ApplyRuntimeConfig(next, notifyServer: false);
+    }
+
+    private void OnSettingsCommitted(SettingCommittedEventArgs args)
+    {
+        if (!string.Equals(args.ModId, ModId, StringComparison.OrdinalIgnoreCase)) return;
+        if (_settingsSystem == null) return;
+        SettingRegistry? schema = _settingsSystem.Manager.GetSchema(ModId);
+        if (schema == null) return;
+        JObject json = _settingsSystem.ExportEffectiveJson(ModId) ?? args.EffectiveJson;
+        var next = new ComerciantesConfig();
+        SettingConfigMapper.Apply(json, schema, next);
+        bool notify = args.Authority == SettingAuthority.Server && _sapi != null && _serverChannel != null;
+        ApplyRuntimeConfig(next, notifyServer: notify);
+    }
+
+    private void ApplyRuntimeConfig(ComerciantesConfig next, bool notifyServer)
+    {
+        next.Normalize();
+        Config = next;
         ModDebug.Enabled = IsDebugActive();
         Valuations.ApplyConfigOverrides(Config.ItemValueOverrides);
         SaturationGroups.ApplyConfigGroups(Config.SaturationGroups);
         SaturationCaps.ApplyConfigCaps(Config.SaturationCaps);
-        UpdateConfigTimestamp();
-    }
-
-    private void ReloadConfigIfDiskChanged(ICoreAPI? api)
-    {
-        if (api == null) return;
-        try
+        if (notifyServer)
         {
-            string path = Path.Combine(GamePaths.ModConfig, ConfigFileName);
-            if (!File.Exists(path)) return;
-            DateTime writeUtc = File.GetLastWriteTimeUtc(path);
-            if (writeUtc > _lastConfigWriteUtc)
-            {
-                ReloadConfig(api);
-            }
+            PushLiveRefreshAfterConfigChange("Settings");
         }
-        catch
-        {
-            // Ignora errores transitorios de lectura mientras ConfigLib guarda el archivo
-        }
-    }
-
-    private void UpdateConfigTimestamp()
-    {
-        try
-        {
-            string path = Path.Combine(GamePaths.ModConfig, ConfigFileName);
-            if (File.Exists(path))
-            {
-                _lastConfigWriteUtc = File.GetLastWriteTimeUtc(path);
-            }
-        }
-        catch
-        {
-        }
-    }
-
-    private void OnServerConfigLibSettingChanged(string eventName, ref EnumHandling handling, IAttribute data)
-    {
-        if (_suppressConfigLibEvents || data is not ITreeAttribute tree) return;
-        string? setting = tree.GetString("setting");
-        IAttribute? val = tree["value"];
-        if (Config.ApplySetting(setting, val))
-        {
-            ModDebug.Enabled = IsDebugActive();
-            SyncEconomyPresetToConfigLib(_sapi, setting, persistJson: _sapi != null && _sapi.Server.IsDedicated);
-            MarkConfigRefreshDirty();
-        }
-    }
-
-    private void OnServerConfigLibSaved(string eventName, ref EnumHandling handling, IAttribute data)
-    {
-        if (_sapi == null) return;
-
-        if (_sapi.Server.IsDedicated)
-        {
-            _sapi.StoreModConfig(Config, ConfigFileName);
-            UpdateConfigTimestamp();
-        }
-        else
-        {
-            ReloadConfig(_sapi);
-        }
-
-        MarkConfigRefreshDirty();
-    }
-
-    private void MarkConfigRefreshDirty()
-    {
-        if (_sapi == null) return;
-        _configRefreshDirty = true;
-        _lastConfigChangeMs = _sapi.World.ElapsedMilliseconds;
-    }
-
-    private void OnConfigRefreshDebounceTick(float deltaTime)
-    {
-        if (_sapi == null || !_configRefreshDirty) return;
-
-        long nowMs = _sapi.World.ElapsedMilliseconds;
-        if (nowMs >= _lastConfigChangeMs && nowMs - _lastConfigChangeMs < 300) return;
-
-        _configRefreshDirty = false;
-        PushLiveRefreshAfterConfigChange("ConfigLib");
-    }
-
-    private void OnClientConfigLibSettingChanged(string eventName, ref EnumHandling handling, IAttribute data)
-    {
-        if (_suppressConfigLibEvents || data is not ITreeAttribute tree) return;
-        string? setting = tree.GetString("setting");
-        IAttribute? val = tree["value"];
-        if (Config.ApplySetting(setting, val))
-        {
-            ModDebug.Enabled = IsDebugActive();
-            SyncEconomyPresetToConfigLib(_capi, setting, persistJson: true);
-            ModDebug.Log("Comerciantes", $"Ajuste aplicado en vivo: {setting}");
-        }
-    }
-
-    private void OnClientConfigLibSaved(string eventName, ref EnumHandling handling, IAttribute data)
-    {
-        ReloadConfig(_capi);
-        ModDebug.Log("Comerciantes", "Configuracion recargada tras guardar en ConfigLib.");
-    }
-
-    private void SyncEconomyPresetToConfigLib(ICoreAPI? api, string? changedSetting, bool persistJson)
-    {
-        if (api == null || _suppressConfigLibEvents) return;
-
-        if (string.Equals(changedSetting, nameof(ComerciantesConfig.EconomyMode), StringComparison.Ordinal))
-        {
-            if (Config.EconomyMode == EconomyMode.Custom) return;
-            TryPushMultipleConfigLibSettings(api,
-            [
-                (nameof(ComerciantesConfig.EconomyMode), Config.EconomyMode.ToString()),
-                (nameof(ComerciantesConfig.BuyPriceMultiplier), Config.BuyPriceMultiplier),
-                (nameof(ComerciantesConfig.SellPayoutMultiplier), Config.SellPayoutMultiplier)
-            ], persistJson);
-            return;
-        }
-
-        if (string.Equals(changedSetting, nameof(ComerciantesConfig.BuyPriceMultiplier), StringComparison.Ordinal)
-            || string.Equals(changedSetting, nameof(ComerciantesConfig.SellPayoutMultiplier), StringComparison.Ordinal))
-        {
-            TryPushMultipleConfigLibSettings(api,
-            [
-                (nameof(ComerciantesConfig.EconomyMode), Config.EconomyMode.ToString())
-            ], persistJson);
-        }
-    }
-
-    private void TryPushMultipleConfigLibSettings(
-        ICoreAPI api,
-        IReadOnlyList<(string Key, object Value)> entries,
-        bool persistJson = false)
-    {
-        object? modCfg = GetConfigLibConfig(api);
-        if (modCfg == null)
-        {
-            if (persistJson) StoreConfigEntries(api, ConfigFileName, entries);
-            return;
-        }
-
-        MethodInfo? getSetting = modCfg.GetType().GetMethod("GetSetting", [typeof(string)]);
-        if (getSetting == null) return;
-
-        _suppressConfigLibEvents = true;
-        try
-        {
-            foreach ((string key, object value) in entries)
-            {
-                object? settingObj = getSetting.Invoke(modCfg, [key]);
-                PropertyInfo? valueProp = settingObj?.GetType().GetProperty("Value");
-                if (valueProp == null || !valueProp.CanWrite) continue;
-
-                var jsonValue = new JsonObject(JToken.FromObject(value));
-                valueProp.SetValue(settingObj, jsonValue);
-            }
-
-            if (persistJson)
-            {
-                PersistConfigLibSnapshotToJson(api, modCfg, ConfigFileName, entries);
-            }
-        }
-        finally
-        {
-            _suppressConfigLibEvents = false;
-        }
-    }
-
-    private static object? GetConfigLibConfig(ICoreAPI api)
-    {
-        ModSystem? cfgLib = api.ModLoader.GetModSystem("ConfigLib.ConfigLibModSystem");
-        if (cfgLib == null) return null;
-
-        MethodInfo? getConfig = cfgLib.GetType().GetMethod("GetConfig", [typeof(string)]);
-        return getConfig?.Invoke(cfgLib, ["tradersoverhaul"]);
-    }
-
-    private static void PersistConfigLibSnapshotToJson(
-        ICoreAPI api,
-        object modCfg,
-        string fileName,
-        IReadOnlyList<(string Key, object Value)> fallbackEntries)
-    {
-        JObject target = api.LoadModConfig<JObject>(fileName) ?? new JObject();
-        MethodInfo? getSetting = modCfg.GetType().GetMethod("GetSetting", [typeof(string)]);
-
-        if (getSetting != null)
-        {
-            foreach (PropertyInfo prop in typeof(ComerciantesConfig).GetProperties(BindingFlags.Public | BindingFlags.Instance))
-            {
-                if (!prop.CanWrite) continue;
-                object? settingObj = getSetting.Invoke(modCfg, [prop.Name]);
-                if (settingObj?.GetType().GetProperty("Value")?.GetValue(settingObj) is JsonObject jo && jo.Token != null)
-                {
-                    target[prop.Name] = jo.Token.DeepClone();
-                }
-            }
-        }
-
-        foreach ((string key, object value) in fallbackEntries)
-        {
-            target[key] = JToken.FromObject(value);
-        }
-
-        api.StoreModConfig(target, fileName);
-    }
-
-    private static void StoreConfigEntries(
-        ICoreAPI api,
-        string fileName,
-        IReadOnlyList<(string Key, object Value)> entries)
-    {
-        JObject target = api.LoadModConfig<JObject>(fileName) ?? new JObject();
-        foreach ((string key, object value) in entries)
-        {
-            target[key] = JToken.FromObject(value);
-        }
-        api.StoreModConfig(target, fileName);
     }
 
     private void PushLiveRefreshAfterConfigChange(string reason)
@@ -499,7 +314,6 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
     {
         if (_sapi == null) return;
 
-        ReloadConfigIfDiskChanged(_sapi);
         if (!Config.EnableInstantTrade) return;
 
         InventoryGeneric sellInv = GetOrOpenServerSellInventory(player);
@@ -538,7 +352,6 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
     {
         if (_sapi == null) return;
 
-        ReloadConfigIfDiskChanged(_sapi);
         _activeTraderSessions[player.PlayerUID] = trader.EntityId;
         TraderEntityInterop.ClearInteractingPlayer(trader, player.Entity);
         InventoryGeneric sellInv = GetOrOpenServerSellInventory(player);
@@ -585,7 +398,6 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
     private void OnServerSellQuoteRequest(IServerPlayer player, SellSlotQuoteRequestPacket packet)
     {
         if (_sapi == null || Calculator == null) return;
-        ReloadConfigIfDiskChanged(_sapi);
 
         InventoryGeneric sellInv = GetOrOpenServerSellInventory(player);
         List<SellSlotValuationEntry>? quotes = null;
@@ -624,7 +436,6 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
     private void OnServerTradeRequest(IServerPlayer player, TradeRequestPacket packet)
     {
         if (_sapi == null || Calculator == null) return;
-        ReloadConfigIfDiskChanged(_sapi);
 
         EntityTradingHumanoid? liveTrader = _sapi.World.GetEntityById(packet.EntityId) as EntityTradingHumanoid;
         KnownTraderRecord? known = Directory.GetKnownTrader(player.PlayerUID, packet.EntityId);
@@ -906,7 +717,6 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
     {
         if (_sapi == null) return;
 
-        ReloadConfigIfDiskChanged(_sapi);
         IReadOnlyCollection<KnownTraderRecord> records = Directory.GetKnownTraders(player.PlayerUID);
         var response = new KnownTradersSyncPacket
         {
@@ -1187,7 +997,6 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
 
     private void OnClientTraderState(TraderStateSyncPacket packet)
     {
-        ReloadConfigIfDiskChanged(_capi);
         _tradeDialog?.UpdateState(packet);
         if (_tradeDialog != null && !_tradeDialog.IsOpened())
         {
@@ -1197,7 +1006,6 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
 
     private void OnClientConfigReloaded(ConfigReloadedNotifyPacket _)
     {
-        ReloadConfigIfDiskChanged(_capi);
         if (_directoryDialog != null && _directoryDialog.IsOpened())
         {
             _clientChannel?.SendPacket(new DirectoryOpenRequestPacket());
@@ -1237,20 +1045,10 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
 
     public override void Dispose()
     {
-        if (_sapi != null)
+        SettingsEvents.Committed -= OnSettingsCommitted;
+        if (_capi != null && _onClientLevelFinalize != null)
         {
-            if (_configRefreshTickListenerId != 0)
-            {
-                _sapi.Event.UnregisterGameTickListener(_configRefreshTickListenerId);
-                _configRefreshTickListenerId = 0;
-            }
-            _sapi.Event.UnregisterEventBusListener(OnServerConfigLibSettingChanged);
-            _sapi.Event.UnregisterEventBusListener(OnServerConfigLibSaved);
-        }
-        if (_capi != null)
-        {
-            _capi.Event.UnregisterEventBusListener(OnClientConfigLibSettingChanged);
-            _capi.Event.UnregisterEventBusListener(OnClientConfigLibSaved);
+            _capi.Event.LevelFinalize -= _onClientLevelFinalize;
         }
         _harmony?.UnpatchAll(HarmonyId);
         if (_side == EnumAppSide.Client)

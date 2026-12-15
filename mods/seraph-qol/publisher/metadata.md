@@ -11,10 +11,10 @@
 - **Lado (`Side`):** `Universal`
 - **Versión de Vintage Story:** `1.22.0`
 - **Categoría sugerida:** Quality of Life / Utility
-- **Tags sugeridos:** `QoL`, `Inventory`, `Radial Menu`, `Fauna`, `ConfigLib`
-- **Dependencias obligatorias:** `game` (`1.22.0`), `survival` (`1.22.0`)
+- **Tags sugeridos:** `QoL`, `Inventory`, `Radial Menu`, `Fauna`, `Settings`
+- **Dependencias obligatorias:** `game` (`1.22.0`), `survival` (`1.22.0`), `vsimgui` (`1.2.7`, solo cliente; renderiza el diálogo de settings)
 - **Idiomas soportados:** `en`, `es-es`, `es-419`, `ru`
-- **Canales de configuración:** `ModConfig/seraphqol.json` (cliente), `ModConfig/seraphqol-server.json` (servidor) y **ConfigLib**
+- **Canales de configuración:** `ModConfig/seraphqol.json` (cliente), `ModConfig/seraphqol-server.json` (servidor), overrides de partida en `SaveGame.StoreData` y ajustes locales aislados por servidor/mundo en modo multijugador mediante el diálogo de settings compartido (`Ctrl+Alt+O`)
 
 ## Short Description (ModDB Tagline, EN, ≤150 chars)
 > QoL suite: inventory sorting, locks & refill, alloy calculator, radial menus, compass HUD, health bars, item tracking, bigger backpacks and fauna rebalance.
@@ -24,7 +24,7 @@
 - Fauna starts on the `Vanilla` preset: `EnableFaunaRebalance` is off and all health/drop multipliers are `1.0`. Animal balance only changes after selecting another preset or editing multipliers manually.
 - Stack sizes, backpack capacity, AutoLoot and loot profiles remain opt-in and disabled by default, so a fresh install keeps vanilla inventory and loot behavior until those modules are enabled.
 - Los límites de stack se calculan desde una base original inmutable por collectible: las resincronizaciones de política no duplican el máximo, por lo que los merges del cliente coinciden con el servidor y no dejan stacks fantasma. En single-player solo el servidor integrado aplica la política sobre los collectibles compartidos, evitando que el cliente vuelva a duplicar la base; la capacidad de mochila sigue la misma regla.
-- ConfigLib presents settings in contiguous feature groups: inventory/UI, crafting, world awareness, server policy/balance and diagnostics.
+- The built-in settings dialog (`Ctrl+Alt+O`) groups client and server options into tabs and sub-tabs with help, per-setting reset, a globe button for single-player global promotion, Reset All and Save.
 
 ## Bloomery Menu
 
@@ -51,7 +51,7 @@
 - Container transfers are tracked automatically whenever Item Activity is enabled; there is no separate container toggle. Older saved `ItemActivityTrackContainers` values are normalized to enabled.
 - Persistent player storages, including modded hotbars, hunter bags and pouches, are tracked as possession. Transient system inventories such as the creative catalogue and the `ground` drop-staging inventory are ignored. Before a drop or pickup is written to history, it is corroborated against a matching world item entity appearing or being collected near the player (`~8` blocks, `~1 s`). Internal moves, sorting, quick-swaps and modded inventory reshuffles therefore produce no phantom entries, and resizing a modded inventory silently re-baselines. Container transfers are unaffected.
 - Ruined, collapsed and other retrieve-only containers are not sorted by default. Server admins can opt in with the `AllowSortingRuinedContainers` policy setting (off by default).
-- The HUD defaults to 10 visible cards and supports all four screen corners plus X/Y offsets through ConfigLib.
+- The HUD defaults to 10 visible cards and supports all four screen corners plus X/Y offsets through the settings dialog.
 - When debug logging is enabled (or `SERAPHQOL_DEV_MODE=1`), diagnostics are written to `client-main.log` without echoing repeated scan/render details to chat. History summaries report the action, event, and record count.
 
 ## Estado de Media y Templates
@@ -62,7 +62,7 @@
 - [x] `publisher/images/external-logo.jpg` (`480x320` JPG — External Logo / social embeds)
 - [x] `publisher/images/icon.jpg` (`1024x1024` JPG)
 - [x] `publisher/images/cover.jpg` (`1376x768` JPG)
-- [x] `publisher/screenshots/` (6 capturas añadidas: inventario, calculadora de aleaciones, menú radial, barras de vida e insignias, partículas y ConfigLib; `07-compass-hud.jpg` pendiente de captura manual)
+- [x] `publisher/screenshots/` (6 capturas añadidas: inventario, calculadora de aleaciones, menú radial, barras de vida e insignias, partículas y diálogo de configuración; `07-compass-hud.jpg` pendiente de captura manual)
 
 ## URLs y Placeholders pendientes antes de publicar
 

@@ -133,5 +133,14 @@
   "config-saturation-cap-window-days-comment": "Скользящее окно для лимитов единиц и GEV.",
   "tooltip-sell-units": "Продано здесь: {0}/{1}",
   "tooltip-sell-gew": "Мировой GEV: {0}/{1} (последние {2} дн.)",
-  "tooltip-sell-cap-reached": "Оценка: достигнут лимит продаж."
+  "tooltip-sell-cap-reached": "Оценка: достигнут лимит продаж.",
+  "config-tab-general": "Общие",
+  "config-item-value-overrides": "Переопределения стоимости предметов",
+  "config-saturation-caps": "Лимиты насыщения",
+  "config-saturation-caps-comment": "Переопределения лимитов по шаблону с необязательными MaxUnits и MaxVolumeGev (JSON-объект).",
+  "config-item-value-overrides-comment": "Переопределяет базовую стоимость предметов по коду (JSON-объект код → число).",
+  "config-tab-server": "Сервер",
+  "config-tab-client": "Клиент",
+  "config-saturation-groups-comment": "Сопоставляет названия групп насыщения с шаблонами кодов предметов/блоков (JSON-объект массивов строк).",
+  "config-saturation-groups": "Группы насыщения"
 }

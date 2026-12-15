@@ -133,5 +133,14 @@
   "config-saturation-cap-window-days-comment": "Ventana móvil usada para los cupos de unidades y GEV.",
   "tooltip-sell-units": "Unidades vendidas aquí: {0}/{1}",
   "tooltip-sell-gew": "GEV global: {0}/{1} (últimos {2} días)",
-  "tooltip-sell-cap-reached": "Valoración: cupo de ventas alcanzado."
+  "tooltip-sell-cap-reached": "Valoración: cupo de ventas alcanzado.",
+  "config-tab-general": "General",
+  "config-item-value-overrides": "Valores de objetos",
+  "config-saturation-caps": "Límites de saturación",
+  "config-saturation-caps-comment": "Sobrescrituras de límites por patrón con MaxUnits y MaxVolumeGev opcionales (objeto JSON).",
+  "config-item-value-overrides-comment": "Sobrescribe el valor base de objetos por código (objeto JSON que asigna código a número).",
+  "config-tab-server": "Servidor",
+  "config-tab-client": "Cliente",
+  "config-saturation-groups-comment": "Asigna nombres de grupos de saturación a patrones de código de objetos/bloques (objeto JSON de listas de texto).",
+  "config-saturation-groups": "Grupos de saturación"
 }

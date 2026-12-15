@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using Modules.Setting;
 using Xunit;
 
 namespace Comerciantes.Tests;
@@ -50,33 +50,29 @@ public sealed class LocalizationTests
     }
 
     [Fact]
-    public void ConfigLibPatches_AllTranslationKeysExistInAllLanguages()
+    public void SettingsSchema_AllTranslationKeysExistInAllLanguages()
     {
         Dictionary<string, Dictionary<string, string>> langs = LoadAllLangFiles();
-        string cfgPath = Path.Combine(TestRepoPaths.ComerciantesAssetsDir, "config", "configlib-patches.json");
-        JObject root = JObject.Parse(File.ReadAllText(cfgPath));
-        JArray settings = (JArray)root["settings"]!;
+        var provider = new ComerciantesSettingsProvider();
+        var registry = new SettingRegistry();
+        provider.Register(registry);
 
         var referencedKeys = new List<string>();
-        foreach (JObject entry in settings.OfType<JObject>())
+        foreach (SettingDescriptor descriptor in registry.Descriptors.Where(d => d.IsVisible))
         {
-            foreach (string field in new[] { "title", "ingui", "comment" })
-            {
-                string? raw = entry[field]?.ToString();
-                if (!string.IsNullOrWhiteSpace(raw))
-                {
-                    Assert.StartsWith($"{ComerciantesLang.Domain}:", raw);
-                    referencedKeys.Add(raw[(ComerciantesLang.Domain.Length + 1)..]);
-                }
-            }
+            referencedKeys.Add(descriptor.LabelKey);
+            referencedKeys.Add(descriptor.HelpKey);
         }
+        referencedKeys.AddRange(registry.Tabs.Select(t => t.LabelKey));
+        referencedKeys.AddRange(registry.SubTabs.Select(st => st.LabelKey));
+        referencedKeys.AddRange(registry.Sections.Select(s => s.LabelKey));
 
-        Assert.NotEmpty(referencedKeys);
-        foreach (string locale in SupportedLocales)
+        foreach (string key in referencedKeys.Where(k => !string.IsNullOrWhiteSpace(k)).Distinct())
         {
-            foreach (string key in referencedKeys)
+            foreach (string locale in SupportedLocales)
             {
-                Assert.True(langs[locale].ContainsKey(key), $"Missing ConfigLib key '{key}' in {locale}.json");
+                Assert.True(langs[locale].TryGetValue(key, out string? value) && !string.IsNullOrWhiteSpace(value),
+                    $"Missing settings translation key '{key}' in {locale}.json");
             }
         }
     }

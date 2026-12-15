@@ -19,6 +19,7 @@
 
   <Import Project="..\..\modules\ui\UI.props" />
   <Import Project="..\..\modules\utils\Utils.props" />
+  <Import Project="..\..\modules\setting\Setting.props" />
 
   <ItemGroup>
     <InternalsVisibleTo Include="SeraphQoL.Tests" />

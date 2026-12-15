@@ -133,5 +133,14 @@
   "config-saturation-cap-window-days-comment": "Rolling window used for unit and GEV caps.",
   "tooltip-sell-units": "Units sold here: {0}/{1}",
   "tooltip-sell-gew": "Global GEV: {0}/{1} (last {2} days)",
-  "tooltip-sell-cap-reached": "Valuation: sales cap reached."
+  "tooltip-sell-cap-reached": "Valuation: sales cap reached.",
+  "config-tab-general": "General",
+  "config-item-value-overrides": "Item value overrides",
+  "config-saturation-caps": "Saturation caps",
+  "config-saturation-caps-comment": "Per-pattern cap overrides with optional MaxUnits and MaxVolumeGev (JSON object).",
+  "config-item-value-overrides-comment": "Overrides item base values by item code (JSON object mapping code to number).",
+  "config-tab-server": "Server",
+  "config-tab-client": "Client",
+  "config-saturation-groups-comment": "Maps saturation group names to item/block code patterns (JSON object of string arrays).",
+  "config-saturation-groups": "Saturation groups"
 }
