@@ -7,6 +7,7 @@
     <AssemblyName>TradersOverhaul</AssemblyName>
     <RootNamespace>Comerciantes</RootNamespace>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <SettingAssetDomain>tradersoverhaul</SettingAssetDomain>
 
     <VintageStoryDir Condition="'$(VINTAGE_STORY)' != ''">$(VINTAGE_STORY)</VintageStoryDir>
     <VintageStoryDir Condition="'$(VintageStoryDir)' == ''">$(AppData)\Vintagestory</VintageStoryDir>

@@ -11,7 +11,7 @@
 - **Versión de Vintage Story:** `1.22.0`
 - **Categoría sugerida:** Economy / Gameplay
 - **Tags sugeridos:** `Traders`, `Economy`, `QoL`, `UI`, `Settings`
-- **Dependencias obligatorias:** `game` (`1.22.0`), `survival` (`1.22.0`), `vsimgui` (`1.2.7`, solo cliente; renderiza el diálogo de settings)
+- **Dependencias obligatorias:** `game` (`1.22.0`), `survival` (`1.22.0`)
 - **Idiomas soportados:** `en`, `es-es`, `es-419`, `ru`
 - **Canales de configuración:** `ModConfig/tradersoverhaul.json` (cliente), `ModConfig/tradersoverhaul-server.json` (reglas de servidor incluyendo `ItemValueOverrides`, `SaturationGroups`, `SaturationCaps` y multiplicadores de compra/venta), overrides de partida en `SaveGame.StoreData` y ajustes locales aislados por servidor/mundo en multijugador mediante el diálogo de settings compartido (`Ctrl+Alt+O`); el directorio se abre con `K` o el botón de la ventana de comercio
 

@@ -1,7 +1,7 @@
 # Task: Migración del sistema UI a ImGui por componentes
 
 - **Origen**: petición del usuario tras el diálogo de ajustes ImGui (`GuiDialogSettingsImGui`): «arma un ODD para migrar todo el sistema UI al ImGui usando el comportamiento de componente», migrando también los componentes sueltos y los valores harcodeados inventariados en `to-migration.md` (§2), y editando los SVG/estilos para parecerse a la interfaz vanilla.
-- **Estado**: `in-progress` — P0 (fundación) y P1 (ajustes) hechas; P2–P4 pendientes.
+- **Estado**: `cancelled` — El usuario solicitó retirar ImGui (`vsimgui`) y usar `SystemUI` (`modules/ui`) conservando el estilo vanilla de Vintage Story. Se conserva este documento solo como registro histórico.
 - **Tamaño**: L (multi-fase; cada fase se entrega y verifica por separado)
 - **Archivos clave**: `modules/setting/src/UI/ImGuiImage.cs`, `modules/setting/src/UI/GuiDialogSettingsImGui.cs`, `modules/setting/assets/seraphsettinglib/icons/*.svg`, `modules/setting/Setting.props`, `modules/setting/libs/` (VSImGui.dll + ImGui.NET.dll, `Private=false`), `modules/ui/src/`
 - **Relaciones**: `odd/shared-settings-library.md` (diálogo de ajustes origen), `to-migration.md` §2 (inventario legacy UI), `AGENT.md` (cero código muerto, referencias `Private=false`, no empaquetar dlls)
@@ -10,7 +10,7 @@
 
 Migrar todo el sistema UI de los mods (componentes de `modules/ui`, diálogos y renderers de `mods/seraph-qol` y `mods/comerciantes`, y los elementos harcodeados del propio diálogo de ajustes) al modelo de componentes inmediatos de ImGui sobre VSImGui, conservando el comportamiento de componente (draws stateless + structs de opciones) y el aspecto vanilla: el estilo por defecto de VSImGui ya usa fuentes y colores de Vintage Story, y nunca se aplica el estilo dark por defecto de ImGui.
 
-Entran en alcance: el componente de imagen (PNG / SVG / ítem 3D del juego), los iconos SVG del diálogo de ajustes (world→globo, info-square→ayuda, book-2→reset por defecto) guardados tal cual en `assets/seraphsettinglib/icons/`, los valores harcodeados de `to-migration.md` §2.2/§2.3 y el naming §2.1.
+Entran en alcance: el componente de imagen (PNG / SVG / ítem 3D del juego), los iconos SVG del diálogo de ajustes (world→globo, info-square→ayuda, book-2→reset por defecto) guardados tal cual en `assets/seraphsettinglib/textures/icons/`, los valores harcodeados de `to-migration.md` §2.2/§2.3 y el naming §2.1.
 
 Quedan fuera de alcance (lo cubren sus propios tasks, ver `to-migration.md`): §1 debug legacy (`ModDebug`, guard del mod legacy), §3 service-locator/reflexión y §5 prioridades P0/P3 de ese documento.
 
@@ -28,7 +28,7 @@ Quedan fuera de alcance (lo cubren sus propios tasks, ver `to-migration.md`): §
 
 - [x] Componente `ImGuiImage` (`modules/setting/src/UI/ImGuiImage.cs`): `DrawPng`/`DrawSvg`/`DrawItem` (cursor) y `DrawPngRect`/`DrawSvgRect`/`DrawItemRect` (rect), `ImGuiImageFit {Contain, Cover}`, alineación y tint configurables, `ComputeFit` puro.
 - [x] `ImGuiTextureCache`: caché PNG/SVG con limpieza en `ReloadTextures` y fallos cacheados + log.
-- [x] Iconos Tabler guardados tal cual: `assets/seraphsettinglib/icons/world.svg`, `info-square.svg`, `book-2.svg`; incluidos en ambos zip vía Content en `Setting.props` (dominio `seraphsettinglib:icons/...`).
+- [x] Iconos Tabler guardados tal cual: `assets/seraphsettinglib/textures/icons/world.svg`, `info-square.svg`, `book-2.svg`; incluidos en ambos zip vía Content en `Setting.props` (dominio `seraphqol:textures/icons/...`).
 - [ ] Resto de componentes base (botón, panel, inputs, texto) según los consuma P1/P2 — no se crean en abstracto (cero código muerto).
 
 ## P1 — Diálogo de ajustes (hardcodeado → componentes)

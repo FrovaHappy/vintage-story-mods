@@ -7,13 +7,14 @@
     <AssemblyName>SeraphQoL</AssemblyName>
     <RootNamespace>SeraphQoL</RootNamespace>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <SettingAssetDomain>seraphqol</SettingAssetDomain>
 
     <VintageStoryDir Condition="'$(VINTAGE_STORY)' != ''">$(VINTAGE_STORY)</VintageStoryDir>
     <VintageStoryDir Condition="'$(VintageStoryDir)' == ''">$(AppData)\Vintagestory</VintageStoryDir>
   </PropertyGroup>
 
   <PropertyGroup>
-    <UiComponents>Theme;RichText;DialogBase;ComposerLayout</UiComponents>
+    <UiComponents>Theme;RichText;DialogBase;DynamicElements;IconButton;ComposerLayout;ComposerText;ComposerDynamic;ComposerIconButton</UiComponents>
     <UtilsComponents>Debug;Config;Localization;Inventory;Compatibility</UtilsComponents>
   </PropertyGroup>
 

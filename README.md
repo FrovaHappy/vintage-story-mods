@@ -69,7 +69,7 @@ vintage-story-mods/
 
 ### Módulos compartidos
 
-- **`modules/setting`** — Módulo de settings integrado por fuente en ambos mods: motor de settings, proveedores, persistencia JSON/SaveGame, sincronización MP, permisos y diálogo propio (`Ctrl+Alt+O`). Un hub en runtime coordina las copias cargadas y la versión de implementación más reciente (desempate por versión de mod) actúa como host único. No requiere mod-librería separada; la única dependencia externa es el mod de cliente `vsimgui` (≥1.2.7), que renderiza el diálogo ImGui con estilo vanilla (sus DLL no se empaquetan).
+- **`modules/setting`** — Módulo de settings integrado por fuente en ambos mods: motor de settings, proveedores, persistencia JSON/SaveGame, sincronización MP, permisos y diálogo propio (`Ctrl+Alt+O`) construido sobre `SystemUI` con estilo vanilla. Un hub en runtime coordina las copias cargadas y la versión de implementación más reciente (desempate por versión de mod) actúa como host único. Sin dependencias externas ni mod-librería separada.
 - **`modules/ui`** — Sistema de componentes de interfaz (`SystemUITheme`, `UiDialogBase`, `UiComposerExtensions`, etc.). Se compila por componente dentro de cada mod: ningún mod enlaza DLL ni dependencia de runtime.
 - **`modules/utils`** — Utilidades compartidas (`ModDebug`, parsers de valores, i18n, resolución de ítems y compatibilidad legacy).
 

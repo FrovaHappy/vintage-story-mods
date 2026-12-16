@@ -45,10 +45,24 @@ public sealed class UiIconTextButton : GuiElementTextButton
         _iconTexture?.Dispose();
         _iconTexture = null;
 
-        if (_iconAsset != null && api.Assets.TryGet(_iconAsset) != null)
+        if (_iconAsset != null)
         {
-            int scaledPx = (int)Math.Round(scaled(_iconSize));
-            _iconTexture = api.Gui.LoadSvg(_iconAsset, scaledPx, scaledPx, scaledPx, scaledPx, _iconColor);
+            if (api.Assets.TryGet(_iconAsset) == null)
+            {
+                api.Logger.Warning(
+                    $"[SystemUI] Icon asset not found for button '{Text}': {_iconAsset}");
+            }
+            else
+            {
+                int scaledPx = (int)Math.Round(scaled(_iconSize));
+                _iconTexture = api.Gui.LoadSvg(_iconAsset, scaledPx, scaledPx, scaledPx, scaledPx, _iconColor);
+                if (_iconTexture is not { TextureId: > 0 })
+                {
+                    int tid = _iconTexture?.TextureId ?? -1;
+                    api.Logger.Warning(
+                        $"[SystemUI] Icon texture failed to load for button '{Text}': {_iconAsset} (TextureId={tid})");
+                }
+            }
         }
     }
 

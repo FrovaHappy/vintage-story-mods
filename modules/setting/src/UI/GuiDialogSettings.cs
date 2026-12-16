@@ -1,0 +1,2174 @@
+using System.Globalization;
+using Cairo;
+using Newtonsoft.Json.Linq;
+using SystemUI;
+using Vintagestory.API.Client;
+using Vintagestory.API.Common;
+using Vintagestory.API.Config;
+using Vintagestory.API.MathTools;
+
+namespace Modules.Setting;
+
+/// <summary>
+/// Vanilla-styled settings dialog built on SystemUI (<see cref="UiDialogBase"/>):
+/// mod cards home screen, grouped sidebar acting as an anchor index, one continuous
+/// scrollable panel containing every tab/subtab/section (sidebar = quick-jump),
+/// and schema-driven controls operating on a draft of the effective settings layer.
+/// </summary>
+public sealed class GuiDialogSettings : UiDialogBase
+{
+    private const double SidebarWidth = 280;
+    private const double SidebarGap = 12;
+    private const double ScrollbarWidth = 18;
+    private const double ScrollbarGap = 6;
+    private const double HeaderHeight = 36;
+    private const double FooterHeight = 40;
+
+    private const double SidebarPadding = 8;
+    private const double SidebarScrollbarWidth = 12;
+    private const double SidebarScrollbarGap = 4;
+
+    private const int FloatSliderSteps = 1000;
+
+    private static readonly double[] DirtyColor = [0.95, 0.55, 0.25, 1.0];
+
+    private readonly SettingModuleRuntime _system;
+    private string _selectedTabId = string.Empty;
+    private string _selectedSubTabId = string.Empty;
+    private SettingsDraft? _draft;
+    private bool _confirmDiscard;
+    private bool _forceClose;
+    private string? _statusKey;
+
+    private ElementBounds? _clipBounds;
+    private ElementBounds? _scrollContainerBounds;
+    private double _totalContentHeight;
+    private double _viewportHeight;
+    private float _scrollPos;
+    private string? _pendingScrollToId;
+    private readonly Dictionary<string, double> _subTabScrollY = new(StringComparer.OrdinalIgnoreCase);
+
+    private ElementBounds? _sidebarClipBounds;
+    private ElementBounds? _sidebarContainerBounds;
+    private double _sidebarTotalContentHeight;
+    private double _sidebarViewportHeight;
+    private float _sidebarScrollPos;
+    private readonly List<string> _disabledControlKeys = [];
+    private readonly List<HoverTarget> _hoverTargets = [];
+    private readonly Dictionary<string, SettingSliderElement> _sliders = new(StringComparer.OrdinalIgnoreCase);
+    private bool _syncingControl;
+    private string? _activeTooltipText;
+
+    public string SelectedModId { get; private set; } = string.Empty;
+
+    public GuiDialogSettings(ICoreClientAPI capi, SettingModuleRuntime system)
+        : base(capi)
+    {
+        _system = system;
+    }
+
+    protected override string ComposerKey => "seraphsettinglib_settings";
+    protected override string DialogTitle => Text("dialog-title");
+    protected override double DialogWidth => 960;
+    protected override double DialogHeight => 580;
+
+    public void Open() => TryOpen();
+
+    public void Close()
+    {
+        _forceClose = true;
+        TryClose();
+        _forceClose = false;
+    }
+
+    public void PrepareToOpen()
+    {
+        SelectedModId = string.Empty;
+        _selectedTabId = string.Empty;
+        _selectedSubTabId = string.Empty;
+        _draft = null;
+        _confirmDiscard = false;
+        _statusKey = null;
+        _scrollPos = 0f;
+        _sidebarScrollPos = 0f;
+        _pendingScrollToId = null;
+        _subTabScrollY.Clear();
+    }
+
+    public void RefreshFromExternal()
+    {
+        if (!IsOpened()) return;
+        if (!string.IsNullOrEmpty(SelectedModId))
+        {
+            SettingsWorkspace? workspace = _system.GetWorkspace(SelectedModId);
+            if (workspace == null)
+            {
+                SelectedModId = string.Empty;
+                _draft = null;
+            }
+            else if (_draft == null || !_draft.IsDirty)
+            {
+                _draft = workspace.CreateDraft();
+            }
+        }
+        RefreshView();
+    }
+
+    public override bool TryClose()
+    {
+        if (!_forceClose && _draft is { IsDirty: true })
+        {
+            _confirmDiscard = true;
+            RefreshView();
+            return false;
+        }
+        return base.TryClose();
+    }
+
+    public override void OnGuiClosed()
+    {
+        base.OnGuiClosed();
+        DiscardAndReturnHome();
+    }
+
+    protected override void ComposeContent(GuiComposer composer, ElementBounds contentBounds)
+    {
+        _clipBounds = null;
+        _scrollContainerBounds = null;
+        _sidebarClipBounds = null;
+        _sidebarContainerBounds = null;
+        _subTabScrollY.Clear();
+        _disabledControlKeys.Clear();
+        _hoverTargets.Clear();
+        _sliders.Clear();
+        _activeTooltipText = null;
+
+        double topY = contentBounds.fixedY;
+
+        if (_confirmDiscard)
+        {
+            ComposeDiscardModal(composer, topY);
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(SelectedModId))
+        {
+            SettingsWorkspace? workspace = _system.GetWorkspace(SelectedModId);
+            if (workspace == null)
+            {
+                SelectedModId = string.Empty;
+                _draft = null;
+                ComposeHome(composer, topY);
+                return;
+            }
+            ComposeSettings(composer, workspace, topY);
+            return;
+        }
+
+        ComposeHome(composer, topY);
+    }
+
+    protected override void OnComposed(GuiComposer composer)
+    {
+        foreach (string key in _disabledControlKeys)
+        {
+            if (composer.GetElement(key) is GuiElementControl control) control.Enabled = false;
+        }
+
+        GuiElementHoverText? tooltip = composer.GetHoverText("sharedTooltip");
+        if (tooltip != null)
+        {
+            tooltip.SetAutoDisplay(false);
+            tooltip.SetVisible(false);
+        }
+
+        GuiElementScrollbar? scrollbar = composer.GetScrollbar("settingsScrollbar");
+        if (scrollbar != null)
+        {
+            // Preserve the intended offset: SetHeights triggers the callback with the
+            // fresh scrollbar's handle position (0), and vanilla SetScrollbarPosition(int)
+            // expects a handle pixel offset and fires the callback with 0f. So apply the
+            // content offset through CurrentYPosition (which converts using the factor).
+            float desiredScroll = _scrollPos;
+            string? pendingAnchor = _pendingScrollToId;
+            _pendingScrollToId = null;
+
+            scrollbar.SetHeights((float)_viewportHeight, (float)_totalContentHeight);
+            double maxScroll = Math.Max(0, _totalContentHeight - _viewportHeight);
+            if (!string.IsNullOrEmpty(pendingAnchor) &&
+                _subTabScrollY.TryGetValue(pendingAnchor, out double targetY))
+            {
+                desiredScroll = (float)Math.Clamp(targetY, 0, maxScroll);
+            }
+            else
+            {
+                desiredScroll = (float)Math.Clamp(desiredScroll, 0, maxScroll);
+            }
+
+            _scrollPos = desiredScroll;
+            scrollbar.CurrentYPosition = desiredScroll;
+            OnScrollbarValueChanged(desiredScroll);
+        }
+
+        GuiElementScrollbar? sidebarScrollbar = composer.GetScrollbar("sidebarScrollbar");
+        if (sidebarScrollbar != null)
+        {
+            float desiredSidebarScroll = _sidebarScrollPos;
+            sidebarScrollbar.SetHeights((float)_sidebarViewportHeight, (float)_sidebarTotalContentHeight);
+            double maxScroll = Math.Max(0, _sidebarTotalContentHeight - _sidebarViewportHeight);
+            desiredSidebarScroll = (float)Math.Clamp(desiredSidebarScroll, 0, maxScroll);
+            _sidebarScrollPos = desiredSidebarScroll;
+            sidebarScrollbar.CurrentYPosition = desiredSidebarScroll;
+            OnSidebarScrollbarValueChanged(desiredSidebarScroll);
+        }
+    }
+
+    public override void OnMouseMove(MouseEvent args)
+    {
+        base.OnMouseMove(args);
+        UpdateHoverTooltip(args.X, args.Y);
+    }
+
+    public override void OnMouseWheel(MouseWheelEventArgs args)
+    {
+        base.OnMouseWheel(args);
+        if (args.IsHandled) return;
+
+        int mouseX = capi.Input.MouseX;
+        int mouseY = capi.Input.MouseY;
+        if (_sidebarClipBounds != null && _sidebarClipBounds.PointInside(mouseX, mouseY))
+        {
+            SingleComposer?.GetScrollbar("sidebarScrollbar")?.OnMouseWheel(capi, args);
+        }
+        else if (_clipBounds != null && _clipBounds.PointInside(mouseX, mouseY))
+        {
+            SingleComposer?.GetScrollbar("settingsScrollbar")?.OnMouseWheel(capi, args);
+        }
+        UpdateHoverTooltip(mouseX, mouseY);
+    }
+
+    private void UpdateHoverTooltip(int mouseX, int mouseY)
+    {
+        GuiElementHoverText? tooltip = SingleComposer?.GetHoverText("sharedTooltip");
+        if (tooltip == null) return;
+
+        string? matched = null;
+        for (int i = _hoverTargets.Count - 1; i >= 0; i--)
+        {
+            HoverTarget target = _hoverTargets[i];
+            if (target.ClipBounds != null && !target.ClipBounds.PointInside(mouseX, mouseY))
+            {
+                continue;
+            }
+            if (target.Bounds.PointInside(mouseX, mouseY))
+            {
+                matched = target.Text;
+                break;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(matched))
+        {
+            if (_activeTooltipText != null)
+            {
+                _activeTooltipText = null;
+                tooltip.SetVisible(false);
+            }
+            return;
+        }
+
+        if (!string.Equals(_activeTooltipText, matched, StringComparison.Ordinal))
+        {
+            _activeTooltipText = matched;
+            tooltip.SetNewText(matched);
+        }
+        tooltip.SetFollowMouse(true);
+        tooltip.SetVisible(true);
+    }
+
+    private void OnScrollbarValueChanged(float value)
+    {
+        _scrollPos = value;
+        if (_scrollContainerBounds != null)
+        {
+            _scrollContainerBounds.fixedY = -value;
+            _scrollContainerBounds.CalcWorldBounds();
+        }
+    }
+
+    private void OnSidebarScrollbarValueChanged(float value)
+    {
+        _sidebarScrollPos = value;
+        if (_sidebarContainerBounds != null)
+        {
+            _sidebarContainerBounds.fixedY = -value;
+            _sidebarContainerBounds.CalcWorldBounds();
+        }
+    }
+
+    // ---- Discard Confirmation ----
+
+    private void ComposeDiscardModal(GuiComposer composer, double topY)
+    {
+        const double modalW = 440;
+        const double modalH = 176;
+        double mx = (DialogWidth - modalW) / 2.0;
+        double my = topY + (DialogHeight - modalH) / 2.0;
+
+        composer.AddPanelCard(mx, my, modalW, modalH, Theme);
+        composer.AddStaticText(
+            Text("discard-title"),
+            Theme.HighlightFont(detail: false, bold: true),
+            ElementBounds.Fixed(mx + 20, my + 18, modalW - 40, 26));
+        composer.AddStaticText(
+            Text("discard-text"),
+            Theme.BodyFont(),
+            ElementBounds.Fixed(mx + 20, my + 52, modalW - 40, 50));
+
+        composer.AddActionButton(
+            Text("discard-confirm"),
+            () =>
+            {
+                _confirmDiscard = false;
+                _forceClose = true;
+                DiscardAndReturnHome();
+                TryClose();
+                _forceClose = false;
+                return true;
+            },
+            ElementBounds.Fixed(mx + 20, my + 122, 184, 30),
+            "discardConfirmBtn");
+
+        composer.AddActionButton(
+            Text("cancel"),
+            () =>
+            {
+                _confirmDiscard = false;
+                RefreshView();
+                return true;
+            },
+            ElementBounds.Fixed(mx + modalW - 204, my + 122, 184, 30),
+            "discardCancelBtn");
+    }
+
+    // ---- Home Screen ----
+
+    private void ComposeHome(GuiComposer composer, double topY)
+    {
+        composer.AddStaticText(
+            Text("home-title"),
+            Theme.HighlightFont(detail: false, bold: true),
+            ElementBounds.Fixed(0, topY + 4, DialogWidth, 26));
+
+        List<SettingsWorkspace> workspaces = CollectWorkspaces();
+        if (workspaces.Count == 0)
+        {
+            composer.AddPanelCard(0, topY + 42, DialogWidth, 76, Theme);
+            composer.AddStaticText(
+                Text("empty"),
+                Theme.MutedFont(detail: false),
+                ElementBounds.Fixed(16, topY + 68, DialogWidth - 32, 26));
+            return;
+        }
+
+        const double cardW = 260;
+        const double cardH = 246;
+        const double gap = 24;
+        const double logoSize = 158;
+        int perRow = Math.Max(1, (int)Math.Floor((DialogWidth + gap) / (cardW + gap)));
+        double startY = topY + 48;
+
+        for (int i = 0; i < workspaces.Count; i++)
+        {
+            int row = i / perRow;
+            int col = i % perRow;
+            int countInRow = Math.Min(perRow, workspaces.Count - row * perRow);
+            double rowW = countInRow * cardW + (countInRow - 1) * gap;
+            double originX = (DialogWidth - rowW) / 2.0;
+            double cx = originX + col * (cardW + gap);
+            double cy = startY + row * (cardH + gap);
+
+            SettingsWorkspace ws = workspaces[i];
+            composer.AddPanelCard(cx, cy, cardW, cardH, Theme);
+
+            ElementBounds logoBounds = ElementBounds.Fixed(cx + (cardW - logoSize) / 2.0, cy + 16, logoSize, logoSize);
+            if (!composer.Composed)
+            {
+                composer.AddInteractiveElement(
+                    new SettingLogoElement(capi, ws.LogoAsset, ws.DisplayName, Theme, logoBounds),
+                    "logo_" + ws.ModId);
+            }
+
+            string capturedModId = ws.ModId;
+            composer.AddSmallButton(
+                ws.DisplayName,
+                () =>
+                {
+                    OpenMod(capturedModId);
+                    return true;
+                },
+                ElementBounds.Fixed(cx + 16, cy + 190, cardW - 32, 34),
+                EnumButtonStyle.Normal,
+                "openCard_" + ws.ModId);
+        }
+    }
+
+    // ---- Settings Screen ----
+
+    private void ComposeSettings(GuiComposer composer, SettingsWorkspace workspace, double topY)
+    {
+        _draft ??= workspace.CreateDraft();
+
+        // Top bar: Back + Mod display name
+        ElementBounds backBounds = ElementBounds.Fixed(0, topY, 36, 28);
+        composer.AddActionButton("<", () =>
+        {
+            if (_draft is { IsDirty: true })
+            {
+                _confirmDiscard = true;
+                RefreshView();
+            }
+            else
+            {
+                DiscardAndReturnHome();
+                RefreshView();
+            }
+            return true;
+        }, backBounds, "backBtn");
+        _hoverTargets.Add(new HoverTarget(backBounds, Text("back"), null));
+
+        composer.AddStaticText(
+            workspace.DisplayName,
+            Theme.Font(Theme.AccentColor, detail: false, bold: true),
+            ElementBounds.Fixed(46, topY + 3, DialogWidth - 50, 26));
+
+        double bodyY = topY + HeaderHeight;
+        double bodyH = Math.Max(200, DialogHeight - HeaderHeight - FooterHeight);
+        _viewportHeight = bodyH;
+
+        NormalizeSelection(workspace);
+        ComposeSidebar(composer, workspace, bodyY, bodyH);
+        ComposeRightPanel(composer, workspace, bodyY, bodyH);
+        ComposeFooter(composer, workspace, bodyY + bodyH + 10);
+
+        // Single shared hover tooltip outside BeginClip so it never leaks or overlaps.
+        composer.AddHoverText(
+            string.Empty,
+            Theme.DetailFont(),
+            300,
+            ElementBounds.Fixed(0, 0, 1, 1),
+            "sharedTooltip");
+    }
+
+    private void NormalizeSelection(SettingsWorkspace workspace)
+    {
+        SettingRegistry schema = workspace.Schema;
+        SettingTab? tab = schema.Tabs
+            .OrderBy(t => t.Order)
+            .FirstOrDefault(t => string.Equals(t.Id, _selectedTabId, StringComparison.OrdinalIgnoreCase));
+        tab ??= schema.Tabs.OrderBy(t => t.Order).FirstOrDefault();
+        _selectedTabId = tab?.Id ?? string.Empty;
+
+        SettingSubTab? subTab = tab == null
+            ? null
+            : schema.SubTabs
+                .Where(st => string.Equals(st.TabId, tab.Id, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(st => st.Order)
+                .FirstOrDefault(st => string.Equals(st.Id, _selectedSubTabId, StringComparison.OrdinalIgnoreCase));
+        subTab ??= tab == null
+            ? null
+            : schema.SubTabs
+                .Where(st => string.Equals(st.TabId, tab.Id, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(st => st.Order)
+                .FirstOrDefault();
+        _selectedSubTabId = subTab?.Id ?? string.Empty;
+    }
+
+    private void ComposeSidebar(GuiComposer composer, SettingsWorkspace workspace, double bodyY, double bodyH)
+    {
+        composer.AddPanelCard(0, bodyY, SidebarWidth, bodyH, Theme);
+
+        const double viewportY = 6;
+        const double contentX = SidebarPadding;
+        const double contentW = 252;
+        double viewportH = Math.Max(80, bodyH - 12);
+        double sidebarContentHeight = 4;
+        List<SettingTab> tabs = workspace.Schema.Tabs.OrderBy(t => t.Order).ToList();
+
+        foreach (SettingTab tab in tabs)
+        {
+            sidebarContentHeight += 24;
+            int subCount = workspace.Schema.SubTabs.Count(st =>
+                string.Equals(st.TabId, tab.Id, StringComparison.OrdinalIgnoreCase));
+            sidebarContentHeight += subCount * 22 + 4;
+        }
+        double totalHeight = Math.Max(viewportH, sidebarContentHeight + 8);
+
+        ElementBounds clipBounds = ElementBounds.Fixed(contentX, bodyY + viewportY, contentW, viewportH);
+        ElementBounds containerBounds = ElementBounds.Fixed(0, 0, contentW, totalHeight);
+        clipBounds.WithChild(containerBounds);
+        _sidebarClipBounds = clipBounds;
+        _sidebarContainerBounds = containerBounds;
+        _sidebarViewportHeight = viewportH;
+        _sidebarTotalContentHeight = totalHeight;
+
+        composer.BeginClip(clipBounds);
+        composer.BeginChildElements(containerBounds);
+
+        double sy = 4;
+        foreach (SettingTab tab in tabs)
+        {
+            bool tabSelected = string.Equals(tab.Id, _selectedTabId, StringComparison.OrdinalIgnoreCase);
+            CairoFont tabFont = tabSelected
+                ? Theme.HighlightFont(detail: false, bold: true)
+                : Theme.Font(Theme.NeutralColor, detail: false, bold: true);
+
+            string tabLabel = ShortenIndexLabel(ModText(SelectedModId, tab.LabelKey));
+            string capturedTabId = tab.Id;
+            ElementBounds tabBounds = ElementBounds.Fixed(0, sy, contentW, 22);
+            composer.AddButton(
+                tabLabel,
+                () =>
+                {
+                    SelectTab(workspace, capturedTabId);
+                    return true;
+                },
+                tabBounds,
+                tabFont.Clone().WithOrientation(EnumTextOrientation.Left),
+                EnumButtonStyle.None,
+                "tab_" + tab.Id);
+            sy += 24;
+
+            foreach (SettingSubTab subTab in workspace.Schema.SubTabs
+                         .Where(st => string.Equals(st.TabId, tab.Id, StringComparison.OrdinalIgnoreCase))
+                         .OrderBy(st => st.Order))
+            {
+                bool selected = string.Equals(subTab.Id, _selectedSubTabId, StringComparison.OrdinalIgnoreCase);
+                CairoFont subFont = selected
+                    ? Theme.Font(Theme.AccentColor, detail: true, bold: true)
+                    : Theme.Font(Theme.NeutralColor, detail: true, bold: false);
+
+                string fullLabel = ModText(SelectedModId, subTab.LabelKey);
+                string shortLabel = ShortenIndexLabel(fullLabel);
+                string displayLabel = shortLabel.Length > 34 ? shortLabel[..31] + "..." : shortLabel;
+
+                string capturedSubId = subTab.Id;
+                ElementBounds btnBounds = ElementBounds.Fixed(10, sy, contentW - 10, 21);
+                composer.AddButton(
+                    displayLabel,
+                    () =>
+                    {
+                        SelectSubTab(capturedTabId, capturedSubId);
+                        return true;
+                    },
+                    btnBounds,
+                    subFont.Clone().WithOrientation(EnumTextOrientation.Left),
+                    EnumButtonStyle.None,
+                    "subtab_" + tab.Id + "_" + subTab.Id);
+                if (displayLabel != fullLabel)
+                {
+                    _hoverTargets.Add(new HoverTarget(btnBounds, fullLabel, clipBounds));
+                }
+                sy += 22;
+            }
+
+            sy += 4;
+        }
+
+        composer.EndChildElements();
+        composer.EndClip();
+
+        composer.AddVerticalScrollbar(
+            OnSidebarScrollbarValueChanged,
+            ElementBounds.Fixed(SidebarWidth - SidebarScrollbarWidth - SidebarScrollbarGap, bodyY + viewportY, SidebarScrollbarWidth, viewportH),
+            "sidebarScrollbar");
+    }
+
+    private static string ShortenIndexLabel(string label)
+    {
+        string result = label.Trim();
+
+        // Strip a leading enumeration such as "1. " or "12) ".
+        int digits = 0;
+        while (digits < result.Length && char.IsDigit(result[digits])) digits++;
+        if (digits > 0 && digits < result.Length && (result[digits] == '.' || result[digits] == ')'))
+        {
+            result = result[(digits + 1)..].TrimStart();
+        }
+
+        // Strip parenthetical qualifiers, including nested parentheses.
+        var builder = new System.Text.StringBuilder(result.Length);
+        int depth = 0;
+        foreach (char ch in result)
+        {
+            if (ch == '(')
+            {
+                depth++;
+                continue;
+            }
+            if (ch == ')' && depth > 0)
+            {
+                depth--;
+                continue;
+            }
+            if (depth == 0) builder.Append(ch);
+        }
+
+        string cleaned = string.Join(' ', builder.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries)).Trim();
+        return cleaned.Length == 0 ? label : cleaned;
+    }
+
+    private void SelectTab(SettingsWorkspace workspace, string tabId)
+    {
+        _selectedTabId = tabId;
+        SettingSubTab? subTab = workspace.Schema.SubTabs
+            .Where(st => string.Equals(st.TabId, tabId, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(st => st.Order)
+            .FirstOrDefault();
+        _selectedSubTabId = subTab?.Id ?? string.Empty;
+        _pendingScrollToId = !string.IsNullOrEmpty(_selectedSubTabId)
+            ? _selectedSubTabId
+            : "tab:" + tabId;
+        RefreshView();
+    }
+
+    private void SelectSubTab(string tabId, string subTabId)
+    {
+        _selectedTabId = tabId;
+        _selectedSubTabId = subTabId;
+        _pendingScrollToId = subTabId;
+        RefreshView();
+    }
+
+    private void ComposeRightPanel(GuiComposer composer, SettingsWorkspace workspace, double bodyY, double bodyH)
+    {
+        double panelX = SidebarWidth + SidebarGap;
+        double viewportW = DialogWidth - panelX - ScrollbarGap - ScrollbarWidth;
+        double textWidth = viewportW - 4;
+        var schema = workspace.Schema;
+
+        // Continuous documentation-style flow: every tab, subtab and section shares one
+        // scroll container; the sidebar acts as a quick-jump index to the subtab anchors.
+        double measureY = 0;
+        string? lastTabId = null;
+        var layoutBlocks = new List<SectionBlock>();
+
+        foreach ((SettingTab? tab, SettingSubTab? subTab, string tabId, string subTabId) in BuildTabPairs(workspace, schema))
+        {
+            List<SettingDescriptor> pairDescriptors = workspace.VisibleDescriptors
+                .Where(d => string.Equals(d.SubTabId ?? string.Empty, subTabId, StringComparison.OrdinalIgnoreCase) &&
+                            (string.IsNullOrEmpty(tabId) ||
+                             string.IsNullOrEmpty(d.TabId) ||
+                             string.Equals(d.TabId, tabId, StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(d => d.Order)
+                .ToList();
+            if (pairDescriptors.Count == 0) continue;
+
+            if (tab != null)
+            {
+                string tabAnchorKey = "tab:" + tab.Id;
+                if (!_subTabScrollY.ContainsKey(tabAnchorKey))
+                {
+                    _subTabScrollY[tabAnchorKey] = measureY;
+                }
+            }
+            if (!string.IsNullOrEmpty(subTabId) && !_subTabScrollY.ContainsKey(subTabId))
+            {
+                _subTabScrollY[subTabId] = measureY;
+            }
+
+            string? tabHeading = null;
+            double? tabHeadingY = null;
+            double tabHeadingHeight = 0;
+            if (tab != null && !string.Equals(lastTabId, tab.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                if (lastTabId != null) measureY += 10;
+                tabHeading = ModText(SelectedModId, tab.LabelKey);
+                tabHeadingY = measureY;
+                tabHeadingHeight = MeasureRichTextHeight(
+                    tabHeading, Theme.Font(Theme.AccentColor, detail: false, bold: true), textWidth);
+                measureY += tabHeadingHeight + 8;
+                lastTabId = tab.Id;
+            }
+
+            string? subHeading = null;
+            double? subHeadingY = null;
+            double subHeadingHeight = 0;
+            if (subTab != null)
+            {
+                string subLabel = ModText(SelectedModId, subTab.LabelKey);
+                if (!string.Equals(subLabel.Trim(), tabHeading?.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    subHeading = subLabel;
+                    subHeadingY = measureY;
+                    subHeadingHeight = MeasureRichTextHeight(
+                        subLabel, Theme.HighlightFont(detail: false, bold: true), textWidth);
+                    measureY += subHeadingHeight + 6;
+                }
+            }
+
+            string? headingForSections = subHeading ?? tabHeading;
+            List<(string Id, string LabelKey, int Order)> sections =
+                BuildSections(schema, pairDescriptors, tabId, subTabId);
+            bool firstBlockOfPair = true;
+
+            foreach ((string sectionId, string sectionLabelKey, _) in sections)
+            {
+                List<SettingDescriptor> sectionDescriptors = pairDescriptors
+                    .Where(d => string.Equals(d.SectionId, sectionId, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                if (sectionDescriptors.Count == 0) continue;
+
+                string sectionLabel = string.IsNullOrWhiteSpace(sectionLabelKey)
+                    ? string.Empty
+                    : ModText(SelectedModId, sectionLabelKey);
+                bool showSectionHeading = !string.IsNullOrWhiteSpace(sectionLabel) &&
+                    !string.Equals(sectionLabel.Trim(), headingForSections?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+                double? sectionHeadingY = null;
+                double sectionHeadingHeight = 0;
+                if (showSectionHeading)
+                {
+                    sectionHeadingY = measureY;
+                    sectionHeadingHeight = MeasureRichTextHeight(
+                        sectionLabel, Theme.HighlightFont(detail: false, bold: false), textWidth);
+                    measureY += sectionHeadingHeight + 6;
+                }
+
+                double boxY = measureY;
+                double boxH = 12;
+                foreach (SettingDescriptor descriptor in sectionDescriptors)
+                {
+                    boxH += MeasureRowHeight(descriptor) + 4;
+                }
+                boxH += 8;
+
+                layoutBlocks.Add(new SectionBlock(
+                    firstBlockOfPair ? tabHeading : null,
+                    firstBlockOfPair ? tabHeadingY : null,
+                    tabHeadingHeight,
+                    firstBlockOfPair ? subHeading : null,
+                    firstBlockOfPair ? subHeadingY : null,
+                    subHeadingHeight,
+                    showSectionHeading ? sectionLabel : null,
+                    sectionHeadingY,
+                    sectionHeadingHeight,
+                    boxY,
+                    boxH,
+                    tabId,
+                    subTabId,
+                    sectionId,
+                    sectionDescriptors));
+                firstBlockOfPair = false;
+
+                measureY += boxH + 12;
+            }
+        }
+
+        _totalContentHeight = Math.Max(bodyH, measureY + 8);
+
+        ElementBounds clipBounds = ElementBounds.Fixed(panelX, bodyY, viewportW, bodyH);
+        ElementBounds scrollContainerBounds = ElementBounds.Fixed(0, 0, viewportW, _totalContentHeight);
+        clipBounds.WithChild(scrollContainerBounds);
+        _clipBounds = clipBounds;
+        _scrollContainerBounds = scrollContainerBounds;
+
+        composer.BeginClip(clipBounds);
+        composer.BeginChildElements(scrollContainerBounds);
+
+        if (layoutBlocks.Count == 0)
+        {
+            composer.AddRichTextBlock(
+                new UiRichTextBuilder(capi, Theme).Muted(Text("empty"), detail: false).Build(),
+                ElementBounds.Fixed(2, 0, textWidth, 24),
+                "emptyPanel");
+        }
+
+        foreach (SectionBlock block in layoutBlocks)
+        {
+            if (block.TabHeading != null && block.TabHeadingY.HasValue)
+            {
+                composer.AddRichTextBlock(
+                    new UiRichTextBuilder(capi, Theme).Text(block.TabHeading, Theme.Font(Theme.AccentColor, detail: false, bold: true)).Build(),
+                    ElementBounds.Fixed(2, block.TabHeadingY.Value, textWidth, Math.Max(20, block.TabHeadingHeight)),
+                    $"tabHead_{block.TabId}_{block.SectionId}");
+            }
+            if (block.SubTabHeading != null && block.SubTabHeadingY.HasValue)
+            {
+                composer.AddRichTextBlock(
+                    new UiRichTextBuilder(capi, Theme).Text(block.SubTabHeading, Theme.HighlightFont(detail: false, bold: true)).Build(),
+                    ElementBounds.Fixed(2, block.SubTabHeadingY.Value, textWidth, Math.Max(20, block.SubTabHeadingHeight)),
+                    $"subHead_{block.TabId}_{block.SubTabId}_{block.SectionId}");
+            }
+            if (block.SectionHeading != null && block.SectionHeadingY.HasValue)
+            {
+                composer.AddRichTextBlock(
+                    new UiRichTextBuilder(capi, Theme).Text(block.SectionHeading, Theme.HighlightFont(detail: false, bold: false)).Build(),
+                    ElementBounds.Fixed(2, block.SectionHeadingY.Value, textWidth, Math.Max(20, block.SectionHeadingHeight)),
+                    $"secHead_{block.TabId}_{block.SubTabId}_{block.SectionId}");
+            }
+
+            composer.AddDynamicPanelCard(
+                0,
+                block.BoxY,
+                viewportW,
+                block.BoxH,
+                Theme,
+                $"sectionBox_{block.TabId}_{block.SubTabId}_{block.SectionId}");
+
+            SettingDescriptor? activator = block.Descriptors.FirstOrDefault(d => d.SectionActivator);
+            bool sectionEnabled = activator == null || !activator.IsVisible || GetBool(_draft!, activator.EffectiveId);
+
+            double rowY = block.BoxY + 8;
+            foreach (SettingDescriptor descriptor in block.Descriptors)
+            {
+                bool isActivator = ReferenceEquals(descriptor, activator);
+                double rowH = MeasureRowHeight(descriptor);
+                ComposeRow(composer, descriptor, sectionEnabled, isActivator, rowY, rowH, viewportW);
+                rowY += rowH + 4;
+            }
+        }
+
+        composer.EndChildElements();
+        composer.EndClip();
+
+        composer.AddVerticalScrollbar(
+            OnScrollbarValueChanged,
+            ElementBounds.Fixed(DialogWidth - ScrollbarWidth, bodyY, ScrollbarWidth, bodyH),
+            "settingsScrollbar");
+    }
+
+    private double MeasureRichTextHeight(string text, CairoFont font, double width)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return 0;
+        var components = new UiRichTextBuilder(capi, Theme).Text(text, font).Build();
+        var probe = new GuiElementRichtext(capi, components, ElementBounds.Fixed(0, 0, width, 1));
+        probe.BeforeCalcBounds();
+        double height = probe.Bounds.fixedHeight;
+        probe.Dispose();
+        return Math.Max(20, height);
+    }
+
+    private double MeasureRowHeight(SettingDescriptor descriptor)
+    {
+        double labelHeight = MeasureRichTextHeight(GetLabel(descriptor), Theme.BodyFont(), 220);
+        return Math.Max(38, labelHeight + 12);
+    }
+
+    private static List<(SettingTab? Tab, SettingSubTab? SubTab, string TabId, string SubTabId)> BuildTabPairs(
+        SettingsWorkspace workspace,
+        SettingRegistry schema)
+    {
+        var pairs = new List<(SettingTab? Tab, SettingSubTab? SubTab, string TabId, string SubTabId)>();
+        var seenSubIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (SettingTab tab in schema.Tabs.OrderBy(t => t.Order))
+        {
+            var subs = schema.SubTabs
+                .Where(st => string.Equals(st.TabId, tab.Id, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(st => st.Order)
+                .ToList();
+            if (subs.Count == 0)
+            {
+                pairs.Add((tab, null, tab.Id, string.Empty));
+                seenSubIds.Add(string.Empty);
+            }
+            foreach (SettingSubTab sub in subs)
+            {
+                pairs.Add((tab, sub, tab.Id, sub.Id));
+                seenSubIds.Add(sub.Id);
+            }
+        }
+
+        foreach (SettingDescriptor d in workspace.VisibleDescriptors)
+        {
+            string sid = d.SubTabId ?? string.Empty;
+            if (!seenSubIds.Contains(sid))
+            {
+                pairs.Add((null, null, d.TabId ?? string.Empty, sid));
+                seenSubIds.Add(sid);
+            }
+        }
+
+        if (pairs.Count == 0) pairs.Add((null, null, string.Empty, string.Empty));
+        return pairs;
+    }
+
+    private void ComposeRow(
+        GuiComposer composer,
+        SettingDescriptor descriptor,
+        bool sectionEnabled,
+        bool isActivator,
+        double rowY,
+        double rowH,
+        double panelW)
+    {
+        string id = descriptor.EffectiveId;
+        bool readOnly = _draft!.IsReadOnly(id);
+        bool readable = isActivator || sectionEnabled;
+        bool enabled = readable && !readOnly;
+        bool isCodec = descriptor.PrimitiveKind == SettingPrimitiveKind.Codec;
+        string label = GetLabel(descriptor);
+
+        const double leftPad = 10;
+        const double iconBtnW = 28;
+        const double iconBtnH = 26;
+        const double gap = 6;
+        const double labelW = 220;
+
+        double helpX = leftPad;
+        double labelX = helpX + iconBtnW + 8;
+        double controlX = labelX + labelW + 10;
+        double resetX = panelW - leftPad - iconBtnW;
+        double globeX = resetX - gap - iconBtnW;
+        double controlW = Math.Max(120, (isCodec ? resetX : globeX) - gap - controlX);
+
+        // Help (?) button with SVG + hover tooltip
+        ElementBounds helpBounds = ElementBounds.Fixed(helpX, rowY + 4, iconBtnW, iconBtnH);
+        composer.AddIconActionButton(
+            string.Empty,
+            ResolveIconAsset("info-square"),
+            () => true,
+            helpBounds,
+            Theme,
+            "help_" + id,
+            iconSize: 16,
+            enabled: true,
+            leftPadding: 6);
+        string help = GetHelp(descriptor);
+        if (!string.IsNullOrWhiteSpace(help))
+        {
+            _hoverTargets.Add(new HoverTarget(helpBounds, help, _clipBounds));
+        }
+
+        // Label (RichText so it scrolls and clips inside BeginClip)
+        composer.AddRichTextBlock(
+            new UiRichTextBuilder(capi, Theme)
+                .Text(label, enabled ? Theme.BodyFont() : Theme.MutedFont(detail: false))
+                .Build(),
+            ElementBounds.Fixed(labelX, rowY + 6, labelW, rowH - 6),
+            "lbl_" + id);
+
+        // Control
+        if (!readable)
+        {
+            composer.AddRichTextBlock(
+                new UiRichTextBuilder(capi, Theme).Muted("—", detail: false).Build(),
+                ElementBounds.Fixed(controlX, rowY + 6, controlW, 24),
+                "ctrlEmpty_" + id);
+        }
+        else
+        {
+            ComposeControl(composer, descriptor, controlX, rowY + 4, controlW, enabled);
+        }
+
+        // Globe + Reset buttons
+        if (!isCodec)
+        {
+            bool globeEditable = enabled && _draft.Workspace.Environment == SettingsEnvironment.Singleplayer &&
+                                 descriptor.SupportsWorldOverride;
+            bool globeActive = _draft.IsGlobeActive(id);
+            double[] globeColor = globeEditable
+                ? (globeActive ? Theme.PositiveColor : Theme.NeutralColor)
+                : Theme.MutedColor;
+
+            ElementBounds globeBounds = ElementBounds.Fixed(globeX, rowY + 4, iconBtnW, iconBtnH);
+            AddTintedIconButton(
+                composer,
+                ResolveIconAsset("world"),
+                globeColor,
+                globeEditable,
+                () =>
+                {
+                    if (_draft.PromoteToGlobal(id))
+                    {
+                        _statusKey = "saved";
+                        RefreshView();
+                    }
+                    return true;
+                },
+                globeBounds,
+                "globe_" + id);
+            _hoverTargets.Add(new HoverTarget(globeBounds, Text("globe"), _clipBounds));
+
+            bool isDefault = IsDefaultValue(descriptor);
+            double[] resetColor = enabled && !isDefault ? DirtyColor : Theme.MutedColor;
+            ElementBounds resetBounds = ElementBounds.Fixed(resetX, rowY + 4, iconBtnW, iconBtnH);
+            AddTintedIconButton(
+                composer,
+                ResolveIconAsset("book-2"),
+                resetColor,
+                enabled,
+                () =>
+                {
+                    _draft.ResetToDefault(id);
+                    RefreshView();
+                    return true;
+                },
+                resetBounds,
+                "reset_" + id);
+            _hoverTargets.Add(new HoverTarget(resetBounds, Text("reset-tooltip"), _clipBounds));
+        }
+    }
+
+    /// <summary>
+    /// Resolves a shared settings SVG icon. The icon files are shipped inside each
+    /// consumer mod under its own asset domain (see Setting.props / SettingAssetDomain),
+    /// so the per-mod domain is tried first and the library domain is the fallback.
+    /// Returning the library location even when missing keeps one clear warning source.
+    /// </summary>
+    private AssetLocation ResolveIconAsset(string fileName)
+    {
+        if (!string.IsNullOrEmpty(SelectedModId))
+        {
+            var perMod = new AssetLocation($"{SelectedModId}:textures/icons/{fileName}.svg");
+            if (capi.Assets.TryGet(perMod) != null) return perMod;
+        }
+
+        var library = new AssetLocation($"seraphsettinglib:textures/icons/{fileName}.svg");
+        if (capi.Assets.TryGet(library) != null) return library;
+
+        capi.Logger.Warning(
+            $"[SeraphSettingLib] Settings icon not found: '{fileName}.svg' " +
+            $"(tried '{SelectedModId}:textures/icons/{fileName}.svg' and 'seraphsettinglib:textures/icons/{fileName}.svg').");
+        return library;
+    }
+
+    private void AddTintedIconButton(
+        GuiComposer composer,
+        AssetLocation iconAsset,
+        double[] color,
+        bool enabled,
+        ActionConsumable onClick,
+        ElementBounds bounds,
+        string key)
+    {
+        if (composer.Composed) return;
+        int iconColor = ColorUtil.FromRGBADoubles(color);
+        var button = new UiIconTextButton(
+            composer.Api,
+            string.Empty,
+            iconAsset,
+            CairoFont.SmallButtonText(),
+            CairoFont.ButtonPressedText(),
+            onClick,
+            bounds,
+            EnumButtonStyle.Normal,
+            iconSize: 16,
+            iconColor: iconColor,
+            leftPadding: 6);
+        button.Enabled = enabled;
+        composer.AddInteractiveElement(button, key);
+    }
+
+    private void ComposeControl(
+        GuiComposer composer,
+        SettingDescriptor descriptor,
+        double x,
+        double y,
+        double width,
+        bool enabled)
+    {
+        string id = descriptor.EffectiveId;
+        SettingRawValue current = _draft!.GetValue(id);
+
+        switch (descriptor.PrimitiveKind)
+        {
+            case SettingPrimitiveKind.Bool:
+            {
+                string key = "ctrl_" + id;
+                bool currentVal = GetBool(_draft, id);
+                bool isActivator = descriptor.SectionActivator;
+                if (!composer.Composed)
+                {
+                    composer.AddInteractiveElement(
+                        new ClippedSwitch(
+                            capi,
+                            on =>
+                            {
+                                if (!CanEdit(id)) return;
+                                _draft.SetValue(id, SettingRawValue.From(on));
+                                if (isActivator) RefreshView();
+                            },
+                            ElementBounds.Fixed(x + Math.Max(0, width - 28), y + 1, 24, 24),
+                            24,
+                            4),
+                        key);
+                }
+                composer.GetSwitch(key)?.SetValue(currentVal);
+                if (!enabled) _disabledControlKeys.Add(key);
+                break;
+            }
+
+            case SettingPrimitiveKind.EnumChoice:
+            {
+                IReadOnlyList<string>? choices = descriptor.PrimitiveConstraints.Choices;
+                string[] values = choices?.ToArray() ?? [];
+                if (values.Length == 0) break;
+                string selected = current.Token?.Type == JTokenType.String
+                    ? current.Token.Value<string>() ?? values[0]
+                    : values[0];
+                int idx = Array.FindIndex(values, v => string.Equals(v, selected, StringComparison.OrdinalIgnoreCase));
+                if (idx < 0) idx = 0;
+
+                string key = "ctrl_" + id;
+                if (!composer.Composed)
+                {
+                    composer.AddInteractiveElement(
+                        new ClippedDropDown(
+                            capi,
+                            values,
+                            values,
+                            idx,
+                            (code, isSelected) =>
+                            {
+                                if (!isSelected || !CanEdit(id)) return;
+                                if (_draft.SetValue(id, SettingRawValue.From(code)))
+                                {
+                                    RefreshView();
+                                }
+                            },
+                            ElementBounds.Fixed(x, y, width, 26),
+                            Theme.BodyFont()),
+                        key);
+                }
+                if (!enabled) _disabledControlKeys.Add(key);
+                break;
+            }
+
+            case SettingPrimitiveKind.Int:
+            {
+                int min = (int)Math.Ceiling(descriptor.PrimitiveConstraints.Min ?? 0);
+                int max = (int)Math.Floor(descriptor.PrimitiveConstraints.Max ?? 100);
+                if (max <= min) max = min + 1;
+                int v = Math.Clamp(GetInt(current), min, max);
+
+                const double numW = 76;
+                const double ctrlGap = 8;
+                double sliderW = Math.Max(60, width - numW - ctrlGap);
+                string sliderKey = "slider_" + id;
+                string numKey = "num_" + id;
+
+                if (!composer.Composed)
+                {
+                    var slider = new SettingSliderElement(
+                        capi,
+                        ElementBounds.Fixed(x, y + 3, sliderW, 20),
+                        min,
+                        max,
+                        v,
+                        val =>
+                        {
+                            if (_syncingControl || !CanEdit(id)) return;
+                            _syncingControl = true;
+                            try
+                            {
+                                _draft.SetValue(id, SettingRawValue.From(val));
+                                SingleComposer?.GetNumberInput(numKey)?.SetValue(val);
+                            }
+                            finally
+                            {
+                                _syncingControl = false;
+                            }
+                        });
+                    slider.Enabled = enabled;
+                    _sliders[sliderKey] = slider;
+                    composer.AddInteractiveElement(slider, sliderKey);
+                }
+
+                if (!composer.Composed)
+                {
+                    composer.AddInteractiveElement(
+                        new ClippedNumberInput(
+                            capi,
+                            ElementBounds.Fixed(x + sliderW + ctrlGap, y, numW, 26),
+                            text =>
+                            {
+                                if (_syncingControl || !CanEdit(id)) return;
+                                if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
+                                {
+                                    int clamped = Math.Clamp(parsed, min, max);
+                                    _syncingControl = true;
+                                    try
+                                    {
+                                        _draft.SetValue(id, SettingRawValue.From(clamped));
+                                        if (_sliders.TryGetValue(sliderKey, out SettingSliderElement? s)) s.SetValue(clamped);
+                                    }
+                                    finally
+                                    {
+                                        _syncingControl = false;
+                                    }
+                                }
+                            },
+                            Theme.BodyFont()),
+                        numKey);
+                }
+                composer.GetNumberInput(numKey)?.SetValue(v);
+
+                if (!enabled)
+                {
+                    _disabledControlKeys.Add(sliderKey);
+                    _disabledControlKeys.Add(numKey);
+                }
+                break;
+            }
+
+            case SettingPrimitiveKind.Float:
+            {
+                double min = descriptor.PrimitiveConstraints.Min ?? 0;
+                double max = descriptor.PrimitiveConstraints.Max ?? 100;
+                if (max <= min) max = min + 1;
+                double fv = Math.Clamp(GetDouble(current), min, max);
+
+                const double numW = 76;
+                const double ctrlGap = 8;
+                double sliderW = Math.Max(60, width - numW - ctrlGap);
+                string sliderKey = "slider_" + id;
+                string numKey = "num_" + id;
+
+                int ToSliderInt(double val) => (int)Math.Round(((val - min) / (max - min)) * FloatSliderSteps);
+                double FromSliderInt(int sval) => Math.Round(min + (sval / (double)FloatSliderSteps) * (max - min), 4);
+
+                if (!composer.Composed)
+                {
+                    var slider = new SettingSliderElement(
+                        capi,
+                        ElementBounds.Fixed(x, y + 3, sliderW, 20),
+                        0,
+                        FloatSliderSteps,
+                        ToSliderInt(fv),
+                        sval =>
+                        {
+                            if (_syncingControl || !CanEdit(id)) return;
+                            _syncingControl = true;
+                            try
+                            {
+                                double mapped = FromSliderInt(sval);
+                                _draft.SetValue(id, SettingRawValue.From(mapped));
+                                SingleComposer?.GetNumberInput(numKey)?.SetValue(mapped);
+                            }
+                            finally
+                            {
+                                _syncingControl = false;
+                            }
+                        });
+                    slider.Enabled = enabled;
+                    _sliders[sliderKey] = slider;
+                    composer.AddInteractiveElement(slider, sliderKey);
+                }
+
+                if (!composer.Composed)
+                {
+                    composer.AddInteractiveElement(
+                        new ClippedNumberInput(
+                            capi,
+                            ElementBounds.Fixed(x + sliderW + ctrlGap, y, numW, 26),
+                            text =>
+                            {
+                                if (_syncingControl || !CanEdit(id)) return;
+                                if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
+                                {
+                                    double clamped = Math.Clamp(parsed, min, max);
+                                    _syncingControl = true;
+                                    try
+                                    {
+                                        _draft.SetValue(id, SettingRawValue.From(clamped));
+                                        if (_sliders.TryGetValue(sliderKey, out SettingSliderElement? s)) s.SetValue(ToSliderInt(clamped));
+                                    }
+                                    finally
+                                    {
+                                        _syncingControl = false;
+                                    }
+                                }
+                            },
+                            Theme.BodyFont()),
+                        numKey);
+                }
+                composer.GetNumberInput(numKey)?.SetValue(fv);
+
+                if (!enabled)
+                {
+                    _disabledControlKeys.Add(sliderKey);
+                    _disabledControlKeys.Add(numKey);
+                }
+                break;
+            }
+
+            case SettingPrimitiveKind.String:
+            case SettingPrimitiveKind.StringList:
+            case SettingPrimitiveKind.StringSet:
+            {
+                string key = "ctrl_" + id;
+                string currentText = GetCurrentText(descriptor, current);
+                if (!composer.Composed)
+                {
+                    composer.AddInteractiveElement(
+                        new ClippedTextInput(
+                            capi,
+                            ElementBounds.Fixed(x, y, width, 26),
+                            text =>
+                            {
+                                if (_syncingControl || !CanEdit(id)) return;
+                                _draft.SetValue(id, SettingRawValue.From(text ?? string.Empty));
+                            },
+                            Theme.BodyFont()),
+                        key);
+                }
+                composer.GetTextInput(key)?.SetValue(currentText, setCaretPosToEnd: false);
+                if (!enabled) _disabledControlKeys.Add(key);
+                break;
+            }
+
+            default:
+                composer.AddRichTextBlock(
+                    new UiRichTextBuilder(capi, Theme).Muted(Text("complex"), detail: true).Build(),
+                    ElementBounds.Fixed(x, y + 4, width, 22),
+                    "ctrlComplex_" + id);
+                break;
+        }
+    }
+
+    private void ComposeFooter(GuiComposer composer, SettingsWorkspace workspace, double footerY)
+    {
+        if (!IsFullyEditable(workspace))
+        {
+            composer.AddStaticText(
+                Text("read-only"),
+                Theme.MutedFont(detail: false),
+                ElementBounds.Fixed(0, footerY + 4, 420, 24));
+        }
+        else if (_statusKey != null)
+        {
+            composer.AddStaticText(
+                Text(_statusKey),
+                Theme.HighlightFont(detail: false, bold: false),
+                ElementBounds.Fixed(0, footerY + 4, 420, 24));
+        }
+
+        const double btnW = 140;
+        const double btnH = 30;
+        const double btnGap = 10;
+        double resetX = DialogWidth - 2 * btnW - btnGap;
+        double saveX = DialogWidth - btnW;
+
+        composer.AddActionButton(
+            Text("reset-all"),
+            () =>
+            {
+                if (_draft != null)
+                {
+                    _draft.ResetAll();
+                    RefreshView();
+                }
+                return true;
+            },
+            ElementBounds.Fixed(resetX, footerY, btnW, btnH),
+            "resetAllBtn");
+
+        composer.AddActionButton(
+            Text("save"),
+            () =>
+            {
+                if (_draft != null)
+                {
+                    var result = _system.SaveDraftAndSync(_draft);
+                    _statusKey = result.Success ? "saved" : "invalid";
+                    RefreshView();
+                }
+                return true;
+            },
+            ElementBounds.Fixed(saveX, footerY, btnW, btnH),
+            "saveBtn");
+    }
+
+    // ---- Layout & Schema Helpers ----
+
+    private static List<(string Id, string LabelKey, int Order)> BuildSections(
+        SettingRegistry schema,
+        List<SettingDescriptor> pairDescriptors,
+        string tabId,
+        string subTabId)
+    {
+        List<(string Id, string LabelKey, int Order)> sections = schema.Sections
+            .Where(s => string.Equals(s.TabId, tabId, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(s.SubTabId, subTabId, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(s => s.Order)
+            .Select(s => (s.Id, s.LabelKey, s.Order))
+            .ToList();
+
+        foreach (SettingDescriptor descriptor in pairDescriptors)
+        {
+            if (!sections.Any(s => string.Equals(s.Id, descriptor.SectionId, StringComparison.OrdinalIgnoreCase)))
+            {
+                sections.Add((descriptor.SectionId, descriptor.SectionId, 1000));
+            }
+        }
+
+        return sections.OrderBy(s => s.Order).ToList();
+    }
+
+    private List<SettingsWorkspace> CollectWorkspaces()
+    {
+        var list = new List<SettingsWorkspace>();
+        foreach (var provider in _system.Manager.Providers)
+        {
+            SettingsWorkspace? workspace = _system.GetWorkspace(provider.ModId);
+            if (workspace != null && !list.Any(w => string.Equals(w.ModId, workspace.ModId, StringComparison.OrdinalIgnoreCase)))
+            {
+                list.Add(workspace);
+            }
+        }
+        return list;
+    }
+
+    private void OpenMod(string modId)
+    {
+        SettingsWorkspace? workspace = _system.GetWorkspace(modId);
+        if (workspace == null) return;
+        SelectedModId = modId;
+        _draft = workspace.CreateDraft();
+        _confirmDiscard = false;
+        _statusKey = null;
+        _scrollPos = 0f;
+        SelectDefaultTab(workspace);
+        RefreshView();
+    }
+
+    private void DiscardAndReturnHome()
+    {
+        SelectedModId = string.Empty;
+        _selectedTabId = string.Empty;
+        _selectedSubTabId = string.Empty;
+        _draft = null;
+        _confirmDiscard = false;
+        _statusKey = null;
+        _scrollPos = 0f;
+    }
+
+    private void SelectDefaultTab(SettingsWorkspace workspace)
+    {
+        SettingTab? tab = workspace.Schema.Tabs.OrderBy(t => t.Order).FirstOrDefault();
+        _selectedTabId = tab?.Id ?? string.Empty;
+        SettingSubTab? subTab = workspace.Schema.SubTabs
+            .Where(st => string.Equals(st.TabId, _selectedTabId, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(st => st.Order)
+            .FirstOrDefault();
+        _selectedSubTabId = subTab?.Id ?? string.Empty;
+    }
+
+    private static string GetCurrentText(SettingDescriptor descriptor, SettingRawValue raw)
+    {
+        switch (descriptor.PrimitiveKind)
+        {
+            case SettingPrimitiveKind.StringList:
+            case SettingPrimitiveKind.StringSet:
+                return raw.Token is JArray array
+                    ? string.Join(", ", array.Values<string>().Where(v => !string.IsNullOrWhiteSpace(v)))
+                    : raw.ToString();
+            case SettingPrimitiveKind.String:
+                return raw.Token?.Type == JTokenType.String ? raw.Token.Value<string>() ?? string.Empty : raw.ToString();
+            default:
+                return raw.ToString();
+        }
+    }
+
+    private static bool IsFullyEditable(SettingsWorkspace workspace) =>
+        workspace.VisibleDescriptors.All(d => !workspace.IsSettingReadOnly(d));
+
+    private bool CanEdit(string id) => _draft != null && !_draft.IsReadOnly(id);
+
+    private bool IsDefaultValue(SettingDescriptor descriptor)
+    {
+        try
+        {
+            JToken current = _draft!.GetValue(descriptor.EffectiveId).Token ?? JValue.CreateNull();
+            return JToken.DeepEquals(current, descriptor.SerializeDefaultToken());
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
+    private string GetLabel(SettingDescriptor descriptor) =>
+        string.IsNullOrWhiteSpace(descriptor.LabelKey)
+            ? descriptor.JsonKey
+            : ModText(SelectedModId, descriptor.LabelKey);
+
+    private string GetHelp(SettingDescriptor descriptor) =>
+        string.IsNullOrWhiteSpace(descriptor.HelpKey)
+            ? string.Empty
+            : ModText(SelectedModId, descriptor.HelpKey);
+
+    private static string Text(string key, params object[] args) =>
+        SettingLocalization.Get("seraphsettinglib", key, args);
+
+    private static string ModText(string modId, string key, params object[] args) =>
+        SettingLocalization.GetOrFallback(modId, key, key, args);
+
+    private static bool GetBool(SettingsDraft draft, string id)
+    {
+        JToken? token = draft.GetValue(id).Token;
+        return token != null && token.Type == JTokenType.Boolean && token.Value<bool>();
+    }
+
+    private static int GetInt(SettingRawValue raw)
+    {
+        try { return raw.Token?.Value<int>() ?? 0; }
+        catch { return 0; }
+    }
+
+    private static double GetDouble(SettingRawValue raw)
+    {
+        try { return raw.Token?.Value<double>() ?? 0; }
+        catch { return 0; }
+    }
+
+    private sealed record HoverTarget(ElementBounds Bounds, string Text, ElementBounds? ClipBounds);
+
+    private sealed record SectionBlock(
+        string? TabHeading,
+        double? TabHeadingY,
+        double TabHeadingHeight,
+        string? SubTabHeading,
+        double? SubTabHeadingY,
+        double SubTabHeadingHeight,
+        string? SectionHeading,
+        double? SectionHeadingY,
+        double SectionHeadingHeight,
+        double BoxY,
+        double BoxH,
+        string TabId,
+        string SubTabId,
+        string SectionId,
+        List<SettingDescriptor> Descriptors);
+
+    /// <summary>
+    /// Vanilla switch that keeps its background out of the shared static texture, so it
+    /// scrolls and clips with the rest of the flow instead of staying baked in place.
+    /// </summary>
+    private sealed class ClippedSwitch : GuiElementSwitch
+    {
+        private LoadedTexture _backgroundTexture;
+
+        public ClippedSwitch(
+            ICoreClientAPI capi,
+            Action<bool> onToggle,
+            ElementBounds bounds,
+            double size = 24,
+            double padding = 4)
+            : base(capi, onToggle, bounds, size, padding)
+        {
+            _backgroundTexture = new LoadedTexture(capi);
+        }
+
+        public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
+        {
+            Bounds.CalcWorldBounds();
+            int w = Math.Max(1, (int)Math.Ceiling(Bounds.OuterWidth));
+            int h = Math.Max(1, (int)Math.Ceiling(Bounds.OuterHeight));
+            using var surface = new ImageSurface(Format.Argb32, w, h);
+            using var ctx = genContext(surface);
+            ctx.Translate(-Bounds.drawX, -Bounds.drawY);
+            base.ComposeElements(ctx, surface);
+            generateTexture(surface, ref _backgroundTexture);
+        }
+
+        public override void RenderInteractiveElements(float deltaTime)
+        {
+            if (_backgroundTexture.TextureId > 0)
+            {
+                api.Render.Render2DTexturePremultipliedAlpha(
+                    _backgroundTexture.TextureId,
+                    Bounds.renderX,
+                    Bounds.renderY,
+                    _backgroundTexture.Width,
+                    _backgroundTexture.Height);
+            }
+            base.RenderInteractiveElements(deltaTime);
+        }
+
+        public override void Dispose()
+        {
+            _backgroundTexture.Dispose();
+            base.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Text input whose background is rendered dynamically (not baked into the dialog's
+    /// static texture) and which restores the outer clip scissor after vanilla's
+    /// RenderInteractiveElements disables GlScissorFlag.
+    /// </summary>
+    private sealed class ClippedTextInput : GuiElementTextInput
+    {
+        private LoadedTexture _backgroundTexture;
+
+        public ClippedTextInput(
+            ICoreClientAPI capi,
+            ElementBounds bounds,
+            Action<string> onTextChanged,
+            CairoFont font)
+            : base(capi, bounds, onTextChanged, font)
+        {
+            _backgroundTexture = new LoadedTexture(capi);
+        }
+
+        public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
+        {
+            Bounds.CalcWorldBounds();
+            int w = Math.Max(1, (int)Math.Ceiling(Bounds.OuterWidth));
+            int h = Math.Max(1, (int)Math.Ceiling(Bounds.OuterHeight));
+            using var surface = new ImageSurface(Format.Argb32, w, h);
+            using var ctx = genContext(surface);
+            ctx.Translate(-Bounds.drawX, -Bounds.drawY);
+            Font.SetupContext(ctx);
+            base.ComposeTextElements(ctx, surface);
+            generateTexture(surface, ref _backgroundTexture);
+        }
+
+        public override void RenderInteractiveElements(float deltaTime)
+        {
+            if (_backgroundTexture.TextureId > 0)
+            {
+                api.Render.Render2DTexturePremultipliedAlpha(
+                    _backgroundTexture.TextureId,
+                    Bounds.renderX,
+                    Bounds.renderY,
+                    _backgroundTexture.Width,
+                    _backgroundTexture.Height);
+            }
+            if (!IsFullyInsideOuterClip()) return;
+            base.RenderInteractiveElements(deltaTime);
+            RestoreOuterScissor();
+        }
+
+        private bool IsFullyInsideOuterClip()
+        {
+            if (api.Render.ScissorStack.Count == 0) return true;
+            ElementBounds? clip = api.Render.ScissorStack.Peek();
+            if (clip == null) return true;
+            const double epsilon = 0.5;
+            return Bounds.renderX >= clip.renderX - epsilon &&
+                   Bounds.renderY >= clip.renderY - epsilon &&
+                   Bounds.renderX + Bounds.OuterWidth <= clip.renderX + clip.OuterWidth + epsilon &&
+                   Bounds.renderY + Bounds.OuterHeight <= clip.renderY + clip.OuterHeight + epsilon;
+        }
+
+        private void RestoreOuterScissor()
+        {
+            if (api.Render.ScissorStack.Count > 0)
+            {
+                ElementBounds top = api.Render.ScissorStack.Peek();
+                api.Render.PopScissor();
+                api.Render.PushScissor(top);
+            }
+            else
+            {
+                api.Render.GlScissorFlag(false);
+            }
+        }
+
+        public override void Dispose()
+        {
+            _backgroundTexture.Dispose();
+            base.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Number input counterpart of <see cref="ClippedTextInput"/>; its background and
+    /// +/- button faces are drawn from an owned texture so they scroll/clip correctly.
+    /// </summary>
+    private sealed class ClippedNumberInput : GuiElementNumberInput
+    {
+        private LoadedTexture _backgroundTexture;
+
+        public ClippedNumberInput(
+            ICoreClientAPI capi,
+            ElementBounds bounds,
+            Action<string> onTextChanged,
+            CairoFont font)
+            : base(capi, bounds, onTextChanged, font)
+        {
+            _backgroundTexture = new LoadedTexture(capi);
+        }
+
+        public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
+        {
+            Bounds.CalcWorldBounds();
+            int w = Math.Max(1, (int)Math.Ceiling(Bounds.OuterWidth));
+            int h = Math.Max(1, (int)Math.Ceiling(Bounds.OuterHeight));
+            using var surface = new ImageSurface(Format.Argb32, w, h);
+            using var ctx = genContext(surface);
+            ctx.Translate(-Bounds.drawX, -Bounds.drawY);
+            Font.SetupContext(ctx);
+            base.ComposeTextElements(ctx, surface);
+            generateTexture(surface, ref _backgroundTexture);
+        }
+
+        public override void RenderInteractiveElements(float deltaTime)
+        {
+            if (_backgroundTexture.TextureId > 0)
+            {
+                api.Render.Render2DTexturePremultipliedAlpha(
+                    _backgroundTexture.TextureId,
+                    Bounds.renderX,
+                    Bounds.renderY,
+                    _backgroundTexture.Width,
+                    _backgroundTexture.Height);
+            }
+            if (!IsFullyInsideOuterClip()) return;
+            base.RenderInteractiveElements(deltaTime);
+            if (api.Render.ScissorStack.Count > 0)
+            {
+                ElementBounds top = api.Render.ScissorStack.Peek();
+                api.Render.PopScissor();
+                api.Render.PushScissor(top);
+            }
+            else
+            {
+                api.Render.GlScissorFlag(false);
+            }
+        }
+
+        private bool IsFullyInsideOuterClip()
+        {
+            if (api.Render.ScissorStack.Count == 0) return true;
+            ElementBounds? clip = api.Render.ScissorStack.Peek();
+            if (clip == null) return true;
+            const double epsilon = 0.5;
+            return Bounds.renderX >= clip.renderX - epsilon &&
+                   Bounds.renderY >= clip.renderY - epsilon &&
+                   Bounds.renderX + Bounds.OuterWidth <= clip.renderX + clip.OuterWidth + epsilon &&
+                   Bounds.renderY + Bounds.OuterHeight <= clip.renderY + clip.OuterHeight + epsilon;
+        }
+
+        public override void Dispose()
+        {
+            _backgroundTexture.Dispose();
+            base.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Dropdown whose background is dynamic and that renders inside the scrolling
+    /// panel's clip (DrawOrder 0.0) rather than after the clip closes (vanilla 0.5).
+    /// </summary>
+    private sealed class ClippedDropDown : GuiElementDropDown
+    {
+        private LoadedTexture _backgroundTexture;
+
+        public override double DrawOrder => 0.0;
+
+        public ClippedDropDown(
+            ICoreClientAPI capi,
+            string[] values,
+            string[] names,
+            int selectedIndex,
+            SelectionChangedDelegate onSelectionChanged,
+            ElementBounds bounds,
+            CairoFont font)
+            : base(capi, values, names, selectedIndex, onSelectionChanged, bounds, font, multiSelect: false)
+        {
+            _backgroundTexture = new LoadedTexture(capi);
+
+            GuiElementListMenu oldMenu = listMenu;
+            ElementBounds menuBounds = bounds
+                .ForkChildOffseted(0 - bounds.fixedX, 0 - bounds.fixedY)
+                .WithAlignment(EnumDialogArea.None);
+            var clippedMenu = new ClippedListMenu(
+                capi,
+                values,
+                names,
+                selectedIndex,
+                HandleSelection,
+                menuBounds,
+                font,
+                multiSelect: false)
+            {
+                HoveredIndex = selectedIndex
+            };
+            listMenu = clippedMenu;
+            oldMenu.Dispose();
+        }
+
+        private void HandleSelection(string newValue, bool selected)
+        {
+            onSelectionChanged?.Invoke(newValue, selected);
+            SetSelectedIndex(listMenu.SelectedIndex);
+        }
+
+        public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
+        {
+            Bounds.CalcWorldBounds();
+            int w = Math.Max(1, (int)Math.Ceiling(Bounds.OuterWidth));
+            int h = Math.Max(1, (int)Math.Ceiling(Bounds.OuterHeight));
+            using var surface = new ImageSurface(Format.Argb32, w, h);
+            using var ctx = genContext(surface);
+            ctx.Translate(-Bounds.drawX, -Bounds.drawY);
+            base.ComposeElements(ctx, surface);
+            generateTexture(surface, ref _backgroundTexture);
+        }
+
+        public override void RenderInteractiveElements(float deltaTime)
+        {
+            if (_backgroundTexture.TextureId > 0)
+            {
+                api.Render.Render2DTexturePremultipliedAlpha(
+                    _backgroundTexture.TextureId,
+                    Bounds.renderX,
+                    Bounds.renderY,
+                    _backgroundTexture.Width,
+                    _backgroundTexture.Height);
+            }
+            base.RenderInteractiveElements(deltaTime);
+        }
+
+        public override void Dispose()
+        {
+            _backgroundTexture.Dispose();
+            base.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// List menu whose popup and scrollbar are clipped by intersecting with the active
+    /// outer scissor via stacking PushScissor calls (vanilla's push replaces the clip and
+    /// its GlScissorFlag toggling can leak outside the container).
+    /// </summary>
+    private sealed class ClippedListMenu : GuiElementListMenu
+    {
+        public ClippedListMenu(
+            ICoreClientAPI capi,
+            string[] values,
+            string[] names,
+            int selectedIndex,
+            SelectionChangedDelegate onSelectionChanged,
+            ElementBounds bounds,
+            CairoFont font,
+            bool multiSelect)
+            : base(capi, values, names, selectedIndex, onSelectionChanged, bounds, font, multiSelect)
+        {
+        }
+
+        public override void RenderInteractiveElements(float deltaTime)
+        {
+            if (!expanded) return;
+
+            double num = Scale * RuntimeEnv.GUIScale;
+            api.Render.PushScissor(visibleBounds, stacking: true);
+            api.Render.Render2DTexture(
+                dropDownTexture.TextureId,
+                (int)Bounds.renderX,
+                (int)Bounds.renderY + (int)Bounds.InnerHeight - (int)scrollOffY,
+                (int)expandedBoxWidth,
+                (int)expandedBoxHeight,
+                310f);
+            if (HoveredIndex >= 0)
+            {
+                api.Render.Render2DTexturePremultipliedAlpha(
+                    hoverTexture.TextureId,
+                    (int)Bounds.renderX + 1,
+                    (int)(Bounds.renderY + Bounds.InnerHeight +
+                           unscaledLineHeight * num * HoveredIndex -
+                           (int)scrollOffY + 1.0),
+                    (double)(int)expandedBoxWidth - GuiElement.scaled(10.0),
+                    (double)(int)unscaledLineHeight * num - 2.0,
+                    311f);
+            }
+            api.Render.PopScissor();
+
+            api.Render.PushScissor(visibleBounds, stacking: true);
+            api.Render.GlPushMatrix();
+            api.Render.GlTranslate(0f, 0f, 200f);
+            api.Render.Render2DTexturePremultipliedAlpha(
+                scrollbarTexture.TextureId,
+                (int)visibleBounds.renderX,
+                (int)visibleBounds.renderY,
+                scrollbarTexture.Width,
+                scrollbarTexture.Height,
+                316f);
+            scrollbar.Bounds.WithParent(Bounds);
+            scrollbar.Bounds.absFixedY = Bounds.InnerHeight;
+            scrollbar.RenderInteractiveElements(deltaTime);
+            api.Render.GlPopMatrix();
+            api.Render.PopScissor();
+        }
+    }
+
+    /// <summary>
+    /// Vanilla-styled horizontal slider that does not touch ScissorStack, so it works cleanly
+    /// inside BeginClip/EndClip scroll viewports.
+    /// </summary>
+    private sealed class SettingSliderElement : GuiElementControl
+    {
+        private readonly int _min;
+        private readonly int _max;
+        private readonly Action<int> _onChanged;
+        private int _value;
+        private bool _dragging;
+        private LoadedTexture _trackTexture;
+        private LoadedTexture _thumbTexture;
+
+        public SettingSliderElement(
+            ICoreClientAPI capi,
+            ElementBounds bounds,
+            int min,
+            int max,
+            int value,
+            Action<int> onChanged)
+            : base(capi, bounds)
+        {
+            _min = min;
+            _max = Math.Max(min + 1, max);
+            _value = Math.Clamp(value, _min, _max);
+            _onChanged = onChanged;
+            _trackTexture = new LoadedTexture(capi);
+            _thumbTexture = new LoadedTexture(capi);
+        }
+
+        public void SetValue(int value)
+        {
+            _value = Math.Clamp(value, _min, _max);
+        }
+
+        public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
+        {
+            Bounds.CalcWorldBounds();
+            int w = Math.Max(16, (int)Math.Ceiling(Bounds.InnerWidth));
+            int h = Math.Max(12, (int)Math.Ceiling(Bounds.InnerHeight));
+            int trackH = Math.Max(6, (int)Math.Round(scaled(6)));
+            int trackY = (h - trackH) / 2;
+
+            using (var surface = new ImageSurface(Format.Argb32, w, h))
+            using (var ctx = new Context(surface))
+            {
+                RoundRectangle(ctx, 0, trackY, w, trackH, 2);
+                ctx.SetSourceRGBA(0.09, 0.07, 0.05, 0.95);
+                ctx.Fill();
+                EmbossRoundRectangleElement(ctx, 0, trackY, w, trackH, true, 1, 2);
+                generateTexture(surface, ref _trackTexture);
+            }
+
+            int thumbW = Math.Max(10, (int)Math.Round(scaled(10)));
+            int thumbH = Math.Max(14, h - 2);
+            using (var surface = new ImageSurface(Format.Argb32, thumbW, thumbH))
+            using (var ctx = new Context(surface))
+            {
+                RoundRectangle(ctx, 0, 0, thumbW, thumbH, 2);
+                ctx.SetSourceRGBA(
+                    GuiStyle.DialogDefaultBgColor[0] * 1.15,
+                    GuiStyle.DialogDefaultBgColor[1] * 1.15,
+                    GuiStyle.DialogDefaultBgColor[2] * 1.15,
+                    1.0);
+                ctx.Fill();
+                EmbossRoundRectangleElement(ctx, 0, 0, thumbW, thumbH, false, 2, 2);
+                generateTexture(surface, ref _thumbTexture);
+            }
+        }
+
+        public override void RenderInteractiveElements(float deltaTime)
+        {
+            if (_trackTexture.TextureId > 0)
+            {
+                Vec4f? tint = Enabled ? null : new Vec4f(1f, 1f, 1f, 0.45f);
+                api.Render.Render2DTexturePremultipliedAlpha(
+                    _trackTexture.TextureId,
+                    (float)Bounds.renderX,
+                    (float)Bounds.renderY,
+                    _trackTexture.Width,
+                    _trackTexture.Height,
+                    50f,
+                    tint);
+            }
+
+            if (_thumbTexture.TextureId > 0)
+            {
+                double t = (_value - _min) / (double)(_max - _min);
+                float usableW = Math.Max(1f, (float)Bounds.InnerWidth - _thumbTexture.Width);
+                float thumbX = (float)(Bounds.renderX + t * usableW);
+                float thumbY = (float)(Bounds.renderY + (Bounds.InnerHeight - _thumbTexture.Height) * 0.5);
+                Vec4f? tint = Enabled ? null : new Vec4f(1f, 1f, 1f, 0.45f);
+                api.Render.Render2DTexturePremultipliedAlpha(
+                    _thumbTexture.TextureId,
+                    thumbX,
+                    thumbY,
+                    _thumbTexture.Width,
+                    _thumbTexture.Height,
+                    52f,
+                    tint);
+            }
+        }
+
+        public override void OnMouseDownOnElement(ICoreClientAPI api, MouseEvent args)
+        {
+            if (!Enabled) return;
+            _dragging = true;
+            UpdateFromMouseX(args.X);
+            args.Handled = true;
+        }
+
+        public override void OnMouseMove(ICoreClientAPI api, MouseEvent args)
+        {
+            if (!_dragging || !Enabled) return;
+            UpdateFromMouseX(args.X);
+            args.Handled = true;
+        }
+
+        public override void OnMouseUp(ICoreClientAPI api, MouseEvent args)
+        {
+            _dragging = false;
+        }
+
+        private void UpdateFromMouseX(int mouseX)
+        {
+            double pad = _thumbTexture.Width * 0.5;
+            double usable = Math.Max(1.0, Bounds.InnerWidth - _thumbTexture.Width);
+            double t = Math.Clamp((mouseX - Bounds.renderX - pad) / usable, 0.0, 1.0);
+            int next = Math.Clamp((int)Math.Round(_min + t * (_max - _min)), _min, _max);
+            if (next != _value)
+            {
+                _value = next;
+                _onChanged(_value);
+            }
+        }
+
+        public override void Dispose()
+        {
+            _trackTexture.Dispose();
+            _thumbTexture.Dispose();
+            base.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Renders a mod's PNG logo preserving its aspect ratio (contain fit), or falls back to
+    /// centered initials when the texture is unavailable.
+    /// </summary>
+    private sealed class SettingLogoElement : GuiElement
+    {
+        private readonly string? _logoAssetPath;
+        private readonly string _displayName;
+        private readonly SystemUITheme _theme;
+        private LoadedTexture _texture;
+        private bool _hasTexture;
+        private LoadedTexture? _fallbackTextTexture;
+
+        public SettingLogoElement(
+            ICoreClientAPI capi,
+            string? logoAssetPath,
+            string displayName,
+            SystemUITheme theme,
+            ElementBounds bounds)
+            : base(capi, bounds)
+        {
+            _logoAssetPath = logoAssetPath;
+            _displayName = displayName;
+            _theme = theme;
+            _texture = new LoadedTexture(capi);
+        }
+
+        public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
+        {
+            Bounds.CalcWorldBounds();
+            _hasTexture = false;
+            _fallbackTextTexture?.Dispose();
+            _fallbackTextTexture = null;
+
+            // Owned texture: load the bitmap ourselves instead of GetOrLoadTexture(ref),
+            // which hands back the shared asset cache texture. Disposing that shared
+            // texture on recompose/reopen left every later logo blank. Here we only
+            // ever dispose the private copy created in this element.
+            _texture.Dispose();
+            _texture = new LoadedTexture(api);
+
+            if (!string.IsNullOrWhiteSpace(_logoAssetPath))
+            {
+                var asset = new AssetLocation(_logoAssetPath);
+                IAsset? logoAsset = api.Assets.TryGet(asset);
+                if (logoAsset == null)
+                {
+                    api.Logger.Warning(
+                        $"[SeraphSettingLib] Logo asset not found for '{_displayName}': {asset}");
+                }
+                else
+                {
+                    try
+                    {
+                        using BitmapRef bmp = logoAsset.ToBitmap(api);
+                        if (bmp == null)
+                        {
+                            api.Logger.Warning(
+                                $"[SeraphSettingLib] Logo asset is not a bitmap for '{_displayName}': {asset}");
+                        }
+                        else
+                        {
+                            api.Render.LoadTexture(bmp, ref _texture, true, 0, true);
+                            _hasTexture = _texture.TextureId > 0 && _texture.Width > 0 && _texture.Height > 0;
+                            if (!_hasTexture)
+                            {
+                                api.Logger.Warning(
+                                    $"[SeraphSettingLib] Logo texture failed to load for '{_displayName}': {asset} " +
+                                    $"(TextureId={_texture.TextureId}, { _texture.Width}x{_texture.Height}).");
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        api.Logger.Warning(
+                            $"[SeraphSettingLib] Failed to load logo for '{_displayName}': {asset} ({ex.Message})");
+                    }
+                }
+            }
+
+            if (!_hasTexture)
+            {
+                string initials = GetInitials(_displayName);
+                _fallbackTextTexture = api.Gui.TextTexture.GenTextTexture(
+                    initials,
+                    _theme.Font(_theme.MutedColor, detail: false, bold: true));
+            }
+        }
+
+        public override void RenderInteractiveElements(float deltaTime)
+        {
+            if (_hasTexture && _texture.TextureId > 0)
+            {
+                double scale = Math.Min(Bounds.InnerWidth / _texture.Width, Bounds.InnerHeight / _texture.Height);
+                float drawW = (float)(_texture.Width * scale);
+                float drawH = (float)(_texture.Height * scale);
+                float drawX = (float)(Bounds.renderX + (Bounds.InnerWidth - drawW) * 0.5);
+                float drawY = (float)(Bounds.renderY + (Bounds.InnerHeight - drawH) * 0.5);
+                api.Render.Render2DTexturePremultipliedAlpha(_texture.TextureId, drawX, drawY, drawW, drawH, 52f);
+            }
+            else if (_fallbackTextTexture is { TextureId: > 0 })
+            {
+                float drawX = (float)(Bounds.renderX + (Bounds.InnerWidth - _fallbackTextTexture.Width) * 0.5);
+                float drawY = (float)(Bounds.renderY + (Bounds.InnerHeight - _fallbackTextTexture.Height) * 0.5);
+                api.Render.Render2DTexturePremultipliedAlpha(
+                    _fallbackTextTexture.TextureId,
+                    drawX,
+                    drawY,
+                    _fallbackTextTexture.Width,
+                    _fallbackTextTexture.Height,
+                    52f);
+            }
+        }
+
+        private static string GetInitials(string displayName)
+        {
+            string[] parts = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            string initials = string.Concat(parts.Take(2).Select(p => char.ToUpperInvariant(p[0])));
+            return string.IsNullOrEmpty(initials) ? "?" : initials;
+        }
+
+        public override void Dispose()
+        {
+            _texture.Dispose();
+            _fallbackTextTexture?.Dispose();
+            _fallbackTextTexture = null;
+            base.Dispose();
+        }
+    }
+}

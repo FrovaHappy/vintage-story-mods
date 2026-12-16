@@ -12,7 +12,7 @@
 - **Versión de Vintage Story:** `1.22.0`
 - **Categoría sugerida:** Quality of Life / Utility
 - **Tags sugeridos:** `QoL`, `Inventory`, `Radial Menu`, `Fauna`, `Settings`
-- **Dependencias obligatorias:** `game` (`1.22.0`), `survival` (`1.22.0`), `vsimgui` (`1.2.7`, solo cliente; renderiza el diálogo de settings)
+- **Dependencias obligatorias:** `game` (`1.22.0`), `survival` (`1.22.0`)
 - **Idiomas soportados:** `en`, `es-es`, `es-419`, `ru`
 - **Canales de configuración:** `ModConfig/seraphqol.json` (cliente), `ModConfig/seraphqol-server.json` (servidor), overrides de partida en `SaveGame.StoreData` y ajustes locales aislados por servidor/mundo en modo multijugador mediante el diálogo de settings compartido (`Ctrl+Alt+O`)
 

@@ -30,7 +30,7 @@ public sealed class SettingModuleRuntime
     private readonly Dictionary<string, SettingsWorkspace> _clientWorkspaces = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, SettingsWorkspace> _serverWorkspaces = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PendingSnapshot> _pendingSnapshots = new(StringComparer.OrdinalIgnoreCase);
-    private GuiDialogSettingsImGui? _dialog;
+    private GuiDialogSettings? _dialog;
     private Action? _onLevelFinalize;
     private PlayerDelegate? _onPlayerNowPlaying;
     private Action<SettingCommittedEventArgs>? _onCommitted;
@@ -298,15 +298,7 @@ public sealed class SettingModuleRuntime
         };
         api.Event.LevelFinalize += _onLevelFinalize;
 
-        try
-        {
-            _dialog = new GuiDialogSettingsImGui(api, this);
-        }
-        catch (Exception ex)
-        {
-            _dialog = null;
-            SettingLog.Write("Settings", $"ImGui settings dialog unavailable (vsimgui mod is required on the client): {ex.Message}");
-        }
+        _dialog = new GuiDialogSettings(api, this);
         api.Input.RegisterHotKey(OpenHotkeyCode, SettingLocalization.Get("seraphsettinglib", "hotkey-open"), GlKeys.O, HotkeyType.GUIOrOtherControls, ctrlPressed: true, altPressed: true);
         api.Input.SetHotKeyHandler(OpenHotkeyCode, _ =>
         {

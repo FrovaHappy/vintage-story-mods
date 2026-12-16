@@ -46,7 +46,7 @@ Campos mínimos requeridos y buenas prácticas:
 - `authors` y `contributors`: atribución explícita de autoría e inspiraciones/referencias.
 - `description`: una sola frase en inglés, precisa y de máximo 150 caracteres, para el listado del Gestor de Mods.
 - `iconPath`: `"modicon.png"` (junto al archivo `modicon.png` copiado a la raíz del `.zip` compilado).
-- `dependencies`: incluir `"game": "1.22.0"` y `"survival": "1.22.0"` (si aplica). Los mods de este monorepo ya no dependen de `seraphui`, `ConfigLib` ni `seraphsettinglib`; `modules/ui`, `modules/utils` y `modules/setting` se compilan dentro de cada proyecto (el módulo de settings selecciona en runtime la copia más reciente como host). La única dependencia de mod externa es `vsimgui` (≥1.2.7, solo cliente), que renderiza el diálogo de settings; debe declararse en `modinfo.json` y en los metadatos de publicación.
+- `dependencies`: incluir `"game": "1.22.0"` y `"survival": "1.22.0"` (si aplica). Los mods de este monorepo ya no dependen de `seraphui`, `ConfigLib`, `seraphsettinglib` ni `vsimgui`; `modules/ui`, `modules/utils` y `modules/setting` se compilan dentro de cada proyecto (el módulo de settings selecciona en runtime la copia más reciente como host).
 
 ### 2.2. `publisher/metadata.md` (Datos de ficha en ModDB)
 Todo mod debe tener completos y revisados los siguientes campos antes de publicar:
