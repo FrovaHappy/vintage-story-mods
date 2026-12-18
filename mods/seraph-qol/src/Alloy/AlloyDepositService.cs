@@ -10,11 +10,11 @@ using Vintagestory.GameContent;
 
 namespace SeraphQoL.Alloy;
 
-public sealed record FirepitContextSnapshot(
-    bool HasCrucible,
+internal sealed record FirepitContextSnapshot(
     double FurnaceTempC,
-    IReadOnlyList<CrucibleMetalSnapshot> CrucibleContents,
-    IReadOnlyList<SmeltableMetalItem> AvailableItems,
+    AlloyBatchPlan Batch,
+    int? SlotsUsed,
+    int SlotCount,
     IReadOnlyList<FuelOptionSpec> AvailableFuels);
 
 /// <summary>
@@ -24,6 +24,14 @@ public sealed class AlloyDepositService
 {
     private readonly ICoreClientAPI _capi;
     private readonly SeraphQoLModSystem _modSystem;
+    private CrucibleDepositPlanner? _cruciblePlanner;
+
+    private sealed class Materials
+    {
+        internal List<SmeltableMetalItem> Items { get; } = [];
+        internal List<ItemSlot> MetalSlots { get; } = [];
+        internal Dictionary<string, FuelOptionSpec> Fuels { get; } = new(StringComparer.OrdinalIgnoreCase);
+    }
 
     private BlockPos? _cachedScanPos;
     private int _cachedScanRadius;
@@ -133,15 +141,14 @@ public sealed class AlloyDepositService
         return DisambiguateDuplicateNames(ordered);
     }
 
-    public FirepitContextSnapshot InspectFirepit(GuiDialogBlockEntityFirepit dialog)
-    {
-        if (dialog.Inventory is not InventorySmelting smelting || _capi.World?.Player == null)
-        {
-            return new FirepitContextSnapshot(false, 20, Array.Empty<CrucibleMetalSnapshot>(), Array.Empty<SmeltableMetalItem>(), Array.Empty<FuelOptionSpec>());
-        }
+    internal static bool HasCrucible(GuiDialogBlockEntityFirepit dialog) =>
+        CrucibleDepositPlanner.GetCrucibleSlots(dialog.Inventory as InventorySmelting).Length > 0;
 
-        ItemSlot inputSlot = smelting[1];
-        bool hasCrucible = smelting.HaveCookingContainer && inputSlot?.Itemstack?.Block is BlockSmeltingContainer;
+    internal FirepitContextSnapshot? InspectFirepit(GuiDialogBlockEntityFirepit dialog,
+        AlloyRecipeSpec recipe, IReadOnlyList<double> percentages, int targetUnits)
+    {
+        ItemSlot[] crucible = CrucibleDepositPlanner.GetCrucibleSlots(dialog.Inventory as InventorySmelting);
+        if (crucible.Length == 0 || _capi.World?.Player == null) return null;
 
         double furnaceTemp = 20;
         if (_capi.World.BlockAccessor.GetBlockEntity(dialog.BlockEntityPosition) is BlockEntityFirepit be)
@@ -150,96 +157,67 @@ public sealed class AlloyDepositService
         }
 
         var crucibleList = new List<CrucibleMetalSnapshot>();
-        if (hasCrucible)
+        foreach (ItemSlot slot in crucible)
         {
-            foreach (ItemSlot slot in smelting.CookingSlots)
-            {
-                if (slot == null || slot.Empty || slot.Itemstack?.Collectible == null) continue;
-                CombustibleProperties? comb = slot.Itemstack.Collectible.GetCombustibleProperties(_capi.World, slot.Itemstack, null);
-                string? smeltedCode = comb?.SmeltedStack?.ResolvedItemstack?.Collectible?.Code?.ToString();
-                if (comb == null || string.IsNullOrWhiteSpace(smeltedCode)) continue;
+            if (slot == null || slot.Empty || slot.Itemstack?.Collectible == null) continue;
+            CombustibleProperties? comb = slot.Itemstack.Collectible.GetCombustibleProperties(_capi.World, slot.Itemstack, null);
+            string? smeltedCode = comb?.SmeltedStack?.ResolvedItemstack?.Collectible?.Code?.ToString();
+            if (comb == null || string.IsNullOrWhiteSpace(smeltedCode)) continue;
 
-                int unitsPer = ResolveUnitsPerItem(comb);
-                crucibleList.Add(new CrucibleMetalSnapshot(smeltedCode, slot.StackSize * unitsPer));
-            }
+            int unitsPer = ResolveUnitsPerItem(comb);
+            crucibleList.Add(new CrucibleMetalSnapshot(smeltedCode, slot.StackSize * unitsPer));
         }
 
-        var items = new List<SmeltableMetalItem>();
-        var fuels = new Dictionary<string, FuelOptionSpec>(StringComparer.OrdinalIgnoreCase);
-        CollectPlayerMaterials(items, fuels);
-
+        var materials = new Materials();
+        CollectPlayerMaterials(materials);
         if (_modSystem.ClientConfig.AlloySearchNearbyContainers && dialog.BlockEntityPosition != null)
         {
-            CollectNearbyMaterials(dialog.BlockEntityPosition, items, fuels);
+            CollectNearbyMaterials(dialog.BlockEntityPosition, materials);
         }
 
+        AlloyBatchPlan batch = AlloyCalculatorLogic.CalculateBatchPlan(recipe, percentages, targetUnits,
+            crucibleList, materials.Items, _modSystem.ClientConfig.AlloyUnitsPerNugget);
+        var packet = AlloyDepositPacket.FromPlan(batch, crucible.Any(slot => slot is { Empty: false }));
+        _cruciblePlanner ??= new CrucibleDepositPlanner(_capi.World.Collectibles);
+        var preview = _cruciblePlanner.Plan(_capi.World, packet, crucible, materials.MetalSlots);
         return new FirepitContextSnapshot(
-            hasCrucible,
             furnaceTemp,
-            crucibleList,
-            items,
-            fuels.Values.OrderByDescending(f => f.BurnTemperatureC).ThenByDescending(f => f.BurnDurationSeconds).ToList());
+            batch,
+            preview?.SlotsUsed,
+            crucible.Length,
+            materials.Fuels.Values.OrderByDescending(f => f.BurnTemperatureC).ThenByDescending(f => f.BurnDurationSeconds).ToList());
     }
 
-    public void RequestDeposit(
+    internal void RequestDeposit(
         GuiDialogBlockEntityFirepit dialog,
-        AlloyBatchPlan plan,
+        FirepitContextSnapshot snapshot,
         FuelOptionSpec? fuel,
         int fuelPiecesNeeded,
         bool depositItems,
         bool depositFuel)
     {
-        if (dialog.BlockEntityPosition == null || _capi.World?.Player == null) return;
+        if (dialog.BlockEntityPosition == null || _capi.World?.Player == null || (depositItems && snapshot.SlotsUsed == null)) return;
 
-        var metalCodes = new List<string>();
-        var metalItemsNeeded = new List<int>();
-        var metalMaxItemsAllowed = new List<int>();
-        bool hasCrucibleItems = false;
-
-        if (depositItems)
+        var packet = depositItems
+            ? AlloyDepositPacket.FromPlan(snapshot.Batch, CrucibleDepositPlanner.GetCrucibleSlots(
+                dialog.Inventory as InventorySmelting).Any(slot => slot is { Empty: false }))
+            : new AlloyDepositPacket();
+        if (depositFuel && fuel != null)
         {
-            foreach (AlloyIngredientNeed need in plan.Needs)
-            {
-                int maxItems = (int)Math.Ceiling((double)need.TargetUnits / Math.Max(1, need.UnitsPerItem));
-                metalCodes.Add(need.MetalCode);
-                metalItemsNeeded.Add(Math.Max(0, need.ItemsToDeposit));
-                metalMaxItemsAllowed.Add(Math.Max(0, maxItems));
-            }
-
-            if (dialog.Inventory is InventorySmelting smelting)
-            {
-                foreach (ItemSlot slot in smelting.CookingSlots)
-                {
-                    if (slot != null && !slot.Empty)
-                    {
-                        hasCrucibleItems = true;
-                        break;
-                    }
-                }
-            }
+            packet.DepositFuel = true;
+            packet.FuelItemCode = fuel.ItemCode;
+            packet.FuelPiecesNeeded = Math.Max(1, fuelPiecesNeeded);
         }
-
-        int fuelNeeded = depositFuel && fuel != null ? Math.Max(1, fuelPiecesNeeded) : 0;
-        bool hasMetalAction = depositItems && (metalItemsNeeded.Any(x => x > 0) || hasCrucibleItems);
-        if (!hasMetalAction && fuelNeeded <= 0) return;
+        if (!packet.DepositItems && !packet.DepositFuel) return;
 
         SeraphQoLClientConfig cfg = _modSystem.ClientConfig;
-        _modSystem.SendAlloyDepositPacket(new AlloyDepositPacket
-        {
-            FirepitPos = dialog.BlockEntityPosition.Copy(),
-            DepositItems = hasMetalAction,
-            DepositFuel = fuelNeeded > 0,
-            IncludeNearby = cfg.AlloySearchNearbyContainers,
-            SearchRadius = Math.Clamp(cfg.AlloySearchRadius, SeraphQoLClientConfig.MinAlloySearchRadius, SeraphQoLClientConfig.MaxAlloySearchRadius),
-            MetalCodes = metalCodes,
-            MetalItemsNeeded = metalItemsNeeded,
-            MetalMaxItemsAllowed = metalMaxItemsAllowed,
-            FuelItemCode = fuel?.ItemCode ?? string.Empty,
-            FuelPiecesNeeded = fuelNeeded
-        });
+        packet.FirepitPos = dialog.BlockEntityPosition.Copy();
+        packet.IncludeNearby = cfg.AlloySearchNearbyContainers;
+        packet.SearchRadius = Math.Clamp(cfg.AlloySearchRadius, SeraphQoLClientConfig.MinAlloySearchRadius, SeraphQoLClientConfig.MaxAlloySearchRadius);
+        _modSystem.SendAlloyDepositPacket(packet);
     }
 
-    private void CollectPlayerMaterials(List<SmeltableMetalItem> items, Dictionary<string, FuelOptionSpec> fuels)
+    private void CollectPlayerMaterials(Materials materials)
     {
         foreach ((string invClass, IInventory inv) in EnumerateSourceInventories())
         {
@@ -249,15 +227,12 @@ public sealed class AlloyDepositService
                 ItemSlot? slot = inv[i];
                 if (slot == null || slot.Empty || slot is ItemSlotBackpack || slot.Itemstack?.Collectible == null) continue;
 
-                AppendFromStack(slot.Itemstack, slot.StackSize, invClass, i, items, fuels);
+                AppendFromStack(materials, slot.Itemstack, invClass, i, slot);
             }
         }
     }
 
-    private void CollectNearbyMaterials(
-        BlockPos firepitPos,
-        List<SmeltableMetalItem> items,
-        Dictionary<string, FuelOptionSpec> fuels)
+    private void CollectNearbyMaterials(BlockPos firepitPos, Materials materials)
     {
         int radius = Math.Clamp(
             _modSystem.ClientConfig.AlloySearchRadius,
@@ -274,7 +249,8 @@ public sealed class AlloyDepositService
                 ItemStack? stack = ResolveStackFromCode(code);
                 if (stack != null && count > 0)
                 {
-                    AppendFromStack(stack, count, "nearby", -1, items, fuels);
+                    stack.StackSize = count;
+                    AppendFromStack(materials, stack, "nearby", -1);
                 }
             }
             return;
@@ -298,32 +274,33 @@ public sealed class AlloyDepositService
             foreach (ItemSlot slot in container.Inventory)
             {
                 if (slot == null || slot.Empty || slot.Itemstack?.Collectible == null) continue;
-                AppendFromStack(slot.Itemstack, slot.StackSize, "nearby", -1, items, fuels);
+                AppendFromStack(materials, slot.Itemstack, "nearby", -1, slot);
             }
         });
     }
 
     private void AppendFromStack(
+        Materials materials,
         ItemStack stack,
-        int stackSize,
         string invClass,
         int slotIndex,
-        List<SmeltableMetalItem> items,
-        Dictionary<string, FuelOptionSpec> fuels)
+        ItemSlot? slot = null)
     {
+        if (slot != null && !slot.CanTake()) return;
+        int stackSize = stack.StackSize;
         CombustibleProperties? comb = stack.Collectible.GetCombustibleProperties(_capi.World, stack, null);
         if (comb == null) return;
 
         if (comb.BurnDuration > 0.1f && comb.BurnTemperature > 0)
         {
             string fCode = stack.Collectible.Code.ToString();
-            if (fuels.TryGetValue(fCode, out FuelOptionSpec? existing))
+            if (materials.Fuels.TryGetValue(fCode, out FuelOptionSpec? existing))
             {
-                fuels[fCode] = existing with { AvailableCount = existing.AvailableCount + stackSize };
+                materials.Fuels[fCode] = existing with { AvailableCount = existing.AvailableCount + stackSize };
             }
             else
             {
-                fuels[fCode] = new FuelOptionSpec(
+                materials.Fuels[fCode] = new FuelOptionSpec(
                     fCode,
                     stack.GetName(),
                     comb.BurnTemperature,
@@ -337,7 +314,8 @@ public sealed class AlloyDepositService
         ItemStack? smelted = comb.SmeltedStack?.ResolvedItemstack;
         if (smelted?.Collectible != null && comb.SmeltedRatio > 0)
         {
-            items.Add(new SmeltableMetalItem(
+            materials.MetalSlots.Add(slot ?? new DummySlot(stack));
+            materials.Items.Add(new SmeltableMetalItem(
                 stack.Collectible.Code.ToString(),
                 stack.GetName(),
                 smelted.Collectible.Code.ToString(),

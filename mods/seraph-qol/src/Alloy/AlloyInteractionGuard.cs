@@ -33,7 +33,8 @@ public static class AlloyInteractionGuard
 {
     public const double MaxInteractionDistance = 6.0;
     public const int MaxMetalEntries = 16;
-    public const int MaxMetalItemsPerEntry = 256;
+    // Each piece yields at least one unit. A batch may span several crucible slots.
+    public const int MaxMetalItemsPerEntry = AlloyCalculatorLogic.MaxTargetUnits;
     public const int MaxFuelPieces = 256;
     public const int MaxCodeLength = 128;
 

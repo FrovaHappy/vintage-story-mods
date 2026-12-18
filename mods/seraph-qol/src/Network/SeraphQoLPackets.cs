@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using ProtoBuf;
+using SeraphQoL.Alloy;
 using SeraphQoL.PlayerState;
 using SeraphQoL.Policy;
 using Vintagestory.API.MathTools;
@@ -402,6 +403,20 @@ public sealed class AlloyDepositPacket
     [ProtoMember(8)] public string FuelItemCode { get; set; } = string.Empty;
     [ProtoMember(9)] public int FuelPiecesNeeded { get; set; }
     [ProtoMember(10)] public List<int> MetalMaxItemsAllowed { get; set; } = new();
+
+    internal static AlloyDepositPacket FromPlan(AlloyBatchPlan plan, bool hasCrucibleItems)
+    {
+        var packet = new AlloyDepositPacket();
+        foreach (AlloyIngredientNeed need in plan.Needs)
+        {
+            int total = (int)Math.Ceiling((double)need.TargetUnits / Math.Max(1, need.UnitsPerItem));
+            packet.MetalCodes.Add(need.MetalCode);
+            packet.MetalItemsNeeded.Add(Math.Max(0, need.ItemsToDeposit));
+            packet.MetalMaxItemsAllowed.Add(Math.Max(0, total));
+            packet.DepositItems |= hasCrucibleItems || need.ItemsToDeposit > 0;
+        }
+        return packet;
+    }
 }
 
 [ProtoContract]
@@ -410,6 +425,7 @@ public sealed class AlloyDepositResultPacket
     [ProtoMember(1)] public BlockPos FirepitPos { get; set; } = new(0);
     [ProtoMember(2)] public int MovedItems { get; set; }
     [ProtoMember(3)] public int MovedFuel { get; set; }
+    [ProtoMember(4)] public bool InsufficientSpace { get; set; }
 }
 
 [ProtoContract]

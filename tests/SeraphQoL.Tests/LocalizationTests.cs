@@ -65,6 +65,23 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void AlloyStatus_ShowsSlotUseAndDistinguishesMissingMetalFromInsufficientSpace()
+    {
+        foreach (var lang in LoadAllLangFiles().Values)
+        {
+            foreach (string key in new[] { "alloy-status-ready", "alloy-status-missing" })
+            {
+                string status = string.Format(lang[key], 1084, 3, 4);
+                Assert.Contains("1084", status);
+                Assert.Contains("3/4", status);
+            }
+            Assert.True(lang.TryGetValue("alloy-status-no-space", out string? warning));
+            Assert.False(string.IsNullOrWhiteSpace(warning));
+            Assert.NotEqual(lang["alloy-status-missing"], warning);
+        }
+    }
+
+    [Fact]
     public void SettingsSchema_AllTranslationKeysExistInAllLanguages()
     {
         Dictionary<string, Dictionary<string, string>> langs = LoadAllLangFiles();

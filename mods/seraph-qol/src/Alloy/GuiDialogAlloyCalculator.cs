@@ -49,8 +49,7 @@ public sealed class GuiDialogAlloyCalculator : UiDialogBase
             SelectRecipe(0);
         }
 
-        FirepitContextSnapshot snapshot = _depositService.InspectFirepit(firepitDialog);
-        if (!snapshot.HasCrucible)
+        if (!AlloyDepositService.HasCrucible(firepitDialog))
         {
             if (IsOpened()) TryClose();
             return;
@@ -84,8 +83,7 @@ public sealed class GuiDialogAlloyCalculator : UiDialogBase
         if (ReferenceEquals(_firepitDialog, firepitDialog) || _firepitDialog == null)
         {
             _firepitDialog = firepitDialog;
-            FirepitContextSnapshot snap = _depositService.InspectFirepit(firepitDialog);
-            if (!snap.HasCrucible)
+            if (!AlloyDepositService.HasCrucible(firepitDialog))
             {
                 if (IsOpened()) TryClose();
                 return;
@@ -154,17 +152,11 @@ public sealed class GuiDialogAlloyCalculator : UiDialogBase
             _percentages = AlloyCalculatorLogic.BuildDefaultPercentages(recipe);
         }
 
-        FirepitContextSnapshot snapshot = _firepitDialog != null
-            ? _depositService.InspectFirepit(_firepitDialog)
-            : new FirepitContextSnapshot(false, 20, Array.Empty<CrucibleMetalSnapshot>(), Array.Empty<SmeltableMetalItem>(), Array.Empty<FuelOptionSpec>());
-
-        AlloyBatchPlan plan = AlloyCalculatorLogic.CalculateBatchPlan(
-            recipe,
-            _percentages,
-            _targetUnits,
-            snapshot.CrucibleContents,
-            snapshot.AvailableItems,
-            _modSystem.ClientConfig.AlloyUnitsPerNugget);
+        if (_firepitDialog == null) return;
+        var snapshot = _depositService.InspectFirepit(_firepitDialog, recipe, _percentages, _targetUnits);
+        if (snapshot == null) return;
+        AlloyBatchPlan plan = snapshot.Batch;
+        bool fits = snapshot.SlotsUsed.HasValue;
 
         double w = DialogWidth;
         double y = contentBounds.fixedY;
@@ -278,10 +270,11 @@ public sealed class GuiDialogAlloyCalculator : UiDialogBase
             cardY += Theme.RowHeight;
         }
 
-        string statusText = plan.CanFulfillFromInventory
-            ? SeraphQoLLang.Get("alloy-status-ready", plan.RequiredMeltTempC)
-            : SeraphQoLLang.Get("alloy-status-missing", plan.RequiredMeltTempC);
-        CairoFont statusFont = Theme.CompactFont(plan.CanFulfillFromInventory ? Theme.PositiveColor : Theme.WarningColor, bold: true);
+        string statusText = snapshot.SlotsUsed is int used
+            ? SeraphQoLLang.Get(plan.CanFulfillFromInventory ? "alloy-status-ready" : "alloy-status-missing",
+                plan.RequiredMeltTempC, used, snapshot.SlotCount)
+            : SeraphQoLLang.Get("alloy-status-no-space");
+        CairoFont statusFont = Theme.CompactFont(fits && plan.CanFulfillFromInventory ? Theme.PositiveColor : Theme.WarningColor, bold: true);
         composer.AddStaticText(statusText, statusFont,
             ElementBounds.Fixed(10, y + 130, w - 20, 22), "txtAlloyStatus");
 
@@ -333,21 +326,13 @@ public sealed class GuiDialogAlloyCalculator : UiDialogBase
 
             y += 34;
 
-            composer.AddActionButton(SeraphQoLLang.Get("alloy-btn-deposit-items"), () =>
-            {
-                if (_firepitDialog != null)
-                {
-                    _depositService.RequestDeposit(_firepitDialog, plan, fuel, 0, depositItems: true, depositFuel: false);
-                    capi.Gui.PlaySound("tick");
-                }
-                return true;
-            }, ElementBounds.Fixed(0, y, (w - 8) * 0.5, 28), "btnDepositItems");
+            AddItemsButton((w - 8) * 0.5);
 
             composer.AddActionButton(SeraphQoLLang.Get("alloy-btn-deposit-fuel"), () =>
             {
                 if (_firepitDialog != null && fuelReq.PiecesNeeded > 0)
                 {
-                    _depositService.RequestDeposit(_firepitDialog, plan, fuel, fuelReq.PiecesNeeded, depositItems: false, depositFuel: true);
+                    _depositService.RequestDeposit(_firepitDialog, snapshot, fuel, fuelReq.PiecesNeeded, depositItems: false, depositFuel: true);
                     capi.Gui.PlaySound("tick");
                 }
                 return true;
@@ -359,26 +344,33 @@ public sealed class GuiDialogAlloyCalculator : UiDialogBase
             {
                 if (_firepitDialog != null)
                 {
-                    _depositService.RequestDeposit(_firepitDialog, plan, fuel, fuelReq.PiecesNeeded, depositItems: true, depositFuel: fuelReq.PiecesNeeded > 0);
+                    _depositService.RequestDeposit(_firepitDialog, snapshot, fuel, fuelReq.PiecesNeeded, depositItems: true, depositFuel: fuelReq.PiecesNeeded > 0);
                     capi.Gui.PlaySound("tick");
                 }
                 return true;
             }, ElementBounds.Fixed(0, y, w, 30), "btnDepositAll");
+            composer.GetButton("btnDepositAll").Enabled = fits;
         }
         else
         {
             composer.AddStaticText(SeraphQoLLang.Get("alloy-no-fuel"), Theme.CompactFont(Theme.WarningColor),
                 ElementBounds.Fixed(0, y, w, 24), "txtNoFuel");
             y += 30;
+            AddItemsButton(w);
+        }
+
+        void AddItemsButton(double width)
+        {
             composer.AddActionButton(SeraphQoLLang.Get("alloy-btn-deposit-items"), () =>
             {
                 if (_firepitDialog != null)
                 {
-                    _depositService.RequestDeposit(_firepitDialog, plan, null, 0, depositItems: true, depositFuel: false);
+                    _depositService.RequestDeposit(_firepitDialog, snapshot, null, 0, depositItems: true, depositFuel: false);
                     capi.Gui.PlaySound("tick");
                 }
                 return true;
-            }, ElementBounds.Fixed(0, y, w, 28), "btnDepositItemsOnly");
+            }, ElementBounds.Fixed(0, y, width, 28), "btnDepositItems");
+            composer.GetButton("btnDepositItems").Enabled = fits;
         }
     }
 

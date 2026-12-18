@@ -26,6 +26,12 @@
 - Los límites de stack se calculan desde una base original inmutable por collectible: las resincronizaciones de política no duplican el máximo, por lo que los merges del cliente coinciden con el servidor y no dejan stacks fantasma. En single-player solo el servidor integrado aplica la política sobre los collectibles compartidos, evitando que el cliente vuelva a duplicar la base; la capacidad de mochila sigue la misma regla.
 - The settings dialog (`Ctrl+Alt+O`) uses vanilla controls and needs no extra UI mod. It groups client and server options into tabs and sub-tabs with help, per-setting reset, a globe button for single-player global promotion, Reset All and Save.
 
+## Alloy Calculator
+
+- Deposits top up compatible stacks before using the remaining crucible slots. With a stack limit of 256, a 1,700-unit batch of 90/10 tin bronze takes two copper stacks (256 and 50 nuggets) and one tin stack (34 nuggets).
+- The preview counts slots for the whole batch, including any metal you still need to collect. In an empty crucible, the same batch uses four slots at a stack limit of 128 and two at 512. At 64 it needs six, so the calculator blocks metal and combined deposits. The server checks again before moving anything. You can still add fuel separately.
+- Nearby containers can supply ingredients. Excess metal and replaced materials return to unlocked inventory slots, including those freed by the deposit. Only the remainder drops at the firepit.
+
 ## Bloomery Menu
 
 - Right-clicking an unlit bloomery opens a dialog with real inventory slots: three ore slots and one or two fuel slots support vanilla drag-and-drop and clicks (empty cursor does nothing, clicking a filled slot takes it, clicking with a cursor item adds it). The player inventory opens alongside so items can be dragged in.

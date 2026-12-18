@@ -448,7 +448,7 @@ public sealed partial class ServerInventoryExecutor
                 break;
             }
 
-            int emptyCap = ComputeCappedTransferAmount(0, collectibleMax, emptySlot.MaxSlotStackSize, source.StackSize);
+            int emptyCap = TransferCapacity.CappedAmount(0, collectibleMax, emptySlot.MaxSlotStackSize, source.StackSize);
             if (emptyCap <= 0) break;
 
             moveOp.RequestedQuantity = emptyCap;
@@ -605,25 +605,13 @@ public sealed partial class ServerInventoryExecutor
         }
     }
 
-    internal static int ComputeCappedTransferAmount(
-        int destCurrentSize,
-        int collectibleMaxStack,
-        int slotMaxStack,
-        int sourceSize)
-    {
-        if (sourceSize <= 0) return 0;
-        int effectiveMax = Math.Max(1, Math.Min(collectibleMaxStack > 0 ? collectibleMaxStack : 64, slotMaxStack > 0 ? slotMaxStack : 64));
-        int remaining = Math.Max(0, effectiveMax - Math.Max(0, destCurrentSize));
-        return Math.Min(remaining, sourceSize);
-    }
-
     private static void TryMergeForcePerishable(IWorldAccessor world, ItemSlot source, ItemSlot dest)
     {
         if (source.Itemstack == null || dest.Itemstack == null) return;
         if (!dest.CanHold(source)) return;
 
         int collectibleMax = dest.Itemstack.Collectible?.MaxStackSize ?? source.Itemstack.Collectible?.MaxStackSize ?? 64;
-        int cappedSpace = ComputeCappedTransferAmount(dest.StackSize, collectibleMax, dest.MaxSlotStackSize, source.StackSize);
+        int cappedSpace = TransferCapacity.CappedAmount(dest.StackSize, collectibleMax, dest.MaxSlotStackSize, source.StackSize);
         int apiSpace = Math.Max(0, dest.GetRemainingSlotSpace(source.Itemstack));
         int moveQty = Math.Min(cappedSpace, apiSpace);
         if (moveQty <= 0) return;
@@ -787,48 +775,49 @@ public sealed partial class ServerInventoryExecutor
         return result;
     }
 
-    public (int MovedItems, int MovedFuel, List<BlockPos> RemeshPositions, AlloyScanResultPacket? NearbyScan) HandleAlloyDeposit(
+    public (AlloyDepositResultPacket Result, List<BlockPos> RemeshPositions, AlloyScanResultPacket? NearbyScan) HandleAlloyDeposit(
         IServerPlayer player,
         AlloyDepositPacket packet,
         InventoryPolicy policy)
     {
+        var result = new AlloyDepositResultPacket { FirepitPos = packet.FirepitPos?.Copy() ?? new BlockPos(0) };
         var remeshPositions = new List<BlockPos>();
         IWorldAccessor? world = player.Entity?.World;
-        if (world == null || packet.FirepitPos == null) return (0, 0, remeshPositions, null);
+        if (world == null || packet.FirepitPos == null) return (result, remeshPositions, null);
 
-        if (!policy.Enabled) return (0, 0, remeshPositions, null);
+        if (!policy.Enabled) return (result, remeshPositions, null);
 
         if (world.BlockAccessor.GetBlockEntity(packet.FirepitPos) is not BlockEntityFirepit firepit
             || firepit.Inventory is not InventorySmelting smelting)
         {
-            return (0, 0, remeshPositions, null);
+            return (result, remeshPositions, null);
         }
 
-        List<string> metalCodes = packet.MetalCodes ?? [];
-        List<int> metalItemsNeeded = packet.MetalItemsNeeded ?? [];
-        List<int> metalMaxItemsAllowed = packet.MetalMaxItemsAllowed ?? [];
+        packet.MetalCodes ??= [];
+        packet.MetalItemsNeeded ??= [];
+        packet.MetalMaxItemsAllowed ??= [];
 
         var validation = new AlloyDepositValidationState(
             policy.Enabled,
             FirepitPresent: true,
             InventoryOpen: IsInventoryOpen(player, smelting),
             DistanceToFirepit: DistanceToBlockCenter(player, firepit.Pos),
-            MetalCodeCount: metalCodes.Count,
-            MetalItemsNeededCount: metalItemsNeeded.Count,
-            MetalMaxItemsAllowedCount: metalMaxItemsAllowed.Count,
+            MetalCodeCount: packet.MetalCodes.Count,
+            MetalItemsNeededCount: packet.MetalItemsNeeded.Count,
+            MetalMaxItemsAllowedCount: packet.MetalMaxItemsAllowed.Count,
             DepositFuel: packet.DepositFuel,
             FuelItemCode: packet.FuelItemCode,
             FuelPiecesNeeded: packet.FuelPiecesNeeded);
 
         if (AlloyInteractionGuard.ValidateDeposit(validation) != AlloyDepositRejection.None)
         {
-            return (0, 0, remeshPositions, null);
+            return (result, remeshPositions, null);
         }
 
         if (policy.RequireLandClaimPermission
             && !world.Claims.TryAccess(player, packet.FirepitPos, EnumBlockAccessFlags.Use))
         {
-            return (0, 0, remeshPositions, null);
+            return (result, remeshPositions, null);
         }
 
         int radius = Math.Clamp(packet.SearchRadius, SeraphQoLClientConfig.MinAlloySearchRadius, SeraphQoLClientConfig.MaxAlloySearchRadius);
@@ -836,9 +825,7 @@ public sealed partial class ServerInventoryExecutor
             ? FindNearbyAllowedContainers(world, player, packet.FirepitPos, radius, policy, excludePos: packet.FirepitPos)
             : new List<BlockEntityContainer>();
 
-        var sourceSlots = new List<(ItemSlot Slot, BlockEntityContainer? Container)>();
-        AppendUnlockedPlayerSlots(player, GlobalConstants.backpackInvClassName, sourceSlots);
-        AppendUnlockedPlayerSlots(player, GlobalConstants.hotBarInvClassName, sourceSlots);
+        var sourceSlots = CollectUnlockedPlayerSlots(player, includeEmpty: true);
         foreach (BlockEntityContainer container in nearbyContainers)
         {
             foreach (ItemSlot slot in container.Inventory)
@@ -851,132 +838,13 @@ public sealed partial class ServerInventoryExecutor
         }
 
         var dirtyContainers = new HashSet<BlockEntityContainer>();
-        int movedItems = 0;
-        int movedFuel = 0;
+        ItemSlot[] crucible = CrucibleDepositPlanner.GetCrucibleSlots(smelting);
+        _cruciblePlanner ??= new CrucibleDepositPlanner(world.Collectibles);
+        (result.MovedItems, result.MovedFuel, result.InsufficientSpace) = ApplyAlloyDeposit(
+            world, player, _cruciblePlanner, packet, crucible, smelting[0], sourceSlots, dirtyContainers,
+            stack => DropAt(world, firepit.Pos, stack));
 
-        if (packet.DepositItems
-            && smelting.HaveCookingContainer
-            && smelting[1]?.Itemstack?.Block is BlockSmeltingContainer)
-        {
-            // 1) Si el crisol tiene pepitas sobrantes o de otro metal, devolver a cofre cercano (si activo) -> inventario -> soltar al suelo
-            var maxByMetal = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            for (int m = 0; m < metalCodes.Count; m++)
-            {
-                string code = metalCodes[m];
-                if (string.IsNullOrWhiteSpace(code) || code.Length > AlloyInteractionGuard.MaxCodeLength) continue;
-                int maxItems = m < metalMaxItemsAllowed.Count
-                    ? AlloyInteractionGuard.ClampMetalAmount(metalMaxItemsAllowed[m])
-                    : (m < metalItemsNeeded.Count ? AlloyInteractionGuard.ClampMetalAmount(metalItemsNeeded[m]) : 0);
-                maxByMetal[code] = maxItems;
-            }
-
-            ItemSlot[] cookingSlots = smelting.CookingSlots;
-            var crucibleSnapshots = new List<CrucibleSlotItemSnapshot>(cookingSlots.Length);
-            for (int s = 0; s < cookingSlots.Length; s++)
-            {
-                ItemSlot slot = cookingSlots[s];
-                if (slot == null || slot.Empty || slot.Itemstack?.Collectible == null) continue;
-                CombustibleProperties? comb = slot.Itemstack.Collectible.GetCombustibleProperties(world, slot.Itemstack, null);
-                string? smeltedCode = comb?.SmeltedStack?.ResolvedItemstack?.Collectible?.Code?.ToString();
-                crucibleSnapshots.Add(new CrucibleSlotItemSnapshot(s, smeltedCode, slot.StackSize));
-            }
-
-            CrucibleCleanupPlan cleanup = CrucibleCleanupPlanner.PlanExtractions(crucibleSnapshots, maxByMetal);
-            foreach ((int slotIdx, int extractCount) in cleanup.Extractions)
-            {
-                if (slotIdx < 0 || slotIdx >= cookingSlots.Length || extractCount <= 0) continue;
-                ItemSlot cSlot = cookingSlots[slotIdx];
-                if (cSlot == null || cSlot.Empty) continue;
-
-                ItemStack? extracted = cSlot.TakeOut(Math.Min(extractCount, cSlot.StackSize));
-                cSlot.MarkDirty();
-                if (extracted != null && extracted.StackSize > 0)
-                {
-                    movedItems += extracted.StackSize;
-                    StoreOrDropExtractedStack(world, player, extracted, nearbyContainers, packet.IncludeNearby, packet.FirepitPos, dirtyContainers);
-                }
-            }
-
-            // 2) Depositar pepitas faltantes tras liberar los slots excedentes/incompatibles
-            int pairCount = Math.Min(metalCodes.Count, metalItemsNeeded.Count);
-            for (int m = 0; m < pairCount; m++)
-            {
-                string metalCode = metalCodes[m];
-                if (string.IsNullOrWhiteSpace(metalCode) || metalCode.Length > AlloyInteractionGuard.MaxCodeLength) continue;
-
-                int remaining = AlloyInteractionGuard.ClampMetalAmount(metalItemsNeeded[m]);
-                if (m < metalMaxItemsAllowed.Count && metalMaxItemsAllowed[m] >= 0)
-                {
-                    int kept = cleanup.KeptItemsByMetal.GetValueOrDefault(metalCode);
-                    remaining = Math.Max(
-                        0,
-                        AlloyInteractionGuard.ClampMetalAmount(metalMaxItemsAllowed[m]) - kept);
-                }
-                if (remaining <= 0) continue;
-
-                foreach ((ItemSlot sourceSlot, BlockEntityContainer? container) in sourceSlots)
-                {
-                    if (remaining <= 0) break;
-                    if (sourceSlot.Empty || sourceSlot.Itemstack?.Collectible == null || !sourceSlot.CanTake()) continue;
-
-                    CombustibleProperties? comb = sourceSlot.Itemstack.Collectible.GetCombustibleProperties(world, sourceSlot.Itemstack, null);
-                    string? smeltedCode = comb?.SmeltedStack?.ResolvedItemstack?.Collectible?.Code?.ToString();
-                    if (!string.Equals(smeltedCode, metalCode, StringComparison.OrdinalIgnoreCase)) continue;
-
-                    int moved = MoveIntoTargetsServer(world, player, sourceSlot, smelting.CookingSlots, remaining);
-                    if (moved > 0)
-                    {
-                        movedItems += moved;
-                        remaining -= moved;
-                        if (container != null) dirtyContainers.Add(container);
-                    }
-                }
-            }
-        }
-
-        if (packet.DepositFuel && !string.IsNullOrWhiteSpace(packet.FuelItemCode) && packet.FuelPiecesNeeded > 0)
-        {
-            int fuelPiecesNeeded = AlloyInteractionGuard.ClampFuelPieces(packet.FuelPiecesNeeded);
-            ItemSlot? fuelSlot = smelting[0];
-            if (fuelSlot != null)
-            {
-                // Si hay otro tipo de combustible distinto al elegido, retirarlo usando la misma prioridad
-                if (!fuelSlot.Empty
-                    && !string.Equals(fuelSlot.Itemstack?.Collectible?.Code?.ToString(), packet.FuelItemCode, StringComparison.OrdinalIgnoreCase))
-                {
-                    ItemStack? oldFuel = fuelSlot.TakeOut(fuelSlot.StackSize);
-                    fuelSlot.MarkDirty();
-                    if (oldFuel != null && oldFuel.StackSize > 0)
-                    {
-                        movedFuel += oldFuel.StackSize;
-                        StoreOrDropExtractedStack(world, player, oldFuel, nearbyContainers, packet.IncludeNearby, packet.FirepitPos, dirtyContainers);
-                    }
-                }
-
-                int existingFuel = !fuelSlot.Empty
-                    && string.Equals(fuelSlot.Itemstack?.Collectible?.Code?.ToString(), packet.FuelItemCode, StringComparison.OrdinalIgnoreCase)
-                    ? fuelSlot.StackSize
-                    : 0;
-                int remainingFuel = Math.Max(0, fuelPiecesNeeded - existingFuel);
-
-                foreach ((ItemSlot sourceSlot, BlockEntityContainer? container) in sourceSlots)
-                {
-                    if (remainingFuel <= 0) break;
-                    if (sourceSlot.Empty || sourceSlot.Itemstack?.Collectible?.Code == null || !sourceSlot.CanTake()) continue;
-                    if (!string.Equals(sourceSlot.Itemstack.Collectible.Code.ToString(), packet.FuelItemCode, StringComparison.OrdinalIgnoreCase)) continue;
-
-                    int moved = MoveIntoTargetsServer(world, player, sourceSlot, [fuelSlot], remainingFuel);
-                    if (moved > 0)
-                    {
-                        movedFuel += moved;
-                        remainingFuel -= moved;
-                        if (container != null) dirtyContainers.Add(container);
-                    }
-                }
-            }
-        }
-
-        if (movedItems > 0 || movedFuel > 0)
+        if (result.MovedItems > 0 || result.MovedFuel > 0)
         {
             firepit.MarkDirty(true);
             player.InventoryManager.BroadcastHotbarSlot();
@@ -994,7 +862,7 @@ public sealed partial class ServerInventoryExecutor
             ? BuildAlloyScanResult(nearbyContainers, packet.FirepitPos, radius)
             : null;
 
-        return (movedItems, movedFuel, remeshPositions, nearbyScan);
+        return (result, remeshPositions, nearbyScan);
     }
 
     public HandbookScanResultPacket HandleHandbookScan(
@@ -1081,9 +949,7 @@ public sealed partial class ServerInventoryExecutor
         ItemSlot[] gridSlots = craftingInv.Take(9).ToArray();
         if (gridSlots.Length < 9) return (false, remeshPositions);
 
-        var sourceSlots = new List<(ItemSlot Slot, BlockEntityContainer? Container)>();
-        AppendUnlockedPlayerSlots(player, GlobalConstants.backpackInvClassName, sourceSlots);
-        AppendUnlockedPlayerSlots(player, GlobalConstants.hotBarInvClassName, sourceSlots);
+        var sourceSlots = CollectUnlockedPlayerSlots(player, includeEmpty: false);
 
         var seenInventories = new HashSet<string>(StringComparer.Ordinal);
         IInventory? bpInv = player.InventoryManager.GetOwnInventory(GlobalConstants.backpackInvClassName);
@@ -1182,7 +1048,7 @@ public sealed partial class ServerInventoryExecutor
             gSlot.MarkDirty();
             if (taken != null && taken.StackSize > 0)
             {
-                StoreOrDropExtractedStack(world, player, taken, nearbyContainers, packet.IncludeNearby, center, dirtyContainers);
+                ReturnGridStack(world, player, taken, nearbyContainers, center, dirtyContainers);
             }
         }
 
@@ -1314,136 +1180,76 @@ public sealed partial class ServerInventoryExecutor
         return true;
     }
 
-    private void StoreOrDropExtractedStack(
+    private void ReturnGridStack(
         IWorldAccessor world,
         IServerPlayer player,
         ItemStack stack,
         IReadOnlyList<BlockEntityContainer> nearbyContainers,
-        bool includeNearby,
-        BlockPos firepitPos,
+        BlockPos center,
         HashSet<BlockEntityContainer> dirtyContainers)
     {
-        if (stack.StackSize <= 0) return;
-
-        // 1. Intentar guardar en cofre cercano si la opcion esta activa
-        if (includeNearby)
+        // Handbook crafting returns to nearby storage first, unlike the crucible.
+        var source = new DummySlot(stack);
+        foreach (BlockEntityContainer container in nearbyContainers)
         {
-            foreach (BlockEntityContainer container in nearbyContainers)
+            if (MoveIntoTargetsServer(world, player, source, container.Inventory, source.StackSize) > 0)
             {
-                if (stack.StackSize <= 0) return;
-                int before = stack.StackSize;
-                TryStoreStackIntoInventory(world, stack, container.Inventory, lockedInvClass: null, lockedPlayerUid: null);
-                if (stack.StackSize < before)
-                {
-                    dirtyContainers.Add(container);
-                }
+                dirtyContainers.Add(container);
             }
+            if (source.Empty) return;
         }
 
-        // 2. Intentar guardar en inventario del jugador (mochila primero, luego hotbar)
-        foreach (string invClass in new[] { GlobalConstants.backpackInvClassName, GlobalConstants.hotBarInvClassName })
-        {
-            if (stack.StackSize <= 0) return;
-            IInventory? inv = player.InventoryManager.GetOwnInventory(invClass);
-            if (inv == null) continue;
-            TryStoreStackIntoInventory(world, stack, inv, invClass, player.PlayerUID);
-        }
-
-        // 3. Si aun sobra, soltar al suelo junto a la fogata
-        if (stack.StackSize > 0)
-        {
-            world.SpawnItemEntity(
-                stack,
-                new Vec3d(firepitPos.X + 0.5, firepitPos.Y + 0.9, firepitPos.Z + 0.5),
-                new Vec3d(0, 0.08, 0));
-        }
+        var slots = CollectUnlockedPlayerSlots(player, includeEmpty: true);
+        ReturnToPlayer(world, player, [source.Itemstack!], slots, remainder => DropAt(world, center, remainder));
     }
 
-    private void TryStoreStackIntoInventory(
+    private static void DropAt(IWorldAccessor world, BlockPos pos, ItemStack stack) =>
+        world.SpawnItemEntity(stack, new Vec3d(pos.X + 0.5, pos.InternalY + 0.9, pos.Z + 0.5), new Vec3d(0, 0.08, 0));
+
+    private static void ReturnToPlayer(
         IWorldAccessor world,
-        ItemStack stack,
-        IInventory destInv,
-        string? lockedInvClass,
-        string? lockedPlayerUid)
+        IServerPlayer player,
+        IReadOnlyList<ItemStack> returns,
+        IReadOnlyList<(ItemSlot Slot, BlockEntityContainer? Container)> slots,
+        Action<ItemStack> drop)
     {
-        if (stack.StackSize <= 0 || stack.Collectible == null) return;
-        int collectibleMax = Math.Max(1, stack.Collectible.MaxStackSize);
-
-        // Primero apilar sobre stacks existentes iguales
-        for (int i = 0; i < destInv.Count && stack.StackSize > 0; i++)
+        if (returns.Count == 0) return;
+        var destinations = new List<ItemSlot>();
+        foreach ((ItemSlot slot, BlockEntityContainer? container) in slots)
         {
-            if (lockedInvClass != null && lockedPlayerUid != null
-                && _lockedSlots.IsSlotLockedOnServer(lockedPlayerUid, lockedInvClass, i))
+            if (container == null && slot is not (ItemSlotBackpack or ItemSlotOffhand)
+                && !SlotProtectionPolicy.IsRestrictedWildcardSlot(slot))
             {
-                continue;
+                destinations.Add(slot);
             }
-
-            ItemSlot? dest = destInv[i];
-            if (dest == null || dest.Empty || dest.Itemstack == null) continue;
-            if (dest is ItemSlotBackpack || dest is ItemSlotOffhand) continue;
-            if (!SameCollectible(stack, dest.Itemstack)) continue;
-
-            var probe = new DummySlot(stack);
-            if (!dest.CanHold(probe)) continue;
-
-            int cap = ComputeCappedTransferAmount(dest.StackSize, collectibleMax, dest.MaxSlotStackSize, stack.StackSize);
-            int apiSpace = Math.Max(0, dest.GetRemainingSlotSpace(stack));
-            int addQty = Math.Min(cap, apiSpace);
-            if (addQty <= 0) continue;
-
-            if (stack.Collectible.UpdateAndGetTransitionStates(world, probe) != null)
-            {
-                BlendPerishableState(world, dest.Itemstack, stack, addQty);
-            }
-
-            dest.Itemstack.StackSize += addQty;
-            stack.StackSize -= addQty;
-            dest.MarkDirty();
         }
-
-        // Luego usar slots vacios compatibles
-        for (int i = 0; i < destInv.Count && stack.StackSize > 0; i++)
+        foreach (ItemStack stack in returns)
         {
-            if (lockedInvClass != null && lockedPlayerUid != null
-                && _lockedSlots.IsSlotLockedOnServer(lockedPlayerUid, lockedInvClass, i))
-            {
-                continue;
-            }
-
-            ItemSlot? dest = destInv[i];
-            if (dest == null || !dest.Empty) continue;
-            if (dest is ItemSlotBackpack || dest is ItemSlotOffhand) continue;
-
-            var probe = new DummySlot(stack);
-            if (!dest.CanHold(probe)) continue;
-
-            int cap = ComputeCappedTransferAmount(0, collectibleMax, dest.MaxSlotStackSize, stack.StackSize);
-            int apiSpace = Math.Max(0, dest.GetRemainingSlotSpace(stack));
-            int addQty = Math.Min(cap, apiSpace);
-            if (addQty <= 0) continue;
-
-            ItemStack placed = stack.Clone();
-            placed.StackSize = addQty;
-            dest.Itemstack = placed;
-            stack.StackSize -= addQty;
-            dest.MarkDirty();
+            var source = new DummySlot(stack);
+            MoveIntoTargetsServer(world, player, source, destinations, stack.StackSize);
+            if (source.Itemstack is { StackSize: > 0 } remainder) drop(remainder);
         }
     }
 
-    private void AppendUnlockedPlayerSlots(
-        IServerPlayer player,
-        string invClass,
-        List<(ItemSlot Slot, BlockEntityContainer? Container)> dest)
+    private List<(ItemSlot Slot, BlockEntityContainer? Container)> CollectUnlockedPlayerSlots(
+        IServerPlayer player, bool includeEmpty)
     {
-        IInventory? inv = player.InventoryManager.GetOwnInventory(invClass);
-        if (inv == null) return;
+        var slots = new List<(ItemSlot Slot, BlockEntityContainer? Container)>();
+        Append(GlobalConstants.backpackInvClassName);
+        Append(GlobalConstants.hotBarInvClassName);
+        return slots;
 
-        for (int i = 0; i < inv.Count; i++)
+        void Append(string invClass)
         {
-            if (_lockedSlots.IsSlotLockedOnServer(player.PlayerUID, invClass, i)) continue;
-            ItemSlot? slot = inv[i];
-            if (slot == null || slot.Empty || slot is ItemSlotBackpack) continue;
-            dest.Add((slot, null));
+            IInventory? inv = player.InventoryManager.GetOwnInventory(invClass);
+            if (inv == null) return;
+            for (int i = 0; i < inv.Count; i++)
+            {
+                if (_lockedSlots.IsSlotLockedOnServer(player.PlayerUID, invClass, i)) continue;
+                ItemSlot? slot = inv[i];
+                if (slot == null || slot is ItemSlotBackpack || (!includeEmpty && slot.Empty)) continue;
+                slots.Add((slot, null));
+            }
         }
     }
 
@@ -1457,42 +1263,41 @@ public sealed partial class ServerInventoryExecutor
         if (maxAmount <= 0 || sourceSlot.Empty || sourceSlot.Itemstack == null) return 0;
 
         int movedTotal = 0;
-        int remaining = maxAmount;
+        // Top up existing stacks before spending a free slot that another ingredient may need.
+        Fill(empty: false);
+        if (movedTotal < maxAmount && !sourceSlot.Empty) Fill(empty: true);
+        return movedTotal;
 
-        foreach (ItemSlot target in targetSlots)
+        void Fill(bool empty)
         {
-            if (remaining <= 0 || sourceSlot.Empty || sourceSlot.Itemstack == null) break;
-            if (target == null || !target.CanHold(sourceSlot)) continue;
-
-            if (!target.Empty
-                && !target.Itemstack!.Equals(world, sourceSlot.Itemstack, GlobalConstants.IgnoredStackAttributes))
+            foreach (ItemSlot target in targetSlots)
             {
-                continue;
-            }
+                if (movedTotal >= maxAmount || sourceSlot.Itemstack is not { } stack) break;
+                if (target == null || target.Empty != empty || !target.CanHold(sourceSlot)) continue;
+                if (!empty && !target.Itemstack!.Equals(world, stack, GlobalConstants.IgnoredStackAttributes)) continue;
 
-            int before = sourceSlot.StackSize;
-            var op = new ItemStackMoveOperation(
-                world,
-                EnumMouseButton.Left,
-                0,
-                EnumMergePriority.AutoMerge,
-                Math.Min(remaining, before))
-            {
-                ActingPlayer = player
-            };
-
-            sourceSlot.TryPutInto(target, ref op);
-            int moved = Math.Max(0, before - sourceSlot.StackSize);
-            if (moved > 0)
-            {
-                sourceSlot.MarkDirty();
-                target.MarkDirty();
-                movedTotal += moved;
-                remaining -= moved;
+                movedTotal += MoveIntoSlot(world, player, sourceSlot, target, maxAmount - movedTotal);
             }
         }
+    }
 
-        return movedTotal;
+    private static int MoveIntoSlot(IWorldAccessor world, IServerPlayer player, ItemSlot source, ItemSlot target, int count)
+    {
+        if (source.Itemstack is not { } stack) return 0;
+        int before = source.StackSize;
+        int quantity = TransferCapacity.Into(target, stack, target.StackSize, Math.Min(count, before));
+        if (quantity <= 0) return 0;
+
+        var op = new ItemStackMoveOperation(world, EnumMouseButton.Left, 0, EnumMergePriority.AutoMerge, quantity)
+        {
+            ActingPlayer = player
+        };
+        source.TryPutInto(target, ref op);
+        int moved = before - source.StackSize;
+        if (moved <= 0) return 0;
+        source.MarkDirty();
+        target.MarkDirty();
+        return moved;
     }
 
     private static List<BlockEntityContainer> FindNearbyAllowedContainers(

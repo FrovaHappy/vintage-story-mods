@@ -777,7 +777,7 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
             return;
         }
 
-        (int movedItems, int movedFuel, List<BlockPos> remeshPositions, AlloyScanResultPacket? nearbyScan) =
+        (AlloyDepositResultPacket result, List<BlockPos> remeshPositions, AlloyScanResultPacket? nearbyScan) =
             _inventoryExecutor.HandleAlloyDeposit(player, packet, _sharedState.Policy.Inventory);
 
         if (remeshPositions.Count > 0)
@@ -790,12 +790,7 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
             _serverChannel?.SendPacket(nearbyScan, player);
         }
 
-        _serverChannel?.SendPacket(new AlloyDepositResultPacket
-        {
-            FirepitPos = packet.FirepitPos?.Copy() ?? new BlockPos(0),
-            MovedItems = movedItems,
-            MovedFuel = movedFuel
-        }, player);
+        _serverChannel?.SendPacket(result, player);
     }
 
     private void OnServerRequestHandbookScan(IServerPlayer player, RequestHandbookScanPacket packet)
@@ -904,6 +899,11 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
 
     private void OnClientAlloyDepositResult(AlloyDepositResultPacket packet)
     {
+        if (packet.InsufficientSpace)
+        {
+            const string key = "alloy-status-no-space";
+            _capi?.TriggerIngameError(this, key, SeraphQoLLang.Get(key));
+        }
         _alloyCalculatorDialog?.RefreshForFirepitPos(packet.FirepitPos);
     }
 
