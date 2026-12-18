@@ -1,3 +1,5 @@
+using SeraphQoL.Inventory;
+using SeraphQoL.Network;
 using SeraphQoL.PlayerState;
 using Xunit;
 
@@ -58,6 +60,51 @@ public sealed class PlayerStateRegistryTests
         Assert.True(registry.TryApply(Snapshot(version: 1, favorite: "game:b", backpackSlot: 2)));
         Assert.True(registry.IsFavorite("game:b"));
         Assert.False(registry.IsFavorite("game:a"));
+    }
+
+    [Fact]
+    public void SeparateClientsAcceptSameVersionAndResetIndependently()
+    {
+        var alice = new PlayerStateRegistry();
+        var bob = new PlayerStateRegistry();
+        var first = PacketCodec.RoundTrip(PlayerStateSyncPacket.FromSnapshot(Snapshot(3, "game:torch", 2)));
+        var second = PacketCodec.RoundTrip(PlayerStateSyncPacket.FromSnapshot(Snapshot(3, "game:axe", 4)));
+
+        Assert.True(alice.TryApply(first));
+        Assert.True(bob.TryApply(second));
+        Assert.False(alice.IsFavorite("game:axe"));
+        Assert.False(alice.IsSlotLocked("backpack", 4));
+        Assert.False(bob.IsFavorite("game:torch"));
+        Assert.False(bob.IsSlotLocked("backpack", 2));
+
+        alice.Reset();
+        Assert.False(alice.IsFavorite("game:torch"));
+        Assert.False(alice.IsSlotLocked("backpack", 2));
+        Assert.True(bob.IsFavorite("game:axe"));
+        Assert.True(bob.IsSlotLocked("backpack", 4));
+        Assert.True(alice.TryApply(first));
+        Assert.True(alice.IsFavorite("game:torch"));
+        Assert.True(alice.IsSlotLocked("backpack", 2));
+    }
+
+    [Fact]
+    public void ClearingAndRestoringServerLocksOnlyAffectsSelectedPlayer()
+    {
+        var locks = new LockedSlotsService();
+        var service = new PlayerStateService(locks);
+        locks.UpdatePlayerLockedSlots("alice", "backpack", [2]);
+        locks.UpdatePlayerLockedSlots("bob", "backpack", [4]);
+        var saved = locks.GetLockedSlots("alice");
+
+        service.ClearPlayer("alice");
+        Assert.Empty(locks.GetLockedSlots("alice"));
+        Assert.True(locks.IsSlotLockedOnServer("bob", "backpack", 4));
+
+        locks.ReplacePlayerLockedSlots("alice", saved);
+        Assert.True(locks.IsSlotLockedOnServer("alice", "backpack", 2));
+        Assert.False(locks.IsSlotLockedOnServer("alice", "backpack", 4));
+        Assert.False(locks.IsSlotLockedOnServer("bob", "backpack", 2));
+        Assert.True(locks.IsSlotLockedOnServer("bob", "backpack", 4));
     }
 
     private static PlayerStateSnapshot Snapshot(uint version, string favorite, int? backpackSlot)

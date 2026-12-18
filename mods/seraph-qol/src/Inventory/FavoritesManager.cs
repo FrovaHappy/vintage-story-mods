@@ -19,11 +19,25 @@ public sealed class FavoritesManager
 
     public static void EnsureInitialized(IPlayer player)
     {
-        if (player.Entity?.WatchedAttributes == null) return;
-        if (player.Entity.WatchedAttributes.GetTreeAttribute(FavoritesAttributeKey) == null)
+        if (player.Entity?.WatchedAttributes is { } attributes) EnsureInitialized(attributes);
+    }
+
+    public static bool TrySetFavoriteServer(IPlayer player, string itemCode, bool isFavorite)
+    {
+        if (player.Entity?.WatchedAttributes is not { } attributes) return false;
+        EnsureInitialized(attributes);
+        return TrySetFavoriteServer(attributes, itemCode, isFavorite);
+    }
+
+    public static IReadOnlySet<string> GetFavoriteKeys(IPlayer? player) =>
+        GetFavoriteKeys(player?.Entity?.WatchedAttributes);
+
+    internal static void EnsureInitialized(SyncedTreeAttribute attributes)
+    {
+        if (attributes.GetTreeAttribute(FavoritesAttributeKey) == null)
         {
-            player.Entity.WatchedAttributes.SetAttribute(FavoritesAttributeKey, new TreeAttribute());
-            player.Entity.WatchedAttributes.MarkPathDirty(FavoritesAttributeKey);
+            attributes.SetAttribute(FavoritesAttributeKey, new TreeAttribute());
+            attributes.MarkPathDirty(FavoritesAttributeKey);
         }
     }
 
@@ -38,13 +52,11 @@ public sealed class FavoritesManager
         return tree != null && tree.GetBool(GetItemKey(stack));
     }
 
-    public static bool TrySetFavoriteServer(IPlayer player, string itemCode, bool isFavorite)
+    internal static bool TrySetFavoriteServer(SyncedTreeAttribute attributes, string itemCode, bool isFavorite)
     {
-        if (player.Entity?.WatchedAttributes == null || string.IsNullOrWhiteSpace(itemCode)) return false;
         if (!ClientInputLimits.IsValidFavoriteKey(itemCode)) return false;
 
-        EnsureInitialized(player);
-        ITreeAttribute? tree = player.Entity.WatchedAttributes.GetTreeAttribute(FavoritesAttributeKey);
+        ITreeAttribute? tree = attributes.GetTreeAttribute(FavoritesAttributeKey);
         if (tree == null) return false;
 
         bool alreadyStored = tree.GetBool(itemCode);
@@ -60,14 +72,14 @@ public sealed class FavoritesManager
             tree.RemoveAttribute(itemCode);
         }
 
-        player.Entity.WatchedAttributes.MarkPathDirty(FavoritesAttributeKey);
+        attributes.MarkPathDirty(FavoritesAttributeKey);
         return true;
     }
 
-    public static IReadOnlySet<string> GetFavoriteKeys(IPlayer? player)
+    internal static IReadOnlySet<string> GetFavoriteKeys(SyncedTreeAttribute? attributes)
     {
         var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        ITreeAttribute? tree = player?.Entity?.WatchedAttributes?.GetTreeAttribute(FavoritesAttributeKey);
+        ITreeAttribute? tree = attributes?.GetTreeAttribute(FavoritesAttributeKey);
         if (tree == null) return result;
 
         foreach (KeyValuePair<string, IAttribute> entry in tree)

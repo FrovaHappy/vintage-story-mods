@@ -1,10 +1,18 @@
 using System.Collections.Frozen;
 using Newtonsoft.Json;
 using SeraphQoL.Inventory;
-using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.Server;
 
 namespace SeraphQoL.PlayerState;
+
+internal readonly record struct PlayerStateOwner(string PlayerUID, SyncedTreeAttribute? Attributes)
+{
+    internal static PlayerStateOwner From(IServerPlayer player) =>
+        new(player.PlayerUID, player.Entity?.WatchedAttributes);
+
+    internal bool IsReady => !string.IsNullOrWhiteSpace(PlayerUID) && Attributes != null;
+}
 
 /// <summary>
 /// Server-side authority for per-player state that is replicated to clients.
@@ -21,38 +29,50 @@ public sealed class PlayerStateService
         _lockedSlots = lockedSlots;
     }
 
-    public void EnsurePlayer(IServerPlayer player)
+    public void EnsurePlayer(IServerPlayer player) => EnsurePlayer(PlayerStateOwner.From(player));
+
+    public PlayerStateSnapshot BuildSnapshot(IServerPlayer player) => BuildSnapshot(PlayerStateOwner.From(player));
+
+    public bool TrySetFavorite(IServerPlayer player, string itemCode, bool isFavorite,
+        out PlayerStateSnapshot snapshot) =>
+        TrySetFavorite(PlayerStateOwner.From(player), itemCode, isFavorite, out snapshot);
+
+    public bool TrySetLockedSlots(IServerPlayer player, string inventoryClass, IEnumerable<int>? slotIndices,
+        out PlayerStateSnapshot snapshot) =>
+        TrySetLockedSlots(PlayerStateOwner.From(player), inventoryClass, slotIndices, out snapshot);
+
+    internal void EnsurePlayer(PlayerStateOwner player)
     {
         string uid = player.PlayerUID;
-        if (string.IsNullOrWhiteSpace(uid) || _versions.ContainsKey(uid)) return;
+        if (!player.IsReady || _versions.ContainsKey(uid)) return;
 
-        FavoritesManager.EnsureInitialized(player);
+        FavoritesManager.EnsureInitialized(player.Attributes!);
         LoadLockedSlots(player);
         _versions[uid] = 1;
     }
 
-    public PlayerStateSnapshot BuildSnapshot(IServerPlayer player)
+    internal PlayerStateSnapshot BuildSnapshot(PlayerStateOwner player)
     {
+        if (!player.IsReady) return PlayerStateSnapshot.Empty;
         EnsurePlayer(player);
         string uid = player.PlayerUID;
 
         return new PlayerStateSnapshot
         {
             Version = _versions.TryGetValue(uid, out uint version) ? version : 0,
-            Favorites = FavoritesManager.GetFavoriteKeys(player),
+            Favorites = FavoritesManager.GetFavoriteKeys(player.Attributes!),
             LockedSlots = _lockedSlots.GetLockedSlots(uid)
         };
     }
 
-    public bool TrySetFavorite(
-        IServerPlayer player,
+    internal bool TrySetFavorite(
+        PlayerStateOwner player,
         string itemCode,
         bool isFavorite,
         out PlayerStateSnapshot snapshot)
     {
-        EnsurePlayer(player);
         snapshot = BuildSnapshot(player);
-        if (!FavoritesManager.TrySetFavoriteServer(player, itemCode, isFavorite))
+        if (!player.IsReady || !FavoritesManager.TrySetFavoriteServer(player.Attributes!, itemCode, isFavorite))
         {
             return false;
         }
@@ -62,29 +82,21 @@ public sealed class PlayerStateService
         return true;
     }
 
-    public bool TrySetLockedSlots(
-        IServerPlayer player,
+    internal bool TrySetLockedSlots(
+        PlayerStateOwner player,
         string inventoryClass,
         IEnumerable<int>? slotIndices,
         out PlayerStateSnapshot snapshot)
     {
-        EnsurePlayer(player);
         snapshot = BuildSnapshot(player);
 
-        if (!ClientInputLimits.IsSupportedLockInventory(inventoryClass))
+        if (!player.IsReady || !ClientInputLimits.IsSupportedLockInventory(inventoryClass))
         {
             return false;
         }
 
         IReadOnlyList<int> sanitized = ClientInputLimits.SanitizeLockedSlots(slotIndices);
-        if (_lockedSlots.GetLockedSlots(player.PlayerUID).TryGetValue(inventoryClass, out IReadOnlySet<int>? current)
-            && current.SetEquals(sanitized))
-        {
-            return false;
-        }
-
-        if (!_lockedSlots.GetLockedSlots(player.PlayerUID).ContainsKey(inventoryClass)
-            && sanitized.Count == 0)
+        if (snapshot.GetLockedSlots(inventoryClass).SetEquals(sanitized))
         {
             return false;
         }
@@ -108,9 +120,9 @@ public sealed class PlayerStateService
         _versions[playerUid] = _versions.TryGetValue(playerUid, out uint version) ? version + 1 : 1;
     }
 
-    private void LoadLockedSlots(IPlayer player)
+    private void LoadLockedSlots(PlayerStateOwner player)
     {
-        string? json = player.Entity?.WatchedAttributes?.GetString(LockedSlotsAttributeKey);
+        string? json = player.Attributes!.GetString(LockedSlotsAttributeKey);
         if (string.IsNullOrWhiteSpace(json)) return;
 
         try
@@ -139,7 +151,7 @@ public sealed class PlayerStateService
         }
     }
 
-    private void PersistLockedSlots(IServerPlayer player)
+    private void PersistLockedSlots(PlayerStateOwner player)
     {
         Dictionary<string, List<int>> persisted = _lockedSlots
             .GetLockedSlots(player.PlayerUID)
@@ -148,9 +160,9 @@ public sealed class PlayerStateService
                 entry => entry.Value.Order().ToList(),
                 StringComparer.OrdinalIgnoreCase);
 
-        player.Entity.WatchedAttributes.SetString(
+        player.Attributes!.SetString(
             LockedSlotsAttributeKey,
             JsonConvert.SerializeObject(persisted));
-        player.Entity.WatchedAttributes.MarkPathDirty(LockedSlotsAttributeKey);
+        player.Attributes.MarkPathDirty(LockedSlotsAttributeKey);
     }
 }

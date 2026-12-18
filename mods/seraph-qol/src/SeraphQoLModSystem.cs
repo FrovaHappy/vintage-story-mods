@@ -65,6 +65,7 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
     private readonly StackSizeAssetsService _stackSizeService = new();
     private readonly BackpackAssetsService _backpackService = new();
     private readonly PlayerStateRegistry _playerState = new();
+    private readonly LockedSlotsMigration _lockedSlotsMigration = new();
     private PlayerStateService? _playerStateService;
     private ServerInventoryExecutor? _inventoryExecutor;
     private ServerAutoLootService? _autoLootService;
@@ -344,6 +345,7 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
             _compassRenderer?.Reset();
             _sharedState.Reset();
             _playerState.Reset();
+            _lockedSlotsMigration.Reset();
             _autoLootSuppressedEntityId = 0;
         };
 
@@ -736,6 +738,7 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
     private void SendPlayerStateSnapshot(IServerPlayer player, PlayerStateSnapshot? snapshot = null)
     {
         PlayerStateSnapshot state = snapshot ?? _playerStateService?.BuildSnapshot(player) ?? PlayerStateSnapshot.Empty;
+        if (state.Version == 0) return;
         _serverChannel?.SendPacket(PlayerStateSyncPacket.FromSnapshot(state), player);
     }
 
@@ -853,24 +856,9 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
 
     private void MigrateLocalLockedSlotsOnce()
     {
-        if (ClientConfig.LockedSlotsMigratedToServer) return;
-
-        if (_playerState.State.LockedSlots.Count == 0)
-        {
-            foreach (KeyValuePair<string, HashSet<int>> entry in ClientConfig.LockedSlots)
-            {
-                if (!ClientInputLimits.IsSupportedLockInventory(entry.Key) || entry.Value.Count == 0)
-                {
-                    continue;
-                }
-
-                _clientChannel?.SendPacket(new UpdateLockedSlotsPacket
-                {
-                    InventoryClass = entry.Key,
-                    SlotIndices = entry.Value.Order().ToList()
-                });
-            }
-        }
+        if (ClientConfig.LockedSlotsMigratedToServer || _clientChannel == null) return;
+        if (!_lockedSlotsMigration.TryComplete(_playerState.State, ClientConfig.LockedSlots,
+                packet => _clientChannel.SendPacket(packet))) return;
 
         SetSettingsValues(
             (nameof(SeraphQoLClientConfig.LockedSlots), SettingRawValue.From(new JObject())),

@@ -13,7 +13,7 @@ to-migration.md (inventario histórico)
         │
         ├── shared-policy-authority.md (config/red/autoridad)
         │           │
-        │           ├── player-state-authority.md (favoritos/locks por jugador)
+        │           ├── archive/player-state-authority.md (favoritos/locks por jugador)
         │           │
         │           └── item-event-history.md (historial canónico)
 ```
@@ -21,7 +21,7 @@ to-migration.md (inventario histórico)
 - [`to-migration.md`](../../to-migration.md): inventario histórico cerrado por los ODD de deuda vanilla y de política compartida.
 - [`vanilla-technical-debt.md`](./vanilla-technical-debt.md): diagnóstico por mod y lado, tema vanilla compartido y accesos de compatibilidad.
 - [`shared-policy-authority.md`](./shared-policy-authority.md): fuente única de política, `SettingsService`, red versionada y fachada read-only.
-- [`player-state-authority.md`](./player-state-authority.md): estado por jugador versionado (favoritos, locks; item activity queda a la espera de `item-event-history.md`).
+- [`player-state-authority.md`](./archive/player-state-authority.md): favoritos y bloqueos completados; Item Activity pasa a P2.
 - [`item-event-history.md`](./item-event-history.md): reemplazo del historial de ítems por `ItemObservation` → `ItemEvent` → proyecciones; marcado `defective`, a rediseñar desde cero.
 - [`item-pickup-and-drop-history.md`](./item-pickup-and-drop-history.md): ODD anterior, marcado `superseded`; se conserva como referencia de la iteración 2 y de la QA visual.
 
@@ -30,7 +30,7 @@ to-migration.md (inventario histórico)
 | Prioridad | Tarea | ODD | Estado | Depende de |
 |---|---|---|---|---|
 | **P1** | Política compartida y autoridad cliente/servidor | [`shared-policy-authority.md`](./shared-policy-authority.md) | `completed`, 0 abiertos; MP dedicado verificado 2026-12-10 | — |
-| **P1** | Estado por jugador (favoritos, locks, item activity) | [`player-state-authority.md`](./player-state-authority.md) | `in-progress` | Política compartida; `item-event-history.md` Fases 0-5 para item activity |
+| **P1** | Estado por jugador (favoritos y bloqueos) | [`player-state-authority.md`](./archive/player-state-authority.md) | `completed` | Política compartida |
 | **P2** | `ItemEvent` e historial canónico | [`item-event-history.md`](./item-event-history.md) | `defective` (Fases 0-5 implementadas; rediseño desde cero pendiente) | — |
 | **P5** | Cierre documental de utilidades compartidas | [`shared-utils-extraction.md`](./shared-utils-extraction.md) | `completed`, 0 abiertos | — |
 
@@ -39,18 +39,17 @@ to-migration.md (inventario histórico)
 ### 1. Fuente única de verdad para política compartida
 
 - **ODD:** [`shared-policy-authority.md`](./shared-policy-authority.md)
-- **Abiertos:** ninguno; Fases 0-5 y 7 cerradas, Fase 6 trasladada a [`player-state-authority.md`](./player-state-authority.md).
+- **Abiertos:** ninguno; Fases 0-5 y 7 cerradas, Fase 6 trasladada a [`player-state-authority.md`](./archive/player-state-authority.md).
 - **Smoke MP dedicado (2026-12-10):** cliente real conectado al servidor local; el admin confirmó cambios desde ConfigLib (políticas v2/v3), el servidor reaplicó assets y el cliente dedicado recibió/aplicó el snapshot versionado. Sin errores de SeraphQoL. El rechazo a no-admin queda cubierto por la validación de `controlserver`, no probado en runtime.
 - **Por qué primero:** elimina la superposición cliente/servidor, el push bidireccional de ConfigLib y la aplicación no idempotente de assets. Es la base para el estado por jugador y para la Fase 6 de `ItemEvent`.
 - **Relación:** cierra ítems de [`to-migration.md`](../../to-migration.md) (ConfigLib, service locator, `EffectiveServerPolicy`) y valida la idempotencia que menciona el ODD de bugfixes.
-- **Siguiente paso:** ninguno aquí; el estado por jugador continúa en [`player-state-authority.md`](./player-state-authority.md).
+- **Siguiente paso:** ninguno.
 
 ### 2. Estado por jugador
 
-- **ODD:** [`player-state-authority.md`](./player-state-authority.md)
+- **ODD:** [`player-state-authority.md`](./archive/player-state-authority.md)
 - **Alcance inicial:** favoritos y slots bloqueados autoritativos en servidor, réplica read-only versionada en cliente.
-- **Bloqueado parcialmente:** la migración de item activity espera el rediseño desde cero de `item-event-history.md` (módulo marcado `defective`); no se duplica su ledger.
-- **Siguiente paso:** smoke SP/MP de favoritos y locks (persistencia al reconectar, aislamiento entre jugadores y migración); 6B queda a la espera del rediseño de `item-event-history.md`.
+- **Cierre:** SP confirmado por el usuario y MP simulado. Item Activity (6B) pasa a P2.
 
 ## P2 — Reemplazo estructural del historial
 

@@ -19,6 +19,8 @@
 
 ## Fixed
 
+- **Legacy slot locks (`Locked Slots`)**: Interrupted imports resume on reconnect, preserving existing server locks and waiting for confirmation before clearing local data.
+
 - **Crucible deposits (`Alloy Calculator`)**: Large batches now split across all four slots as needed, and excess or replaced materials return to your inventory or drop at the firepit if they do not fit (reported by the user in-game).
 - **Modded bag slots (`SlotProtectionPolicy`)**: Inventory actions now skip restricted bag slots safely when their compatibility settings cannot be read.
 - **Fixed item activity history and notifications**: The item tracker was rebuilt on canonical transfer events. Opening creative or a vendor no longer creates phantom pickups/drops, backpack content rewrites no longer appear as remove/add pairs, and repeated pickups keep separate ledger entries with correct possession totals instead of being merged.

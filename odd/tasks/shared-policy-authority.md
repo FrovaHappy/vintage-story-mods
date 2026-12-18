@@ -1,10 +1,10 @@
 # Task: Fuente única de verdad para política compartida
 
 - **Origen:** `mods/seraph-qol` (`seraphqol`).
-- **Estado:** `completed` (Fases 0-5 y 7; Fase 6 trasladada a [`player-state-authority.md`](./player-state-authority.md)).
+- **Estado:** `completed` (Fases 0-5 y 7; Fase 6 trasladada a [`player-state-authority.md`](./archive/player-state-authority.md)).
 - **Tamaño:** Sustancial / multi-módulo (`mods/seraph-qol`, `tests/SeraphQoL.Tests`).
 - **Orden de ejecución:** Fase 0 (contratos/pruebas) → Fase 1 (`SharedPolicy`) → Fase 2 (aplicación/ownership) → Fase 3 (`SettingsService`) → Fase 4 (red versionada) → Fase 5 (fachada read-only) → Fase 6 (trasladada a `player-state-authority.md`) → Fase 7 (limpieza/verificación).
-- **Alcance inicial:** política derivada + assets (fauna, stacks, mochilas, flags de inventario/autoloot). El estado por jugador (favoritos, locks, item activity) se trasladó a [`player-state-authority.md`](./player-state-authority.md).
+- **Alcance inicial:** política derivada + assets (fauna, stacks, mochilas, flags de inventario/autoloot). El estado por jugador (favoritos, locks, item activity) se trasladó a [`player-state-authority.md`](./archive/player-state-authority.md).
 
 ## Objetivo y Alcance
 
@@ -202,7 +202,7 @@ public interface ISharedStateReader
 
 ### Fase 6 — Estado por jugador (trasladada)
 
-- El alcance y seguimiento de esta fase viven en [`player-state-authority.md`](./player-state-authority.md).
+- El alcance y seguimiento de esta fase viven en [`player-state-authority.md`](./archive/player-state-authority.md).
 - Se separó para cerrar este ODD sin mezclar la autoridad de política compartida con el estado por jugador.
 
 ### Fase 7 — Limpieza y verificación
@@ -296,7 +296,7 @@ public interface ISharedStateReader
 - Los cambios de servidor desde ConfigLib se editan sobre un borrador (`SettingsService.Draft`) y no alteran política, assets ni archivos. Se confirman al guardar/cerrar ConfigLib mediante `SettingsCommitRequest`, que valida `controlserver`, aplica clamps y persiste/publica una sola vez. Los presets envían un preview con sus valores dependientes expandidos a los admins para que los sliders no queden en 1.0.
 - En singleplayer, la representación del cliente puede requerir reiniciar el mundo tras confirmar. Se añadió un aviso localizado en la sección de políticas de servidor de ConfigLib; no se reestructura el ownership por esta limitación visual.
 - Corregido un desincronizado de inventario detectado en runtime (2026-12-09): el sync inicial de ConfigLib reenviaba defaults y revertía la política de mochilas a vanilla con jugadores dentro. Ahora ConfigLib se siembra una vez desde `seraphqol-server.json` y las ediciones en vivo quedan en borrador hasta guardar; no hay reaplicación de assets ni encogimiento de mochilas durante la edición.
-- Fase 6 (estado por jugador) se trasladó a [`player-state-authority.md`](./player-state-authority.md) para mantener este ODD cerrado y darle un alcance propio.
+- Fase 6 (estado por jugador) se trasladó a [`player-state-authority.md`](./archive/player-state-authority.md) para mantener este ODD cerrado y darle un alcance propio.
 - Smoke MP dedicado (2026-12-10 01:49-01:50): cliente real en servidor local dedicado. ConfigLib envió previews; el commit admin generó las políticas v2 y v3. El servidor reaplicó fauna (189), stacks (16.801) y mochilas (11); el cliente dedicado recibió el snapshot y aplicó stacks/mochilas. La config canónica quedó persistida con `RealisticHunt` y `BiggerBackpacks2x`; sin errores de SeraphQoL. El rechazo a no-admin no se probó en runtime, pero está validado por `Privilege.controlserver` en el handler.
 
 ## Relaciones

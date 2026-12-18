@@ -9,10 +9,9 @@ Ideas futuras en orden; el detalle vive en los ODD ([`odd/tasks/index.md`](odd/t
 
 | Pri | Tarea | Estado | ODD | Siguiente paso |
 | :--- | :--- | :--- | :--- | :--- |
-| **P1** | Estado por jugador (favoritos/locks) | En curso* | [`player-state-authority.md`](odd/tasks/player-state-authority.md) | Smoke SP/MP: persistencia al reconectar, aislamiento entre jugadores, migración |
 | **P2** | Rediseño desde cero de `ItemEvent`/historial | Bloqueada (`defective`) | [`item-event-history.md`](odd/tasks/item-event-history.md) | Decidir el rediseño; no seguir corrigiendo el pipeline actual |
 
-\* Item activity bloqueada hasta el rediseño de `ItemEvent`.
+La integración de Item Activity por jugador (6B) depende del rediseño de `ItemEvent`.
 
 ## Ideas
 
@@ -35,6 +34,7 @@ Peticiones de usuarios (ModDB), sin ODD todavía. Misma plantilla: `| <petición
 
 ## Hecho
 
+- 2026-12-18 · Estado por jugador: favoritos y bloqueos — [`player-state-authority.md`](odd/tasks/archive/player-state-authority.md)
 - 2026-12-18 · Diagnóstico por lado, tema SystemUI vanilla y compatibilidad de parches — [`vanilla-technical-debt.md`](odd/tasks/vanilla-technical-debt.md)
 - 2026-12-11 · Cierre documental de `modules/utils` — [`shared-utils-extraction.md`](odd/tasks/shared-utils-extraction.md)
 - 2026-12-10 · Política compartida y autoridad cliente/servidor — [`shared-policy-authority.md`](odd/tasks/shared-policy-authority.md)

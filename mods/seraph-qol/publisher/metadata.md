@@ -26,6 +26,10 @@
 - Los límites de stack se calculan desde una base original inmutable por collectible: las resincronizaciones de política no duplican el máximo, por lo que los merges del cliente coinciden con el servidor y no dejan stacks fantasma. En single-player solo el servidor integrado aplica la política sobre los collectibles compartidos, evitando que el cliente vuelva a duplicar la base; la capacidad de mochila sigue la misma regla.
 - The settings dialog (`Ctrl+Alt+O`) uses vanilla controls and needs no extra UI mod. It groups client and server options into tabs and sub-tabs with help, per-setting reset, a globe button for single-player global promotion, Reset All and Save.
 
+## Favorites and Locked Slots
+
+The server saves favorites and locked slots per player. Legacy lock imports resume after reconnecting and preserve existing server locks separately for the hotbar and backpack.
+
 ## Alloy Calculator
 
 - Deposits top up compatible stacks before using the remaining crucible slots. With a stack limit of 256, a 1,700-unit batch of 90/10 tin bronze takes two copper stacks (256 and 50 nuggets) and one tin stack (34 nuggets).

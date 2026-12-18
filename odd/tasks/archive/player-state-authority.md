@@ -1,9 +1,9 @@
 # Task: Autoridad de estado por jugador
 
-- **Origen:** Fase 6 de [`shared-policy-authority.md`](./shared-policy-authority.md).
-- **Estado:** `in-progress`.
+- **Origen:** Fase 6 de [`shared-policy-authority.md`](../shared-policy-authority.md).
+- **Estado:** `completed` (2026-12-18). SP confirmado por el usuario; MP simulado.
 - **Tamaño:** Sustancial (`mods/seraph-qol`, `tests/SeraphQoL.Tests`).
-- **Orden de ejecución:** 6A (favoritos y locks) → 6B (item activity, bloqueado por [`item-event-history.md`](./item-event-history.md) Fases 0-5) → verificación.
+- **Cierre:** 6A verificada. El seguimiento de 6B pasa a [P2](../item-event-history.md).
 - **Alcance:** el servidor es autoritativo del estado por jugador; el cliente mantiene una réplica read-only versionada. Los comandos del cliente son intenciones validadas en servidor.
 
 ## Objetivo
@@ -25,7 +25,7 @@ Cerrar la deuda que quedó fuera de la Fase 6 original: favoritos, slots bloquea
 
 ### 6B — Item activity
 
-- No se migra en esta primera entrega: [`item-event-history.md`](./item-event-history.md) reemplaza el pipeline actual en sus Fases 0-5 y define la autoridad de servidor en su Fase 6.
+- El rediseño de [`item-event-history.md`](../item-event-history.md) determinará la integración de Item Activity.
 - Cuando ese ODD cierre sus Fases 0-5, esta tarea solo conectará la proyección resultante al mismo `NetworkGateway` y al versionado por jugador; no se duplica el ledger ni el reconciliador actuales.
 
 ## Modelo de tipos
@@ -113,17 +113,17 @@ public sealed class PlayerStateRegistry
   - [x] Toggles solo envían comandos
   - [x] Migración única de locks locales
   - [x] `Reset()` al salir del mundo
-- [ ] **Fase 6B — Item activity (bloqueada)**
-  - [ ] Esperar `item-event-history.md` Fases 0-5
-  - [ ] Conectar proyección al gateway y versionado por jugador
-- [ ] **Verificación**
-  - [x] `dotnet test VintageStoryMods.sln --no-restore -m:1` (2026-12-10: 640 en total, 0 fallos)
+- [x] Seguimiento de 6B trasladado a P2; implementación pendiente.
+- [x] **Verificación**
+  - [x] `dotnet test VintageStoryMods.sln --no-restore -m:1` (2026-12-18: 823 en total, 0 fallos)
   - [x] `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly`
-  - [ ] Smoke SP: favoritos/locks persisten tras reconectar
-  - [ ] Smoke MP: dos jugadores no comparten favoritos/locks; snapshot por jugador
+  - [x] 2026-12-18: 30 pruebas `PlayerState` superadas, incluida una simulación de 16 jugadores durante 8 rondas con reconexiones y paquetes obsoletos.
+  - [x] SP: cierre confirmado por el usuario para persistencia y migración.
+  - [x] MP automatizado: dos UID intercalados, versiones independientes, baja y recarga de atributos binarios, paquetes serializados, reinicio del servidor y comandos inválidos. La entrega de red del motor queda fuera de la simulación.
+  - [x] Migración automatizada: confirmar los índices enviados antes de limpiar la configuración. Tras una desconexión, importar solo inventarios sin bloqueos; mochila y barra rápida se comprueban por separado.
 
 ## Relaciones
 
-- [`shared-policy-authority.md`](./shared-policy-authority.md): autoridad de política compartida y `NetworkGateway` que esta tarea reutiliza.
-- [`item-event-history.md`](./item-event-history.md): dueño del futuro pipeline de item activity.
-- [`security-performance-hardening.md`](./security-performance-hardening.md): límites de entrada y validación de red.
+- [`shared-policy-authority.md`](../shared-policy-authority.md): autoridad de política compartida y `NetworkGateway` que esta tarea reutiliza.
+- [`item-event-history.md`](../item-event-history.md): dueño del futuro pipeline de item activity.
+- [`security-performance-hardening.md`](../security-performance-hardening.md): límites de entrada y validación de red.

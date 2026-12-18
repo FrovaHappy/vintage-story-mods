@@ -358,6 +358,7 @@ public sealed record ItemNotification(
   - [x] `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly` (0 advertencias, 0 errores, 2026-12-11)
   - [ ] Smoke SP y MP dedicado (pendiente de la prueba del usuario en juego)
 - [ ] **Fase 6 — Servidor (posterior)**
+  - [ ] Retomar [6B de P1](./archive/player-state-authority.md): definir la integración de Item Activity por jugador con `NetworkGateway` y el versionado tras el rediseño.
   - [ ] Eventos autoritativos de trade/contenedor/multijugador
   - [ ] `NetworkGateway` reutilizado
   - [ ] Cliente solo como pista
