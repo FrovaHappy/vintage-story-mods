@@ -30,7 +30,7 @@ public sealed class GuiDialogSettings : UiDialogBase
 
     private const int FloatSliderSteps = 1000;
 
-    private static readonly double[] DirtyColor = [0.95, 0.55, 0.25, 1.0];
+    private const double SettingLabelWidth = 220;
 
     private readonly SettingModuleRuntime _system;
     private string _selectedTabId = string.Empty;
@@ -312,6 +312,11 @@ public sealed class GuiDialogSettings : UiDialogBase
     {
         const double modalW = 440;
         const double modalH = 176;
+        const double inset = 20;
+        const double buttonWidth = 184;
+        const double buttonHeight = 30;
+        const double buttonY = modalH - buttonHeight - 24;
+        const double textWidth = modalW - 2 * inset;
         double mx = (DialogWidth - modalW) / 2.0;
         double my = topY + (DialogHeight - modalH) / 2.0;
 
@@ -319,11 +324,11 @@ public sealed class GuiDialogSettings : UiDialogBase
         composer.AddStaticText(
             Text("discard-title"),
             Theme.HighlightFont(detail: false, bold: true),
-            ElementBounds.Fixed(mx + 20, my + 18, modalW - 40, 26));
+            ElementBounds.Fixed(mx + inset, my + 18, textWidth, 26));
         composer.AddStaticText(
             Text("discard-text"),
             Theme.BodyFont(),
-            ElementBounds.Fixed(mx + 20, my + 52, modalW - 40, 50));
+            ElementBounds.Fixed(mx + inset, my + 52, textWidth, 50));
 
         composer.AddActionButton(
             Text("discard-confirm"),
@@ -336,7 +341,7 @@ public sealed class GuiDialogSettings : UiDialogBase
                 _forceClose = false;
                 return true;
             },
-            ElementBounds.Fixed(mx + 20, my + 122, 184, 30),
+            ElementBounds.Fixed(mx + inset, my + buttonY, buttonWidth, buttonHeight),
             "discardConfirmBtn");
 
         composer.AddActionButton(
@@ -347,7 +352,7 @@ public sealed class GuiDialogSettings : UiDialogBase
                 RefreshView();
                 return true;
             },
-            ElementBounds.Fixed(mx + modalW - 204, my + 122, 184, 30),
+            ElementBounds.Fixed(mx + modalW - inset - buttonWidth, my + buttonY, buttonWidth, buttonHeight),
             "discardCancelBtn");
     }
 
@@ -851,7 +856,7 @@ public sealed class GuiDialogSettings : UiDialogBase
 
     private double MeasureRowHeight(SettingDescriptor descriptor)
     {
-        double labelHeight = MeasureRichTextHeight(GetLabel(descriptor), Theme.BodyFont(), 220);
+        double labelHeight = MeasureRichTextHeight(GetLabel(descriptor), Theme.BodyFont(), SettingLabelWidth);
         return Math.Max(38, labelHeight + 12);
     }
 
@@ -914,11 +919,10 @@ public sealed class GuiDialogSettings : UiDialogBase
         const double iconBtnW = 28;
         const double iconBtnH = 26;
         const double gap = 6;
-        const double labelW = 220;
 
         double helpX = leftPad;
         double labelX = helpX + iconBtnW + 8;
-        double controlX = labelX + labelW + 10;
+        double controlX = labelX + SettingLabelWidth + Theme.SectionGap;
         double resetX = panelW - leftPad - iconBtnW;
         double globeX = resetX - gap - iconBtnW;
         double controlW = Math.Max(120, (isCodec ? resetX : globeX) - gap - controlX);
@@ -946,7 +950,7 @@ public sealed class GuiDialogSettings : UiDialogBase
             new UiRichTextBuilder(capi, Theme)
                 .Text(label, enabled ? Theme.BodyFont() : Theme.MutedFont(detail: false))
                 .Build(),
-            ElementBounds.Fixed(labelX, rowY + 6, labelW, rowH - 6),
+            ElementBounds.Fixed(labelX, rowY + 6, SettingLabelWidth, rowH - 6),
             "lbl_" + id);
 
         // Control
@@ -992,7 +996,7 @@ public sealed class GuiDialogSettings : UiDialogBase
             _hoverTargets.Add(new HoverTarget(globeBounds, Text("globe"), _clipBounds));
 
             bool isDefault = IsDefaultValue(descriptor);
-            double[] resetColor = enabled && !isDefault ? DirtyColor : Theme.MutedColor;
+            double[] resetColor = enabled && !isDefault ? Theme.DirtyColor : Theme.MutedColor;
             ElementBounds resetBounds = ElementBounds.Fixed(resetX, rowY + 4, iconBtnW, iconBtnH);
             AddTintedIconButton(
                 composer,
@@ -1049,8 +1053,8 @@ public sealed class GuiDialogSettings : UiDialogBase
             composer.Api,
             string.Empty,
             iconAsset,
-            CairoFont.SmallButtonText(),
-            CairoFont.ButtonPressedText(),
+            Theme.ButtonFont(small: true),
+            Theme.PressedFont(),
             onClick,
             bounds,
             EnumButtonStyle.Normal,
@@ -1153,6 +1157,7 @@ public sealed class GuiDialogSettings : UiDialogBase
                 {
                     var slider = new SettingSliderElement(
                         capi,
+                        Theme,
                         ElementBounds.Fixed(x, y + 3, sliderW, 20),
                         min,
                         max,
@@ -1233,6 +1238,7 @@ public sealed class GuiDialogSettings : UiDialogBase
                 {
                     var slider = new SettingSliderElement(
                         capi,
+                        Theme,
                         ElementBounds.Fixed(x, y + 3, sliderW, 20),
                         0,
                         FloatSliderSteps,
@@ -1903,6 +1909,8 @@ public sealed class GuiDialogSettings : UiDialogBase
     /// </summary>
     private sealed class SettingSliderElement : GuiElementControl
     {
+        private readonly SystemUITheme _theme;
+        private readonly Vec4f _disabledTint;
         private readonly int _min;
         private readonly int _max;
         private readonly Action<int> _onChanged;
@@ -1913,6 +1921,7 @@ public sealed class GuiDialogSettings : UiDialogBase
 
         public SettingSliderElement(
             ICoreClientAPI capi,
+            SystemUITheme theme,
             ElementBounds bounds,
             int min,
             int max,
@@ -1920,6 +1929,8 @@ public sealed class GuiDialogSettings : UiDialogBase
             Action<int> onChanged)
             : base(capi, bounds)
         {
+            _theme = theme;
+            _disabledTint = new Vec4f(1f, 1f, 1f, theme.DisabledOpacity);
             _min = min;
             _max = Math.Max(min + 1, max);
             _value = Math.Clamp(value, _min, _max);
@@ -1945,7 +1956,7 @@ public sealed class GuiDialogSettings : UiDialogBase
             using (var ctx = new Context(surface))
             {
                 RoundRectangle(ctx, 0, trackY, w, trackH, 2);
-                ctx.SetSourceRGBA(0.09, 0.07, 0.05, 0.95);
+                _theme.SliderTrack.Apply(ctx);
                 ctx.Fill();
                 EmbossRoundRectangleElement(ctx, 0, trackY, w, trackH, true, 1, 2);
                 generateTexture(surface, ref _trackTexture);
@@ -1958,9 +1969,9 @@ public sealed class GuiDialogSettings : UiDialogBase
             {
                 RoundRectangle(ctx, 0, 0, thumbW, thumbH, 2);
                 ctx.SetSourceRGBA(
-                    GuiStyle.DialogDefaultBgColor[0] * 1.15,
-                    GuiStyle.DialogDefaultBgColor[1] * 1.15,
-                    GuiStyle.DialogDefaultBgColor[2] * 1.15,
+                    GuiStyle.DialogDefaultBgColor[0] * _theme.SliderThumbBrightness,
+                    GuiStyle.DialogDefaultBgColor[1] * _theme.SliderThumbBrightness,
+                    GuiStyle.DialogDefaultBgColor[2] * _theme.SliderThumbBrightness,
                     1.0);
                 ctx.Fill();
                 EmbossRoundRectangleElement(ctx, 0, 0, thumbW, thumbH, false, 2, 2);
@@ -1972,7 +1983,7 @@ public sealed class GuiDialogSettings : UiDialogBase
         {
             if (_trackTexture.TextureId > 0)
             {
-                Vec4f? tint = Enabled ? null : new Vec4f(1f, 1f, 1f, 0.45f);
+                Vec4f? tint = Enabled ? null : _disabledTint;
                 api.Render.Render2DTexturePremultipliedAlpha(
                     _trackTexture.TextureId,
                     (float)Bounds.renderX,
@@ -1989,7 +2000,7 @@ public sealed class GuiDialogSettings : UiDialogBase
                 float usableW = Math.Max(1f, (float)Bounds.InnerWidth - _thumbTexture.Width);
                 float thumbX = (float)(Bounds.renderX + t * usableW);
                 float thumbY = (float)(Bounds.renderY + (Bounds.InnerHeight - _thumbTexture.Height) * 0.5);
-                Vec4f? tint = Enabled ? null : new Vec4f(1f, 1f, 1f, 0.45f);
+                Vec4f? tint = Enabled ? null : _disabledTint;
                 api.Render.Render2DTexturePremultipliedAlpha(
                     _thumbTexture.TextureId,
                     thumbX,

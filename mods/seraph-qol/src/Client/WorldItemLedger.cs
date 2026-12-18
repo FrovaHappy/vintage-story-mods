@@ -31,8 +31,11 @@ public sealed class WorldItemLedger : IDisposable
     /// </summary>
     public event Action<ItemKey, int>? ItemPickedUp;
 
-    public WorldItemLedger(ICoreClientAPI capi, SeraphQoLClientConfig config)
+    private readonly ModDebug _diagnostics;
+
+    public WorldItemLedger(ICoreClientAPI capi, SeraphQoLClientConfig config, ModDebug diagnostics)
     {
+        _diagnostics = diagnostics;
         _capi = capi;
         _radius = config.ItemActivityWorldCorrelationRadius;
 
@@ -56,12 +59,11 @@ public sealed class WorldItemLedger : IDisposable
 
         SeedLoadedItems();
 
-        if (ModDebug.Enabled)
+        if (_diagnostics.Enabled)
         {
-            ModDebug.Log(
+            _diagnostics.Log(
                 "ItemActivity/World",
-                $"ledger-started seeded={_liveItems.Count} radius={_radius:0.##}",
-                echoToChat: false);
+                $"ledger-started seeded={_liveItems.Count} radius={_radius:0.##}");
         }
     }
 
@@ -87,12 +89,11 @@ public sealed class WorldItemLedger : IDisposable
         {
             if (TryTrack(pending.Item, pending.RecordSpawn))
             {
-                if (ModDebug.Enabled && nowMs - pending.QueuedMs > 100)
+                if (_diagnostics.Enabled && nowMs - pending.QueuedMs > 100)
                 {
-                    ModDebug.Log(
+                    _diagnostics.Log(
                         "ItemActivity/World",
-                        $"world-spawn-delayed id={entityId} delayMs={nowMs - pending.QueuedMs}",
-                        echoToChat: false);
+                        $"world-spawn-delayed id={entityId} delayMs={nowMs - pending.QueuedMs}");
                 }
 
                 _stalePending.Add(entityId);
@@ -152,12 +153,11 @@ public sealed class WorldItemLedger : IDisposable
 
         _liveItems.Remove(entity.EntityId, out TrackedWorldItem? tracked);
 
-        if (ModDebug.Enabled)
+        if (_diagnostics.Enabled)
         {
-            ModDebug.Log(
+            _diagnostics.Log(
                 "ItemActivity/World",
-                $"world-despawn id={entity.EntityId} reason={reasonData.Reason} tracked={(tracked != null ? "yes" : "no")}",
-                echoToChat: false);
+                $"world-despawn id={entity.EntityId} reason={reasonData.Reason} tracked={(tracked != null ? "yes" : "no")}");
         }
 
         // The client can see a pickup as PickedUp, Removed or even Death (when the server
@@ -189,12 +189,11 @@ public sealed class WorldItemLedger : IDisposable
             ?? 1;
         if (quantity <= 0) quantity = 1;
 
-        if (ModDebug.Enabled)
+        if (_diagnostics.Enabled)
         {
-            ModDebug.Log(
+            _diagnostics.Log(
                 "ItemActivity/World",
-                $"world-picked id={entity.EntityId} reason={reasonData.Reason} item={key.Code} qty={quantity} pos={pos.X:0.#},{pos.Y:0.#},{pos.Z:0.#} tick={_capi.World.ElapsedMilliseconds}",
-                echoToChat: false);
+                $"world-picked id={entity.EntityId} reason={reasonData.Reason} item={key.Code} qty={quantity} pos={pos.X:0.#},{pos.Y:0.#},{pos.Z:0.#} tick={_capi.World.ElapsedMilliseconds}");
         }
 
         if (reasonData.Reason == EnumDespawnReason.PickedUp && IsNearLocalPlayer(pos))
@@ -264,12 +263,11 @@ public sealed class WorldItemLedger : IDisposable
             Z = pos.Z
         };
 
-        if (recordSpawn && ModDebug.Enabled)
+        if (recordSpawn && _diagnostics.Enabled)
         {
-            ModDebug.Log(
+            _diagnostics.Log(
                 "ItemActivity/World",
-                $"world-spawn id={entityId} item={key.Code} qty={stack.StackSize} pos={pos.X:0.#},{pos.Y:0.#},{pos.Z:0.#} tick={_capi.World.ElapsedMilliseconds}",
-                echoToChat: false);
+                $"world-spawn id={entityId} item={key.Code} qty={stack.StackSize} pos={pos.X:0.#},{pos.Y:0.#},{pos.Z:0.#} tick={_capi.World.ElapsedMilliseconds}");
         }
 
         return true;

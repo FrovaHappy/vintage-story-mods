@@ -31,7 +31,7 @@ public sealed class GuiDialogRadialToolMode : GuiDialog
         : base(capi)
     {
         _modSystem = modSystem;
-        _renderHelper = new RadialRenderHelper(capi);
+        _renderHelper = new RadialRenderHelper(capi, modSystem.ClientTheme);
     }
 
     public override string ToggleKeyCombinationCode => string.Empty;

@@ -1,6 +1,4 @@
-using System.Reflection;
 using Cairo;
-using HarmonyLib;
 using SeraphQoL.Config;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -16,11 +14,10 @@ namespace SeraphQoL.Visuals;
 public sealed class SlotIndicatorRenderer : IDisposable
 {
     private const double CacheWindowMs = 500;
-    private static readonly FieldInfo? NvgCapacityField =
-        AccessTools.Field(typeof(ItemNightvisiondevice), "fuelHoursCapacity");
 
     private readonly ICoreClientAPI _capi;
     private readonly SeraphQoLModSystem _modSystem;
+    private readonly Vec4f _tint = new(1, 1, 1, 1);
     private readonly Dictionary<ItemSlot, CachedSlotEval> _cache = new();
 
     private LoadedTexture _whiteTex;
@@ -69,13 +66,17 @@ public sealed class SlotIndicatorRenderer : IDisposable
         float fillH = Math.Clamp(slotH * res.FillRatio, 1f, slotH);
         float fillY = top + slotH - fillH;
 
-        float alpha = 0.88f;
+        float alpha = IndicatorStyle.SlotOpacity;
         if (res.IsMolten || res.IsUrgent)
         {
             double ms = _capi.World?.ElapsedMilliseconds ?? 0;
-            alpha = (float)(0.60 + (0.28 * Math.Sin((ms % 1200) / 1200.0 * Math.PI * 2.0)));
+            const double period = IndicatorStyle.PulsePeriodMs;
+            alpha = (float)(IndicatorStyle.SlotOpacity - IndicatorStyle.PulseAmplitude
+                + IndicatorStyle.PulseAmplitude * Math.Sin((ms % period) / period * Math.PI * 2));
         }
 
+        var (r, g, b) = IndicatorStyle.Slot(res);
+        _tint.Set(r * alpha, g * alpha, b * alpha, alpha);
         render.GLDisableDepthTest();
         render.Render2DTexturePremultipliedAlpha(
             _whiteTex.TextureId,
@@ -84,7 +85,7 @@ public sealed class SlotIndicatorRenderer : IDisposable
             slotW,
             fillH,
             40f,
-            ResolvePremultipliedColor(res, alpha));
+            _tint);
         render.GLEnableDepthTest();
     }
 
@@ -117,7 +118,7 @@ public sealed class SlotIndicatorRenderer : IDisposable
         float? nvFuel = null;
         if (col is ItemNightvisiondevice nvg)
         {
-            double cap = NvgCapacityField?.GetValue(nvg) is float f && f > 0.1f ? f : 24.0;
+            double cap = NightVisionAccess.FuelCapacity(nvg);
             nvFuel = (float)Math.Clamp(nvg.GetFuelHours(stack) / cap, 0.0, 1.0);
         }
 
@@ -251,45 +252,10 @@ public sealed class SlotIndicatorRenderer : IDisposable
 
         using var surface = new ImageSurface(Format.Argb32, 4, 4);
         using var ctx = new Context(surface);
-        ctx.SetSourceRGBA(1.0, 1.0, 1.0, 1.0);
+        IndicatorStyle.White.Apply(ctx);
         ctx.Paint();
         _capi.Gui.LoadOrUpdateCairoTexture(surface, linearMag: false, ref _whiteTex);
     }
-
-    private static Vec4f ResolvePremultipliedColor(SlotIndicatorResult res, float alpha)
-    {
-        return res.Kind switch
-        {
-            SlotIndicatorKind.Freshness => FreshnessColor(res.FillRatio, alpha),
-            SlotIndicatorKind.Durability => HealthColor(res.FillRatio, alpha),
-            SlotIndicatorKind.Preparation => Premultiply(0.84f, 0.66f, 0.34f, alpha),
-            SlotIndicatorKind.LiquidVolume => Premultiply(0.24f, 0.55f, 0.82f, alpha),
-            SlotIndicatorKind.CrucibleContent => res.IsMolten
-                ? Premultiply(1.00f, 0.54f, 0.16f, alpha)
-                : Premultiply(0.78f, 0.69f, 0.45f, alpha),
-            SlotIndicatorKind.FoodContainer => Premultiply(0.88f, 0.76f, 0.36f, alpha),
-            SlotIndicatorKind.NightVisionFuel => Premultiply(0.28f, 0.88f, 0.76f, alpha),
-            _ => Premultiply(0.80f, 0.80f, 0.80f, alpha)
-        };
-    }
-
-    private static Vec4f FreshnessColor(float ratio, float alpha)
-    {
-        // Color verde salvia armonioso (#9BAC7F en fresco) segun rediseño de UI de slot
-        if (ratio >= 0.55f) return Premultiply(0.608f, 0.675f, 0.498f, alpha);
-        if (ratio >= 0.25f) return Premultiply(0.85f, 0.60f, 0.28f, alpha);
-        return Premultiply(0.75f, 0.28f, 0.24f, alpha);
-    }
-
-    private static Vec4f HealthColor(float ratio, float alpha)
-    {
-        if (ratio >= 0.55f) return Premultiply(0.33f, 0.84f, 0.38f, alpha);
-        if (ratio >= 0.25f) return Premultiply(0.92f, 0.72f, 0.25f, alpha);
-        return Premultiply(0.92f, 0.29f, 0.23f, alpha);
-    }
-
-    private static Vec4f Premultiply(float r, float g, float b, float alpha) =>
-        new(r * alpha, g * alpha, b * alpha, alpha);
 
     public void Dispose() => _whiteTex.Dispose();
 

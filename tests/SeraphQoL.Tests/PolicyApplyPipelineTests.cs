@@ -10,7 +10,6 @@ public sealed class PolicyApplyPipelineTests
     {
         private int _baseline = 10;
 
-        public string ModuleId => "fake";
         public int BaselineCaptureCount { get; private set; }
         public int ApplyCount { get; private set; }
         public int Value { get; private set; }

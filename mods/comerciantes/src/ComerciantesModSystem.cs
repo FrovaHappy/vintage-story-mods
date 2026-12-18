@@ -31,9 +31,9 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
     private const string HarmonyId = "seraphmods.tradersoverhaul";
 
     private Harmony? _harmony;
-    private EnumAppSide _side;
     private ICoreServerAPI? _sapi;
     private ICoreClientAPI? _capi;
+    private ModDebug _diagnostics = null!;
     private IServerNetworkChannel? _serverChannel;
     private IClientNetworkChannel? _clientChannel;
 
@@ -57,7 +57,7 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
 
     public override void Start(ICoreAPI api)
     {
-        _side = api.Side;
+        _diagnostics = ModDebug.Create(api.Logger, "TradersOverhaul", () => Config.EnableDebugLogging);
         Config = api.LoadModConfig<ComerciantesConfig>(LegacyConfigFileName) ?? new ComerciantesConfig();
         Config.Normalize();
         _settingsSystem = api.ModLoader.GetModSystem<ComerciantesSettingsSystem>()?.Runtime;
@@ -66,11 +66,6 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
         LegacyModGuard.WarnIfLegacySeraphUiInstalled(api, "TradersOverhaul");
 
         Calculator = new PriceCalculator(Valuations, Affinities, Saturation, SaturationGroups, SaturationCaps, CapLedger);
-
-        if (_side == EnumAppSide.Client)
-        {
-            TraderDialogPatch.ClientInstance = this;
-        }
 
         if (!Harmony.HasAnyPatches(HarmonyId))
         {
@@ -102,7 +97,6 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
     {
         _sapi = api;
         EnsureSettingsSystem();
-        ModDebug.InitializeServer(api, "TradersOverhaul", IsDebugActive());
 
         api.Event.SaveGameLoaded += () =>
         {
@@ -151,7 +145,6 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
     {
         _capi = api;
         EnsureSettingsSystem();
-        ModDebug.InitializeClient(api, "TradersOverhaul", IsDebugActive(), echoToChat: true);
         _tradeDialog = new GuiDialogCustomTrader(api, this);
         _directoryDialog = new GuiDialogTraderDirectory(api, this);
 
@@ -230,17 +223,16 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
     {
         next.Normalize();
         Config = next;
-        ModDebug.Enabled = IsDebugActive();
         Valuations.ApplyConfigOverrides(Config.ItemValueOverrides);
         SaturationGroups.ApplyConfigGroups(Config.SaturationGroups);
         SaturationCaps.ApplyConfigCaps(Config.SaturationCaps);
         if (notifyServer)
         {
-            PushLiveRefreshAfterConfigChange("Settings");
+            PushLiveRefreshAfterConfigChange();
         }
     }
 
-    private void PushLiveRefreshAfterConfigChange(string reason)
+    private void PushLiveRefreshAfterConfigChange()
     {
         if (_sapi == null || _serverChannel == null) return;
 
@@ -253,7 +245,8 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
             TraderStateSyncPacket state = BuildTraderState(trader, sellInv);
             Directory.RecordVisit(player.PlayerUID, ToKnownRecord(trader, state));
             _serverChannel.SendPacket(state, player);
-            ModDebug.LogToPlayer(player, "Comerciantes", $"{reason} -> modo {Config.EconomyMode}, bono {Config.DailyDemandMinPct:0}-{Config.DailyDemandMaxPct:0}%");
+            if (_diagnostics.Enabled) _diagnostics.Log("Settings", "refreshed mode={0} bonus={1:0}-{2:0}%",
+                Config.EconomyMode, Config.DailyDemandMinPct, Config.DailyDemandMaxPct);
         }
 
         _serverChannel.BroadcastPacket(new ConfigReloadedNotifyPacket());
@@ -337,14 +330,13 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
         }
 
         _serverChannel?.SendPacket(state, player);
-        ModDebug.LogToPlayer(player, "Comerciantes", $"Comercio instantaneo: {state.TraderName} ({state.Archetype}) | EnVivo={liveState}");
+        if (_diagnostics.Enabled) _diagnostics.Log("Trade", "instant trader={0} archetype={1} live={2}",
+            state.TraderName, state.Archetype, liveState);
     }
 
     private bool IsWithinPhysicalTradeDistance(IPlayer player, EntityTradingHumanoid trader) =>
         player.Entity != null
         && player.Entity.Pos.DistanceTo(trader.Pos) <= Config.MaxPhysicalTradeDistance;
-
-    public bool IsDebugActive() => Config.EnableDebugLogging;
 
     public bool CanUseCustomTraderDialog => _clientChannel?.Connected == true;
 
@@ -359,8 +351,12 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
         Directory.RecordVisit(player.PlayerUID, ToKnownRecord(trader, state));
         _serverChannel?.SendPacket(state, player);
 
-        double daysLeft = Math.Max(0.0, state.NextRefreshTotalDays - state.CurrentTotalDays);
-        ModDebug.LogToPlayer(player, "Comerciantes", $"Abierto {state.TraderName} ({state.Archetype}) | Fondo={state.TraderMoney} | Rotacion={daysLeft:0.0}d | Ofertas={state.SellingOffers.Count} | Reclamados={state.WantedItems.Count}");
+        if (_diagnostics.Enabled)
+        {
+            double daysLeft = Math.Max(0.0, state.NextRefreshTotalDays - state.CurrentTotalDays);
+            _diagnostics.Log("Trade", "opened trader={0} archetype={1} funds={2} refreshDays={3:0.0} offers={4} wanted={5}",
+                state.TraderName, state.Archetype, state.TraderMoney, daysLeft, state.SellingOffers.Count, state.WantedItems.Count);
+        }
     }
 
     private InventoryGeneric GetOrOpenServerSellInventory(IServerPlayer player)
@@ -418,11 +414,12 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
 
         if (quotes == null) return;
 
-        if (IsDebugActive() && quotes.Count > 0)
+        if (_diagnostics.Enabled && quotes.Count > 0)
         {
             foreach (SellSlotValuationEntry q in quotes)
             {
-                ModDebug.LogToPlayer(player, "Comerciantes", $"Slot {q.SellSlotIndex}: {q.ItemCode} x{q.QuantityInSlot} | Base={q.BaseValue:0.###} Afin=x{q.AffinityMod:0.##} Dem=x{q.DemandMod:0.##} Sat=x{q.SaturationMod:0.##} -> +{q.TotalPayoutGears}eng ({q.ConsumedUnits}u)");
+                _diagnostics.Log("Valuation", "slot={0} item={1} quantity={2} base={3:0.###} affinity={4:0.##} demand={5:0.##} saturation={6:0.##} payout={7} consumed={8}",
+                    q.SellSlotIndex, q.ItemCode, q.QuantityInSlot, q.BaseValue, q.AffinityMod, q.DemandMod, q.SaturationMod, q.TotalPayoutGears, q.ConsumedUnits);
             }
         }
 
@@ -641,7 +638,8 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
             UpdatedState = updated
         }, player);
 
-        ModDebug.LogToPlayer(player, "Comerciantes", $"Trade OK | Compra={totalBuyCost} | Venta=+{totalSellGears} | Neto={netGears} | Scope={Config.SaturationScope}");
+        if (_diagnostics.Enabled) _diagnostics.Log("Trade", "completed buy={0} sell={1} net={2} scope={3}",
+            totalBuyCost, totalSellGears, netGears, Config.SaturationScope);
     }
 
     private void SendTradeFailure(IServerPlayer player, EntityTradingHumanoid? liveTrader, KnownTraderRecord? known, InventoryGeneric sellInv, string messageKey, params object[] args)
@@ -1035,7 +1033,7 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
 
     private void OnClientDirectorySync(KnownTradersSyncPacket packet)
     {
-        ModDebug.Log("Comerciantes", $"Directorio recibido: {packet.Traders.Count} comerciantes (Live={packet.IsLiveSyncMode})");
+        if (_diagnostics.Enabled) _diagnostics.Log("Directory", "received traders={0} live={1}", packet.Traders.Count, packet.IsLiveSyncMode);
         _directoryDialog?.UpdateData(packet);
         if (_directoryDialog != null && !_directoryDialog.IsOpened())
         {
@@ -1051,10 +1049,6 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
             _capi.Event.LevelFinalize -= _onClientLevelFinalize;
         }
         _harmony?.UnpatchAll(HarmonyId);
-        if (_side == EnumAppSide.Client)
-        {
-            TraderDialogPatch.ClientInstance = null;
-        }
         base.Dispose();
     }
 }

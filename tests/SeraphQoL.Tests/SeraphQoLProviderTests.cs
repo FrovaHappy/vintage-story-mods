@@ -27,6 +27,7 @@ public sealed class SeraphQoLProviderTests
         Assert.True(clientDefaults.ItemActivityTrackContainers);
         Assert.Equal([1, 2], clientDefaults.LockedSlots["game:backpack"].OrderBy(v => v).ToArray());
         Assert.True(draft.SetValue("SortOrder", SettingRawValue.From("StackCount")));
+        Assert.True(draft.SetValue("EnableServerDebugLogging", SettingRawValue.From(true)));
         Assert.True(draft.SetValue("FaunaPreset", SettingRawValue.From("RealisticHunt")));
         Assert.Equal(3.5, draft.GetValue("PredatorHealthMultiplier").Token!.Value<double>());
         Assert.False(draft.SetValue("FaunaPreset", SettingRawValue.From("NotAPreset")));
@@ -42,6 +43,8 @@ public sealed class SeraphQoLProviderTests
         SeraphQoLClientConfig client = SettingConfigMapper.Parse<SeraphQoLClientConfig>(ws.ExportEffectiveJson(), schema, () => new SeraphQoLClientConfig(), SettingAuthority.Client);
         SeraphQoLServerConfig server = SettingConfigMapper.Parse<SeraphQoLServerConfig>(ws.ExportEffectiveJson(), schema, () => new SeraphQoLServerConfig(), SettingAuthority.Server);
         Assert.Equal(SortOrder.StackCount, client.SortOrder);
+        Assert.False(client.EnableDebugLogging);
+        Assert.True(server.EnableServerDebugLogging);
         Assert.True(client.ItemActivityTrackContainers);
         Assert.Equal([1, 2], client.LockedSlots["game:backpack"].OrderBy(v => v).ToArray());
         Assert.Equal(FaunaPreset.Custom, server.FaunaPreset);

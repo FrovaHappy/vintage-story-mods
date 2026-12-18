@@ -27,10 +27,10 @@ $vsDataMods = Join-Path $vsDataDir "Mods"
 $clientSettingsPath = Join-Path $vsDataDir "clientsettings.json"
 $backupPath = Join-Path $vsDataDir "clientsettings.disabledMods.backup.json"
 $distDir = Join-Path $repoRoot "dist"
-$ownModIds = @("tradersoverhaul", "seraphqol", "systemui", "comerciantes")
-$isolationKeepActiveModIds = @("tradersoverhaul", "seraphqol", "systemui", "comerciantes")
+$isolationKeepActiveModIds = @("tradersoverhaul", "seraphqol")
 $ownZipNames = @("tradersoverhaul.zip", "seraphqol.zip")
-$legacyZipNames = @("seraphui.zip", "systemui.zip", "comerciantes.zip")
+# Legacy UI installations belong to the user; LegacyModGuard only advises removal.
+$legacyZipNames = @("comerciantes.zip")
 
 function Test-GameRunning {
     return $null -ne (Get-Process -Name "Vintagestory" -ErrorAction SilentlyContinue)
@@ -170,12 +170,23 @@ function Invoke-BuildAndPackage([bool]$deployToUserMods, [string]$config, [strin
 
     New-Item -ItemType Directory -Path $distDir -Force | Out-Null
 
-    foreach ($legacyZip in $legacyZipNames) {
+    foreach ($legacyZip in ($legacyZipNames + @("seraphui.zip", "systemui.zip"))) {
         $oldDist = Join-Path $distDir $legacyZip
         if (Test-Path $oldDist) { Remove-Item $oldDist -Force }
     }
 
+    $externalUiPattern = 'imgui|^(seraphui|systemui|seraphsettinglib|configlib)$'
     foreach ($mod in $mods) {
+        $manifest = Get-Content -Raw -LiteralPath (Join-Path $mod.OutDir "modinfo.json") | ConvertFrom-Json
+        $uiDependencies = $manifest.dependencies.PSObject.Properties.Name | Where-Object {
+            $_ -match $externalUiPattern
+        }
+        $uiLibraries = Get-ChildItem -LiteralPath $mod.OutDir -File -Recurse -Filter "*.dll" | Where-Object {
+            $_.BaseName -match $externalUiPattern
+        }
+        if ($uiDependencies -or $uiLibraries) {
+            throw "Unexpected UI dependency in $($mod.Name): $uiDependencies $uiLibraries"
+        }
         $zipPath = Join-Path $distDir "$($mod.Name).zip"
         if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
         Compress-Archive -Path (Join-Path $mod.OutDir "*") -DestinationPath $zipPath
@@ -232,7 +243,7 @@ function Invoke-IsolateMods {
     }
 
     $isolatedCount = ($installed | Where-Object { $isolationKeepActiveModIds -notcontains $_.ModId }).Count
-    Write-Host "Aislamiento activo: $isolatedCount mods de terceros desactivados temporalmente; habilitados solo tradersoverhaul, seraphqol y systemui (mas vanilla)." -ForegroundColor Green
+    Write-Host "Aislamiento activo: $isolatedCount mods de terceros desactivados temporalmente; habilitados solo tradersoverhaul y seraphqol (mas vanilla)." -ForegroundColor Green
 }
 
 function Invoke-CleanDist {

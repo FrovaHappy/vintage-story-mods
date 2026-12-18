@@ -12,6 +12,9 @@ namespace SeraphQoL.Visuals;
 /// </summary>
 public sealed class BeehiveAlertRenderer : IRenderer
 {
+    private static readonly SystemUI.UiTint PulseFill = new(0.35, 0.68, 1, 0.35);
+    private static readonly SystemUI.UiTint DistanceFill = new(1, 0.84, 0.34, 1);
+    private readonly Vec4f _tint = new(1, 1, 1, 1);
     private const int ScanIntervalMs = 1500;
     private const int StationaryScanIntervalMs = 3000;
     private const int MovementRefreshDistanceBlocks = 4;
@@ -130,7 +133,7 @@ public sealed class BeehiveAlertRenderer : IRenderer
                 pulseSize,
                 pulseSize,
                 50f,
-                new Vec4f(1f, 1f, 1f, (float)pulse.PulseAlpha));
+                Tint((float)pulse.PulseAlpha));
         }
 
         if (pulse.BeeAlpha > 0.001)
@@ -142,7 +145,7 @@ public sealed class BeehiveAlertRenderer : IRenderer
                 iconSize,
                 iconSize,
                 60f,
-                new Vec4f(1f, 1f, 1f, (float)pulse.BeeAlpha));
+                Tint((float)pulse.BeeAlpha));
         }
 
         if (config.BeehiveAlertShowDistance)
@@ -188,7 +191,7 @@ public sealed class BeehiveAlertRenderer : IRenderer
             _distanceTexture.Width,
             _distanceTexture.Height,
             70f,
-            new Vec4f(1f, 1f, 1f, 1f));
+            Tint(1));
     }
 
     private void ScanHives(SeraphQoLClientConfig config, BlockPos center)
@@ -244,19 +247,24 @@ public sealed class BeehiveAlertRenderer : IRenderer
         double center = size * 0.5;
         double radius = size * 0.42;
 
-        ctx.SetSourceRGBA(0.35, 0.68, 1.0, 0.35);
+        PulseFill.Apply(ctx);
         ctx.Arc(center, center, radius, 0.0, Math.PI * 2.0);
         ctx.Fill();
 
         _capi.Gui.LoadOrUpdateCairoTexture(surface, true, ref _pulseTexture);
     }
 
+    private Vec4f Tint(float alpha)
+    {
+        _tint.A = alpha;
+        return _tint;
+    }
+
     private void RebuildDistanceTexture(int distance, int fontSize)
     {
         string text = SeraphQoLLang.Get("beehive-distance", distance);
-        CairoFont font = CairoFont.WhiteSmallText()
-            .WithFontSize(Math.Clamp(fontSize, SeraphQoLClientConfig.MinBeehiveAlertFontSize, SeraphQoLClientConfig.MaxBeehiveAlertFontSize))
-            .WithWeight(FontWeight.Bold);
+        CairoFont font = _modSystem.ClientTheme.HudFont(
+            Math.Clamp(fontSize, SeraphQoLClientConfig.MinBeehiveAlertFontSize, SeraphQoLClientConfig.MaxBeehiveAlertFontSize));
 
         TextExtents extents = font.GetTextExtents(text);
         int padding = Math.Max(2, (int)Math.Ceiling(GuiElement.scaled(3.0)));
@@ -273,15 +281,15 @@ public sealed class BeehiveAlertRenderer : IRenderer
         font.SetupContext(ctx);
         double baseline = padding + (extents.Height * 0.85);
 
-        ctx.SetSourceRGBA(0.0, 0.0, 0.0, 0.90);
+        _modSystem.ClientTheme.HudShadow.Apply(ctx);
         ctx.MoveTo(padding + shadow, baseline + shadow);
         ctx.ShowText(text);
 
-        ctx.SetSourceRGBA(0.0, 0.0, 0.0, 0.55);
+        _modSystem.ClientTheme.HudSoftShadow.Apply(ctx);
         ctx.MoveTo(padding + (shadow * 0.5), baseline + (shadow * 0.5));
         ctx.ShowText(text);
 
-        ctx.SetSourceRGBA(1.0, 0.84, 0.34, 1.0);
+        DistanceFill.Apply(ctx);
         ctx.MoveTo(padding, baseline);
         ctx.ShowText(text);
 

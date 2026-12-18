@@ -7,7 +7,6 @@ namespace SeraphQoL.Policy;
 /// </summary>
 public interface IPolicyModule
 {
-    string ModuleId { get; }
     void CaptureBaseline(ICoreAPI api);
     void Apply(ICoreAPI api, SharedPolicy policy, PolicyOwnership ownership);
 }

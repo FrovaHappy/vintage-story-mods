@@ -25,7 +25,7 @@ public sealed class TraderAffinityMatrix
         IAsset? asset = api.Assets.TryGet(new AssetLocation("tradersoverhaul", "config/trader_affinities.json"));
         if (asset == null)
         {
-            api.Logger.Warning("[TradersOverhaul] No se encontro config/trader_affinities.json.");
+            api.Logger.Warning("[TradersOverhaul] Missing config/trader_affinities.json.");
             return;
         }
 

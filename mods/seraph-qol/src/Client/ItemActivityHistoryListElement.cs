@@ -79,7 +79,6 @@ internal sealed class ItemActivityHistoryListElement : GuiElement
             _cards.RowHeight,
             count,
             _cards.HorizontalPaddingScaled,
-            GuiElement.scaled(ItemActivityCardRenderer.VerticalPadding),
             _cards.SegmentGapScaled,
             _cards.IconGapScaled,
             _cards.RowSpacingScaled,

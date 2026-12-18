@@ -526,53 +526,41 @@ public sealed class AnimalSexIndicatorRenderer : IRenderer
     {
         // Sombra exterior oscura + relleno espresso + marco bronce biselado (estilo Radial / UI VS)
         ctx.Rectangle(x, y, w, h);
-        ctx.SetSourceRGBA(0.18, 0.14, 0.10, 0.94);
+        IndicatorStyle.BadgeFill.Apply(ctx);
         ctx.FillPreserve();
-        ctx.SetSourceRGBA(0.06, 0.045, 0.035, 0.96);
+        IndicatorStyle.BadgeOutline.Apply(ctx);
         ctx.LineWidth = 2.4;
         ctx.Stroke();
 
         ctx.Rectangle(x + 1.5, y + 1.5, w - 3.0, h - 3.0);
-        ctx.SetSourceRGBA(0.66, 0.54, 0.39, 0.96);
+        IndicatorStyle.BadgeTrim.Apply(ctx);
         ctx.LineWidth = 1.6;
         ctx.Stroke();
 
         ctx.Rectangle(x + 2.8, y + 2.8, w - 5.6, h - 5.6);
-        ctx.SetSourceRGBA(0.08, 0.06, 0.045, 0.60);
+        IndicatorStyle.BadgeInset.Apply(ctx);
         ctx.LineWidth = 1.0;
         ctx.Stroke();
     }
 
-    private static void DrawSquareBadgeContent(Context ctx, double x, double y, double size, AnimalSquareBadge item)
+    private void DrawSquareBadgeContent(Context ctx, double x, double y, double size, AnimalSquareBadge item)
     {
-        (double r, double g, double b) = item.Kind switch
-        {
-            AnimalSquareKind.SexMale => (0.44, 0.80, 1.00),
-            AnimalSquareKind.SexFemale => (0.98, 0.56, 0.76),
-            AnimalSquareKind.Pregnant => (1.00, 0.84, 0.36),
-            _ => (1.00, 1.00, 1.00)
-        };
-
-        double fontSize = item.Kind == AnimalSquareKind.Generation
-            ? (item.Text.Length >= 3 ? 13.5 : item.Text.Length == 2 ? 16.0 : 18.0)
-            : 21.0;
-
-        ctx.SelectFontFace("Sans", FontSlant.Normal, FontWeight.Bold);
-        ctx.SetFontSize(fontSize);
+        ctx.SelectFontFace(_modSystem.ClientTheme.BadgeFontFamily, FontSlant.Normal, FontWeight.Bold);
+        ctx.SetFontSize(IndicatorStyle.BadgeSize(item));
         TextExtents ext = ctx.TextExtents(item.Text);
         double tx = x + ((size - ext.Width) * 0.5) - ext.XBearing;
         double ty = y + ((size - ext.Height) * 0.5) - ext.YBearing;
 
         ctx.MoveTo(tx + 1.0, ty + 1.0);
-        ctx.SetSourceRGBA(0.05, 0.03, 0.02, 0.90);
+        IndicatorStyle.BadgeShadow.Apply(ctx);
         ctx.ShowText(item.Text);
 
         ctx.MoveTo(tx, ty);
-        ctx.SetSourceRGBA(r, g, b, 1.0);
+        IndicatorStyle.Badge(item.Kind).Apply(ctx);
         ctx.ShowText(item.Text);
     }
 
-    private static void DrawHealthBar(
+    private void DrawHealthBar(
         Context ctx,
         double x,
         double y,
@@ -584,21 +572,21 @@ public sealed class AnimalSexIndicatorRenderer : IRenderer
     {
         DrawRetroBox(ctx, x, y, w, h);
 
-        double pad = 3.5;
+        const double pad = IndicatorStyle.HealthPadding;
         double trackX = x + pad;
         double trackY = y + pad;
         double trackW = w - (pad * 2.0);
         double trackH = h - (pad * 2.0);
 
         ctx.Rectangle(trackX, trackY, trackW, trackH);
-        ctx.SetSourceRGBA(0.09, 0.07, 0.05, 0.96);
+        IndicatorStyle.HealthTrack.Apply(ctx);
         ctx.Fill();
 
         float ratio = maxHealth > 0f ? Math.Clamp(currentHealth / maxHealth, 0f, 1f) : 0f;
         if (ratio > 0f)
         {
             double fillW = Math.Max(2.0, trackW * ratio);
-            (double fr, double fg, double fb) = ResolveHealthBarRgb(ratio);
+            (double fr, double fg, double fb) = IndicatorStyle.Health(ratio);
 
             ctx.Rectangle(trackX, trackY, fillW, trackH);
             ctx.SetSourceRGBA(fr, fg, fb, 0.96);
@@ -610,26 +598,19 @@ public sealed class AnimalSexIndicatorRenderer : IRenderer
             ctx.Fill();
         }
 
-        ctx.SelectFontFace("Sans", FontSlant.Normal, FontWeight.Bold);
-        ctx.SetFontSize(12.5);
+        ctx.SelectFontFace(_modSystem.ClientTheme.BadgeFontFamily, FontSlant.Normal, FontWeight.Bold);
+        ctx.SetFontSize(IndicatorStyle.HealthTextSize);
         TextExtents ext = ctx.TextExtents(hpText);
         double tx = x + ((w - ext.Width) * 0.5) - ext.XBearing;
         double ty = y + ((h - ext.Height) * 0.5) - ext.YBearing;
 
         ctx.MoveTo(tx + 1.0, ty + 1.0);
-        ctx.SetSourceRGBA(0.04, 0.03, 0.02, 0.95);
+        IndicatorStyle.HealthShadow.Apply(ctx);
         ctx.ShowText(hpText);
 
         ctx.MoveTo(tx, ty);
-        ctx.SetSourceRGBA(1.0, 1.0, 1.0, 1.0);
+        IndicatorStyle.White.Apply(ctx);
         ctx.ShowText(hpText);
-    }
-
-    private static (double R, double G, double B) ResolveHealthBarRgb(float ratio)
-    {
-        if (ratio >= 0.55f) return (0.28, 0.74, 0.34);
-        if (ratio >= 0.25f) return (0.86, 0.64, 0.20);
-        return (0.84, 0.24, 0.20);
     }
 
     private bool ReloadShader()

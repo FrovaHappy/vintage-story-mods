@@ -17,8 +17,7 @@ namespace SeraphQoL.Patches;
 [HarmonyPatch]
 public static class SeraphQoLHandbookPatches
 {
-    public static SeraphQoLModSystem? ClientInstance { get; set; }
-    public static CraftingRecipeIngredient? CurrentIngredient;
+    private static HandbookRecipeService? Handbook => PatchBindings.Client?.HandbookService;
 
     private static readonly MethodInfo? PointInsideMethod =
         AccessTools.Method(typeof(Rectangled), nameof(Rectangled.PointInside), [typeof(double), typeof(double)]);
@@ -29,8 +28,13 @@ public static class SeraphQoLHandbookPatches
     private static readonly MethodInfo? UpdateStackHookMethod =
         AccessTools.Method(typeof(SeraphQoLHandbookPatches), nameof(UpdateItemstackSlideshow));
 
-    private static readonly FieldInfo? CurrentIngredientField =
-        AccessTools.Field(typeof(SeraphQoLHandbookPatches), nameof(CurrentIngredient));
+    private static readonly MethodInfo? SetIngredientMethod =
+        AccessTools.Method(typeof(SeraphQoLHandbookPatches), nameof(SetIngredient));
+
+    private static void SetIngredient(CraftingRecipeIngredient? ingredient)
+    {
+        if (Handbook is { } service) service.CurrentIngredient = ingredient;
+    }
 
     public static void UpdateGridSlideshow(
         bool mouseOver,
@@ -38,7 +42,7 @@ public static class SeraphQoLHandbookPatches
         ref int secondCounter,
         RichTextComponentBase component)
     {
-        ClientInstance?.HandbookService?.UpdateSlideshowIndex(mouseOver, ref index, ref secondCounter, component);
+        Handbook?.UpdateSlideshowIndex(mouseOver, ref index, ref secondCounter, component);
     }
 
     public static void UpdateItemstackSlideshow(
@@ -47,7 +51,7 @@ public static class SeraphQoLHandbookPatches
         RichTextComponentBase component)
     {
         int unused = 0;
-        ClientInstance?.HandbookService?.UpdateSlideshowIndex(mouseOver, ref index, ref unused, component);
+        Handbook?.UpdateSlideshowIndex(mouseOver, ref index, ref unused, component);
     }
 
     [HarmonyTranspiler]
@@ -72,21 +76,16 @@ public static class SeraphQoLHandbookPatches
         bool lookForElement = isGrid;
         bool lookForPointInside = indexField != null && hook != null && (!isGrid || secondCounterField != null);
 
-        if (isGrid)
-        {
-            CurrentIngredient = null;
-        }
-
         foreach (CodeInstruction inst in instructions)
         {
-            if (isGrid && inst.opcode == OpCodes.Ret && CurrentIngredientField != null)
+            if (isGrid && inst.opcode == OpCodes.Ret && SetIngredientMethod != null)
             {
                 yield return new CodeInstruction(OpCodes.Ldnull)
                 {
                     labels = inst.labels,
                     blocks = inst.blocks
                 };
-                yield return new CodeInstruction(OpCodes.Stsfld, CurrentIngredientField);
+                yield return new CodeInstruction(OpCodes.Call, SetIngredientMethod);
                 yield return new CodeInstruction(OpCodes.Ret);
                 lookForElement = false;
                 continue;
@@ -95,12 +94,13 @@ public static class SeraphQoLHandbookPatches
             yield return inst;
 
             if (lookForElement
-                && CurrentIngredientField != null
+                && SetIngredientMethod != null
                 && inst.operand is MethodInfo called
+                && typeof(CraftingRecipeIngredient).IsAssignableFrom(called.ReturnType)
                 && called.Name == "GetElementInGrid")
             {
-                yield return new CodeInstruction(OpCodes.Stsfld, CurrentIngredientField);
-                yield return new CodeInstruction(OpCodes.Ldsfld, CurrentIngredientField);
+                yield return new CodeInstruction(OpCodes.Dup);
+                yield return new CodeInstruction(OpCodes.Call, SetIngredientMethod);
                 lookForElement = false;
             }
 
@@ -129,7 +129,7 @@ public static class SeraphQoLHandbookPatches
     {
         if (__instance is GuiDialogHandbook)
         {
-            ClientInstance?.HandbookService?.OnHandbookMouseWheel(args);
+            Handbook?.OnHandbookMouseWheel(args);
         }
     }
 
@@ -139,7 +139,7 @@ public static class SeraphQoLHandbookPatches
     {
         if (__instance is GuiDialogHandbook)
         {
-            ClientInstance?.HandbookService?.OnHandbookMouseMove();
+            Handbook?.OnHandbookMouseMove();
         }
     }
 
@@ -147,34 +147,34 @@ public static class SeraphQoLHandbookPatches
     [HarmonyPatch(typeof(GuiDialogHandbook), nameof(GuiDialogHandbook.OnRenderGUI))]
     public static void PrefixHandbookRenderGui()
     {
-        ClientInstance?.HandbookService?.OnHandbookRenderBegin();
+        Handbook?.OnHandbookRenderBegin();
     }
 
     [HarmonyPostfix]
     [HarmonyPatch(typeof(GuiDialogHandbook), nameof(GuiDialogHandbook.OnGuiOpened))]
     public static void PostfixHandbookOpened()
     {
-        ClientInstance?.HandbookService?.RequestNearbyScanIfNeeded(force: true);
+        Handbook?.RequestNearbyScanIfNeeded(force: true);
     }
 
     [HarmonyPostfix]
     [HarmonyPatch(typeof(CollectibleObject), nameof(CollectibleObject.OnHandbookRecipeRender))]
     public static void PostfixHandbookRecipeRender(CollectibleObject __instance, IRecipeBase? recipe, double x, double y, double size)
     {
-        ClientInstance?.HandbookService?.OnHandbookRecipeRender(__instance, recipe, CurrentIngredient, x, y, size);
+        Handbook?.OnHandbookRecipeRender(__instance, recipe, x, y, size);
     }
 
     [HarmonyPostfix]
     [HarmonyPatch(typeof(CollectibleObject), nameof(CollectibleObject.GetHeldItemInfo))]
     public static void PostfixGetHeldItemInfo(CollectibleObject __instance, StringBuilder dsc)
     {
-        ClientInstance?.HandbookService?.OnGetHeldItemInfo(__instance, dsc);
+        Handbook?.OnGetHeldItemInfo(__instance, dsc);
     }
 
     [HarmonyPostfix]
     [HarmonyPatch(typeof(CollectibleBehaviorHandbookTextAndExtraInfo), "addCreatedByInfo")]
     public static void PostfixAddCreatedByInfo(List<RichTextComponentBase> components)
     {
-        ClientInstance?.HandbookService?.OnCreatedByInfo(components);
+        Handbook?.OnCreatedByInfo(components);
     }
 }

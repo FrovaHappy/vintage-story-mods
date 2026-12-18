@@ -14,7 +14,7 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <UiComponents>Theme;RichText;DialogBase;DynamicElements;IconButton;ComposerLayout;ComposerText;ComposerDynamic;ComposerIconButton</UiComponents>
+    <UiComponents>Theme;RichText;DialogBase;DynamicElements;IconButton;ComposerLayout;ComposerText;ComposerDynamic;ComposerIconButton;VanillaAccess</UiComponents>
     <UtilsComponents>Debug;Config;Localization;Inventory;Compatibility</UtilsComponents>
   </PropertyGroup>
 

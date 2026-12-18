@@ -1,4 +1,3 @@
-using HarmonyLib;
 using SeraphQoL.Alloy;
 using SeraphQoL.Config;
 using SeraphQoL.Policy;
@@ -323,7 +322,7 @@ public sealed partial class ServerInventoryExecutor
             touchedContainers++;
             container.MarkDirty(true);
 
-            if (NeedsClientRemesh(container))
+            if (InventoryCompatibility.NeedsClientRemesh(container))
             {
                 remeshPositions.Add(container.Pos.Copy());
             }
@@ -984,7 +983,7 @@ public sealed partial class ServerInventoryExecutor
             foreach (BlockEntityContainer container in dirtyContainers)
             {
                 container.MarkDirty(true);
-                if (NeedsClientRemesh(container))
+                if (InventoryCompatibility.NeedsClientRemesh(container))
                 {
                     remeshPositions.Add(container.Pos.Copy());
                 }
@@ -1153,7 +1152,7 @@ public sealed partial class ServerInventoryExecutor
                     Quantity: Math.Max(1, ing.Quantity),
                     IsTool: ing.IsTool,
                     ToolDurabilityCost: ing.ToolDurabilityCost,
-                    Matches: item => MatchesServerIngredient(ing, variantCode, item, world, sourceSlots, gridSlots));
+                    Matches: item => MatchesServerIngredient(ing, variantCode, item, sourceSlots, gridSlots));
             }
 
             recipeSpecs.Add(new CraftingRecipeSpec(
@@ -1211,7 +1210,7 @@ public sealed partial class ServerInventoryExecutor
             foreach (BlockEntityContainer container in dirtyContainers)
             {
                 container.MarkDirty(true);
-                if (NeedsClientRemesh(container))
+                if (InventoryCompatibility.NeedsClientRemesh(container))
                 {
                     remeshPositions.Add(container.Pos.Copy());
                 }
@@ -1269,7 +1268,6 @@ public sealed partial class ServerInventoryExecutor
         CraftingRecipeIngredient ingredient,
         string? variantCode,
         CraftingItemInfo info,
-        IWorldAccessor world,
         IReadOnlyList<(ItemSlot Slot, BlockEntityContainer? Container)> sourceSlots,
         IReadOnlyList<ItemSlot> gridSlots)
     {
@@ -1541,9 +1539,6 @@ public sealed partial class ServerInventoryExecutor
             .CompareTo(b.Pos.DistanceSqTo(center.X, center.Y, center.Z)));
         return containers;
     }
-
-    internal static bool NeedsClientRemesh(BlockEntityContainer container) =>
-        AccessTools.Method(container.GetType(), "InitMesh") != null;
 
     private static double DistanceToBlockCenter(IServerPlayer player, BlockPos pos)
     {

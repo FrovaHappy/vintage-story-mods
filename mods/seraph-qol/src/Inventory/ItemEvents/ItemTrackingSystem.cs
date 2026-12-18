@@ -62,7 +62,7 @@ public sealed class ItemTrackingSystem
     /// appended by this call. Legs without a counterpart in this flush are
     /// discarded.
     /// </summary>
-    public IReadOnlyList<ItemEvent> Flush(long nowMs, IReadOnlyDictionary<ItemKey, int>? currentTotals = null)
+    public IReadOnlyList<ItemEvent> Flush(IReadOnlyDictionary<ItemKey, int>? currentTotals = null)
     {
         if (_pending.Count == 0)
         {

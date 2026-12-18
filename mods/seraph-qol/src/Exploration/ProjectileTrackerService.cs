@@ -1,4 +1,3 @@
-using HarmonyLib;
 using SeraphQoL.Client;
 using SeraphQoL.Config;
 using SeraphQoL.Network;
@@ -173,23 +172,14 @@ public sealed class ProjectileTrackerClient
 {
     public const string CustomArrowIconCode = "seraphqol-arrow";
 
-    private static readonly System.Reflection.FieldInfo? WayPointComponentsField =
-        AccessTools.Field(typeof(WaypointMapLayer), "wayPointComponents");
-
-    private static readonly System.Reflection.FieldInfo? TmpWaypointsField =
-        AccessTools.Field(typeof(WaypointMapLayer), "tmpWayPointComponents");
-
-    private static readonly System.Reflection.FieldInfo? TexturesByIconField =
-        AccessTools.Field(typeof(WaypointMapLayer), "texturesByIcon");
-
-    private static readonly System.Reflection.FieldInfo? ComponentWaypointField =
-        AccessTools.Field(typeof(WaypointMapComponent), "waypoint");
-
-    private sealed record ActiveClientWaypoint(Waypoint Waypoint, long CreatedAtMs);
+    private const int MinimumIconSize = 24;
+    private const double ArrowIconSize = 28;
+    private static readonly int ArrowColor = ColorUtil.ColorFromRgba(235, 185, 110, 255);
 
     private readonly ICoreClientAPI _capi;
     private readonly SeraphQoLModSystem _modSystem;
-    private readonly Dictionary<string, ActiveClientWaypoint> _activeWaypoints = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ProjectileMapMarker> _activeWaypoints = new(StringComparer.Ordinal);
+    private readonly List<string> _expired = new();
 
     public ProjectileTrackerClient(ICoreClientAPI capi, SeraphQoLModSystem modSystem)
     {
@@ -201,12 +191,9 @@ public sealed class ProjectileTrackerClient
     {
         if (string.IsNullOrWhiteSpace(packet.WaypointKey)) return;
 
-        WaypointMapLayer? layer = ResolveWaypointLayer();
-        if (layer == null) return;
-
         if (packet.Remove)
         {
-            RemoveWaypoint(layer, packet.WaypointKey);
+            RemoveWaypoint(packet.WaypointKey);
             return;
         }
 
@@ -215,8 +202,10 @@ public sealed class ProjectileTrackerClient
             return;
         }
 
+        WaypointMapLayer? layer = ResolveWaypointLayer();
+        if (layer == null) return;
         EnsureCustomArrowIconRegistered(layer);
-        RemoveWaypoint(layer, packet.WaypointKey);
+        RemoveWaypoint(packet.WaypointKey);
 
         var waypoint = new Waypoint
         {
@@ -224,7 +213,7 @@ public sealed class ProjectileTrackerClient
             Position = new Vec3d(packet.X, packet.Y, packet.Z),
             Title = ProjectileWaypointFormatter.FormatTitle(packet.Title),
             Text = SeraphQoLLang.Get("waypoint-projectile-desc"),
-            Color = ColorUtil.ColorFromRgba(235, 185, 110, 255),
+            Color = ArrowColor,
             Icon = CustomArrowIconCode,
             ShowInWorld = true,
             Temporary = true,
@@ -232,8 +221,9 @@ public sealed class ProjectileTrackerClient
         };
 
         long nowMs = _capi.World?.ElapsedMilliseconds ?? 0;
-        _activeWaypoints[packet.WaypointKey] = new ActiveClientWaypoint(waypoint, nowMs);
-        AddComponentToLayer(layer, waypoint);
+        var marker = new ProjectileMapMarker(waypoint, nowMs);
+        _activeWaypoints[packet.WaypointKey] = marker;
+        marker.Attach(layer, _capi);
     }
 
     public void SyncWithLayer(WaypointMapLayer layer)
@@ -241,25 +231,9 @@ public sealed class ProjectileTrackerClient
         if (_activeWaypoints.Count == 0) return;
 
         EnsureCustomArrowIconRegistered(layer);
-        if (WayPointComponentsField?.GetValue(layer) is not System.Collections.IList components) return;
-
-        foreach (ActiveClientWaypoint active in _activeWaypoints.Values)
+        foreach (ProjectileMapMarker marker in _activeWaypoints.Values)
         {
-            bool exists = false;
-            for (int i = 0; i < components.Count; i++)
-            {
-                if (components[i] is WaypointMapComponent comp
-                    && ReferenceEquals(ComponentWaypointField?.GetValue(comp), active.Waypoint))
-                {
-                    exists = true;
-                    break;
-                }
-            }
-
-            if (!exists)
-            {
-                components.Add(new WaypointMapComponent(-1, active.Waypoint, layer, _capi));
-            }
+            marker.Attach(layer, _capi);
         }
     }
 
@@ -273,32 +247,17 @@ public sealed class ProjectileTrackerClient
         long nowMs = _capi.World.ElapsedMilliseconds;
         long timeoutMs = timeoutSec * 1000L;
 
-        WaypointMapLayer? layer = null;
-        foreach ((string key, ActiveClientWaypoint entry) in _activeWaypoints.ToArray())
+        foreach ((string key, ProjectileMapMarker marker) in _activeWaypoints)
         {
-            if (nowMs - entry.CreatedAtMs < timeoutMs) continue;
-            layer ??= ResolveWaypointLayer();
-            if (layer != null)
-            {
-                RemoveWaypoint(layer, key);
-            }
-            else
-            {
-                _activeWaypoints.Remove(key);
-            }
+            if (nowMs - marker.CreatedAtMs >= timeoutMs) _expired.Add(key);
         }
+        foreach (string key in _expired) RemoveWaypoint(key);
+        _expired.Clear();
     }
 
     public void ClearAll()
     {
-        WaypointMapLayer? layer = ResolveWaypointLayer();
-        if (layer != null)
-        {
-            foreach (string key in _activeWaypoints.Keys.ToArray())
-            {
-                RemoveWaypoint(layer, key);
-            }
-        }
+        foreach (ProjectileMapMarker marker in _activeWaypoints.Values) marker.Detach();
         _activeWaypoints.Clear();
     }
 
@@ -309,8 +268,7 @@ public sealed class ProjectileTrackerClient
             layer.WaypointIcons[CustomArrowIconCode] = CreateArrowIconTexture;
         }
 
-        if (TexturesByIconField?.GetValue(layer) is Dictionary<string, LoadedTexture> texDict
-            && !texDict.ContainsKey(CustomArrowIconCode))
+        if (layer.texturesByIcon is { } texDict && !texDict.ContainsKey(CustomArrowIconCode))
         {
             texDict[CustomArrowIconCode] = CreateArrowIconTexture();
         }
@@ -319,7 +277,7 @@ public sealed class ProjectileTrackerClient
     private LoadedTexture CreateArrowIconTexture()
     {
         var tex = new LoadedTexture(_capi);
-        int size = Math.Max(24, (int)GuiElement.scaled(28.0));
+        int size = Math.Max(MinimumIconSize, (int)GuiElement.scaled(ArrowIconSize));
         SvgTextureHelper.LoadOrReplace(
             _capi,
             new AssetLocation(SeraphQoLLang.Domain, "textures/icons/waypoint-arrow.svg"),
@@ -329,42 +287,14 @@ public sealed class ProjectileTrackerClient
         return tex;
     }
 
-    private void AddComponentToLayer(WaypointMapLayer layer, Waypoint waypoint)
-    {
-        if (WayPointComponentsField?.GetValue(layer) is System.Collections.IList components)
-        {
-            components.Add(new WaypointMapComponent(-1, waypoint, layer, _capi));
-        }
-    }
-
     private WaypointMapLayer? ResolveWaypointLayer()
     {
         WorldMapManager? mapManager = _capi.ModLoader.GetModSystem<WorldMapManager>();
         return mapManager?.MapLayers.OfType<WaypointMapLayer>().FirstOrDefault();
     }
 
-    private void RemoveWaypoint(WaypointMapLayer layer, string key)
+    private void RemoveWaypoint(string key)
     {
-        if (!_activeWaypoints.Remove(key, out ActiveClientWaypoint? target)) return;
-
-        RemoveMatchingFromList(WayPointComponentsField?.GetValue(layer) as System.Collections.IList, target.Waypoint, disposeRemoved: true);
-        RemoveMatchingFromList(TmpWaypointsField?.GetValue(layer) as System.Collections.IList, target.Waypoint, disposeRemoved: false);
-    }
-
-    private static void RemoveMatchingFromList(System.Collections.IList? list, Waypoint target, bool disposeRemoved)
-    {
-        if (list == null) return;
-        for (int i = list.Count - 1; i >= 0; i--)
-        {
-            if (list[i] is WaypointMapComponent comp
-                && ReferenceEquals(ComponentWaypointField?.GetValue(comp), target))
-            {
-                if (disposeRemoved)
-                {
-                    comp.Dispose();
-                }
-                list.RemoveAt(i);
-            }
-        }
+        if (_activeWaypoints.Remove(key, out ProjectileMapMarker? marker)) marker.Detach();
     }
 }

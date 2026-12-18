@@ -30,8 +30,7 @@ public static class BloomeryVanillaPatches
 
     private static InventoryPolicy? GetPolicy()
     {
-        SeraphQoLModSystem? mod = SeraphQoLCommonPatches.ServerInstance ?? SeraphQoLCommonPatches.ClientInstance;
-        return mod?.SharedState.Policy.Inventory;
+        return (PatchBindings.Server?.SharedState ?? PatchBindings.Client?.SharedState)?.Policy.Inventory;
     }
 
     private static bool CalculatorEnabled => GetPolicy() is { BloomeryCalculatorEnabled: true };
@@ -458,7 +457,7 @@ public static class BloomeryVanillaPatches
 
     [HarmonyPostfix]
     [HarmonyPatch(typeof(BlockEntityBloomery), nameof(BlockEntityBloomery.OnBlockBroken))]
-    public static void PostfixOnBlockBroken(BlockEntityBloomery __instance, IPlayer byPlayer)
+    public static void PostfixOnBlockBroken(BlockEntityBloomery __instance)
     {
         if (!MixedFuelActive || !__instance.IsBurning) return;
 
@@ -472,7 +471,7 @@ public static class BloomeryVanillaPatches
 
     [HarmonyPostfix]
     [HarmonyPatch(typeof(BlockEntityBloomery), nameof(BlockEntityBloomery.GetBlockInfo))]
-    public static void PostfixGetBlockInfo(BlockEntityBloomery __instance, IPlayer forPlayer, StringBuilder dsc)
+    public static void PostfixGetBlockInfo(BlockEntityBloomery __instance, StringBuilder dsc)
     {
         if (!CalculatorEnabled || dsc == null) return;
 

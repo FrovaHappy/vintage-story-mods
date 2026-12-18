@@ -29,8 +29,8 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
     private GuiDialog? _autoInventoryDialog;
     private long _liveTickListenerId;
 
-    public GuiDialogBloomeryCalculator(ICoreClientAPI capi, BloomeryService service)
-        : base(capi)
+    public GuiDialogBloomeryCalculator(ICoreClientAPI capi, BloomeryService service, SystemUITheme theme)
+        : base(capi, theme)
     {
         _service = service;
         _resultPreview = new InventoryGeneric(1, "seraphqol-bloomery-preview", capi, null);
@@ -162,7 +162,7 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
 
         composer.AddDynamicText(
             string.Empty,
-            Theme.MutedFont().WithFontSize(11).WithOrientation(EnumTextOrientation.Center),
+            Theme.CaptionFont().WithOrientation(EnumTextOrientation.Center),
             ElementBounds.Fixed(startX, y, oreGridWidth, 16),
             "txtOreCapacity");
 
@@ -186,7 +186,7 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
 
         composer.AddDynamicText(
             string.Empty,
-            Theme.MutedFont().WithFontSize(11).WithOrientation(EnumTextOrientation.Center),
+            Theme.CaptionFont().WithOrientation(EnumTextOrientation.Center),
             ElementBounds.Fixed(startX, y, fuelGridWidth, 16),
             "txtFuelCapacity");
 
@@ -221,7 +221,7 @@ public sealed class GuiDialogBloomeryCalculator : UiDialogBase
 
         composer.AddStaticText(
             hint,
-            Theme.MutedFont().WithFontSize(11),
+            Theme.CaptionFont(),
             EnumTextOrientation.Center,
             ElementBounds.Fixed(0, y, width, 34),
             "txtBloomeryHint");

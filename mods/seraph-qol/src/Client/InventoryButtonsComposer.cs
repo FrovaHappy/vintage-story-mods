@@ -1,6 +1,6 @@
-using System.Reflection;
-using HarmonyLib;
 using SeraphQoL.Config;
+using SystemUI;
+using static SeraphQoL.Client.InventoryStyle;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -13,13 +13,6 @@ namespace SeraphQoL.Client;
 /// </summary>
 public sealed class InventoryButtonsComposer : IDisposable
 {
-    private const double ButtonSize = 16.0;
-    private const double Spacing = 24.0;
-    private const double TitleBarRightReserve = 80.0;
-
-    private static readonly FieldInfo? ComposerInteractiveElementsField =
-        AccessTools.Field(typeof(GuiComposer), "interactiveElements");
-
     private readonly ICoreClientAPI _capi;
     private readonly SeraphQoLModSystem _modSystem;
 
@@ -68,7 +61,7 @@ public sealed class InventoryButtonsComposer : IDisposable
             }
 
             AddToggleButton(composer, titleBar, addedButtons, "seraphqol-inv-favorite", "favorite",
-                ColorUtil.ColorFromRgba(84, 185, 222, 255),
+                FavoriteColor,
                 _modSystem.Favorites.IsFavoriteModeActive,
                 SeraphQoLLang.Get("tooltip-favorite-mode"),
                 cursorX, y,
@@ -87,7 +80,7 @@ public sealed class InventoryButtonsComposer : IDisposable
             cursorX -= Spacing;
 
             AddToggleButton(composer, titleBar, addedButtons, "seraphqol-inv-lock", "lock-slot",
-                ColorUtil.ColorFromRgba(224, 198, 111, 255),
+                LockColor,
                 _modSystem.LockedSlots.IsLockModeActive,
                 SeraphQoLLang.Get("tooltip-lock-slot-mode"),
                 cursorX, y,
@@ -108,7 +101,7 @@ public sealed class InventoryButtonsComposer : IDisposable
             if (!cfg.HideStackPerishablesButton)
             {
                 AddToggleButton(composer, titleBar, addedButtons, "seraphqol-inv-stack-perishables", "stack-perishables",
-                    ColorUtil.ColorFromRgba(125, 230, 130, 255),
+                    StackColor,
                     cfg.StackPerishables,
                     SeraphQoLLang.Get("tooltip-stack-perishables"),
                     cursorX, y,
@@ -194,8 +187,8 @@ public sealed class InventoryButtonsComposer : IDisposable
         if (!drawFavorite && !drawLocked) return;
         EnsureBadgeTextures();
 
-        double iconSize = GuiElement.scaled(11.0);
-        double pad = GuiElement.scaled(2.5);
+        double iconSize = GuiElement.scaled(BadgeSize);
+        double pad = GuiElement.scaled(BadgePadding);
         _capi.Render.GLDisableDepthTest();
 
         // Estrella (favorito): esquina superior derecha (top-right)
@@ -248,23 +241,14 @@ public sealed class InventoryButtonsComposer : IDisposable
 
     private (GuiElementDialogTitleBar? TitleBar, ElementBounds HostBounds, double StartX, double Y) ResolveHeaderLayout(GuiComposer composer)
     {
-        GuiElementDialogTitleBar? titleBar = FindTitleBar(composer);
+        GuiElementDialogTitleBar? titleBar = composer.FindInteractive<GuiElementDialogTitleBar>();
         ElementBounds hostBounds = titleBar?.Bounds ?? composer.Bounds;
         double scale = Math.Max(0.25, GuiElement.scaled(1.0));
         double hostWidth = hostBounds.InnerWidth / scale;
         double hostHeight = hostBounds.InnerHeight / scale;
-        double startX = Math.Max(48.0, hostWidth - TitleBarRightReserve);
-        double y = titleBar != null ? Math.Max(3.0, (hostHeight - ButtonSize) * 0.5) : 4.0;
+        double startX = Math.Max(TitleBarLeftReserve, hostWidth - TitleBarRightReserve);
+        double y = titleBar != null ? Math.Max(TitleBarInset, (hostHeight - ButtonSize) * 0.5) : HeaderFallbackInset;
         return (titleBar, hostBounds, startX, y);
-    }
-
-    private static GuiElementDialogTitleBar? FindTitleBar(GuiComposer composer)
-    {
-        if (ComposerInteractiveElementsField?.GetValue(composer) is Dictionary<string, GuiElement> elements)
-        {
-            return elements.Values.OfType<GuiElementDialogTitleBar>().FirstOrDefault();
-        }
-        return null;
     }
 
     private void AddIconButton(
@@ -283,7 +267,7 @@ public sealed class InventoryButtonsComposer : IDisposable
 
         ElementBounds bounds = ElementBounds.Fixed(x, y, ButtonSize, ButtonSize);
         var asset = new AssetLocation(SeraphQoLLang.Domain, $"textures/icons/{iconName}.svg");
-        var btn = new SvgIconButton(_capi, asset, tooltip, onClick, bounds, onWheel, ownerTitleBar);
+        var btn = new SvgIconButton(_capi, _modSystem.ClientTheme, asset, tooltip, onClick, bounds, onWheel, ownerTitleBar);
         composer.AddInteractiveElement(btn, key);
         addedButtons.Add(btn);
     }
@@ -305,7 +289,7 @@ public sealed class InventoryButtonsComposer : IDisposable
 
         ElementBounds bounds = ElementBounds.Fixed(x, y, ButtonSize, ButtonSize);
         var asset = new AssetLocation(SeraphQoLLang.Domain, $"textures/icons/{iconName}.svg");
-        var btn = new SvgIconToggleButton(_capi, asset, activeColor, initialState, tooltip, onToggle, bounds, ownerTitleBar);
+        var btn = new SvgIconToggleButton(_capi, _modSystem.ClientTheme, asset, activeColor, initialState, tooltip, onToggle, bounds, ownerTitleBar);
         composer.AddInteractiveElement(btn, key);
         addedButtons.Add(btn);
     }
@@ -315,7 +299,7 @@ public sealed class InventoryButtonsComposer : IDisposable
         if (_badgesLoaded) return;
         _badgesLoaded = true;
 
-        int size = Math.Max(8, (int)GuiElement.scaled(12.0));
+        int size = Math.Max(8, (int)GuiElement.scaled(BadgeTextureSize));
         SvgTextureHelper.LoadOrReplace(
             _capi,
             new AssetLocation(SeraphQoLLang.Domain, "textures/icons/favorite.svg"),
@@ -335,7 +319,7 @@ public sealed class InventoryButtonsComposer : IDisposable
 
     private void EnsureMatchingHighlightTexture()
     {
-        int texSize = Math.Max(24, (int)GuiElement.scaled(48.0));
+        int texSize = Math.Max(24, (int)GuiElement.scaled(SlotTextureSize));
         SvgTextureHelper.LoadOrReplace(
             _capi,
             new AssetLocation(SeraphQoLLang.Domain, "textures/icons/slot-selection.svg"),
@@ -351,11 +335,10 @@ public sealed class InventoryButtonsComposer : IDisposable
         ctx.Paint();
         ctx.Operator = Cairo.Operator.Over;
 
-        // Fallback procedural: Resaltado marron sutil (#9F6833) si el SVG no estuviese disponible
-        ctx.SetSourceRGBA(0.80, 0.58, 0.36, 0.20);
+        SelectionFill.Apply(ctx);
         ctx.Rectangle(2, 2, texSize - 4, texSize - 4);
         ctx.FillPreserve();
-        ctx.SetSourceRGBA(0.62, 0.41, 0.20, 0.98);
+        SelectionStroke.Apply(ctx);
         ctx.LineWidth = 3.2;
         ctx.Stroke();
 
@@ -377,12 +360,12 @@ public sealed class InventoryButtonsComposer : IDisposable
 
         // Lavado marron oscuro suave + franjas diagonales bronce apagado en paleta SeraphQoL
         ctx.Rectangle(inset, inset, texSize - (inset * 2.0), texSize - (inset * 2.0));
-        ctx.SetSourceRGBA(0.09, 0.07, 0.05, 0.28);
+        InactiveFill.Apply(ctx);
         ctx.FillPreserve();
 
         ctx.Save();
         ctx.Clip();
-        ctx.SetSourceRGBA(0.62, 0.50, 0.36, 0.34);
+        InactiveStripe.Apply(ctx);
         ctx.LineWidth = stripeWidth;
         for (double offset = -texSize; offset <= texSize; offset += stripePeriod)
         {
@@ -393,7 +376,7 @@ public sealed class InventoryButtonsComposer : IDisposable
         ctx.Restore();
 
         ctx.Rectangle(inset, inset, texSize - (inset * 2.0), texSize - (inset * 2.0));
-        ctx.SetSourceRGBA(0.62, 0.50, 0.36, 0.42);
+        InactiveStroke.Apply(ctx);
         ctx.LineWidth = 2.0;
         ctx.Stroke();
 

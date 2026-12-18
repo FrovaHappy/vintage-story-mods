@@ -13,6 +13,7 @@
 - **Tags sugeridos:** `Traders`, `Economy`, `QoL`, `UI`, `Settings`
 - **Dependencias obligatorias:** `game` (`1.22.0`), `survival` (`1.22.0`)
 - **Idiomas soportados:** `en`, `es-es`, `es-419`, `ru`
+- **Interfaz y diagnóstico:** controles vanilla integrados, sin mod de interfaz adicional. `EnableDebugLogging` en los ajustes del servidor activa los diagnósticos de comercio en el log, sin eco al chat. Para desarrollo, `VSMODS_DEV_MODE=1` al arrancar.
 - **Canales de configuración:** `ModConfig/tradersoverhaul.json` (cliente), `ModConfig/tradersoverhaul-server.json` (reglas de servidor incluyendo `ItemValueOverrides`, `SaturationGroups`, `SaturationCaps` y multiplicadores de compra/venta), overrides de partida en `SaveGame.StoreData` y ajustes locales aislados por servidor/mundo en multijugador mediante el diálogo de settings compartido (`Ctrl+Alt+O`); el directorio se abre con `K` o el botón de la ventana de comercio
 
 ## Short Description (ModDB Tagline, EN, ≤150 chars)

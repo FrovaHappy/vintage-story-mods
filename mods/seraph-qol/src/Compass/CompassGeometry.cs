@@ -9,11 +9,15 @@ public static class CompassGeometry
     public const double LabelOffset = 22.0;
     public const double WaypointOffset = 22.0;
     public const double DistanceOffset = 42.0;
+    private const double BlockInfoClearance = 56.0;
     public const double HorizontalInset = 10.0;
     public const double MinimumStripWidth = 120.0;
 
     public static double NormalizeScale(double scale) =>
         double.IsNaN(scale) || scale <= 0.0 ? 1.0 : scale;
+
+    public static double ComputeBlockInfoMargin(int verticalOffset, double scale) =>
+        ComputeLineY(verticalOffset, scale) + BlockInfoClearance * NormalizeScale(scale);
 
     /// <summary>
     /// Vertical center of the strip line. The offset compensation keeps the label at the same

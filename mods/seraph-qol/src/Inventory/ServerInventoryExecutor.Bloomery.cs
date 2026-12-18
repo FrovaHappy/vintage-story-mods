@@ -97,7 +97,7 @@ public sealed partial class ServerInventoryExecutor
             menu.Configure(policy.BloomeryCapacityMultiplier, policy.BloomeryMixedFuelEnabled, readOnly);
             if (readOnly)
             {
-                CopyBloomeryContentsToMenu(bloomery, inventory, menu, policy.BloomeryMixedFuelEnabled);
+                CopyBloomeryContentsToMenu(inventory, menu, policy.BloomeryMixedFuelEnabled);
             }
             else
             {
@@ -115,7 +115,7 @@ public sealed partial class ServerInventoryExecutor
         return result;
     }
 
-    public void HandleBloomeryClose(IServerPlayer player, BloomeryClosePacket packet, InventoryPolicy policy)
+    public void HandleBloomeryClose(IServerPlayer player, BloomeryClosePacket packet)
     {
         if (packet.Pos == null) return;
 
@@ -328,7 +328,6 @@ public sealed partial class ServerInventoryExecutor
     /// Copia el contenido del bloque a la sesión de solo lectura sin vaciar el bloque.
     /// </summary>
     private static void CopyBloomeryContentsToMenu(
-        BlockEntityBloomery bloomery,
         InventoryGeneric inventory,
         BloomeryMenuInventory menu,
         bool mixedFuelEnabled)

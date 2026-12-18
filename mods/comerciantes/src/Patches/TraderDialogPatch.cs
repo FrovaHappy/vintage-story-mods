@@ -12,18 +12,17 @@ namespace Comerciantes;
 [HarmonyPatch]
 public static class TraderDialogPatch
 {
-    public static ComerciantesModSystem? ClientInstance { get; set; }
-
     [HarmonyPrefix]
     [HarmonyPatch(typeof(EntityTradingHumanoid), "TryOpenTradeDialog")]
-    public static bool PrefixTryOpenTradeDialog(EntityTradingHumanoid __instance, EntityAgent forEntity)
+    public static bool PrefixTryOpenTradeDialog(EntityTradingHumanoid __instance)
     {
         if (__instance.Api.Side == EnumAppSide.Client)
         {
-            if (ClientInstance?.CanUseCustomTraderDialog == true)
+            var client = __instance.Api.ModLoader.GetModSystem<ComerciantesModSystem>();
+            if (client?.CanUseCustomTraderDialog == true)
             {
                 TraderEntityInterop.ClearInteractingPlayer(__instance, null);
-                ClientInstance.RequestOpenTrader(__instance.EntityId);
+                client.RequestOpenTrader(__instance.EntityId);
                 return false;
             }
 
@@ -40,6 +39,7 @@ public static class TraderDialogPatch
     [HarmonyPatch(typeof(CollectibleObject), nameof(CollectibleObject.GetHeldItemInfo))]
     public static void PostfixGetHeldItemInfo(ItemSlot inSlot, StringBuilder dsc, IWorldAccessor world)
     {
-        ClientInstance?.AppendInventoryValuationTooltip(inSlot, dsc, world);
+        if (world.Side != EnumAppSide.Client) return;
+        world.Api.ModLoader.GetModSystem<ComerciantesModSystem>()?.AppendInventoryValuationTooltip(inSlot, dsc, world);
     }
 }

@@ -1,5 +1,3 @@
-using System.Reflection;
-using HarmonyLib;
 using Modules.Utils;
 using Modules.Utils.Compatibility;
 using Modules.Setting;
@@ -40,16 +38,15 @@ namespace SeraphQoL;
 /// ModSystem principal de Seraph QoL. Orquesta ciclo de vida, configuracion dual (.json / modulo compartido de settings),
 /// Fauna QoL, red ProtoBuf e interfaz de inventario.
 /// </summary>
-public sealed class SeraphQoLModSystem : ModSystem
+public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPatchHooks
 {
     public const string ChannelName = "seraphqol";
-    private const string HarmonyId = "seraphmods.seraphqol";
     private const string ClientConfigFile = "seraphqol.json";
     private const string ServerConfigFile = "seraphqol-server.json";
 
-    private Harmony? _harmony;
-    private string? _harmonyId;
     private bool _isClient;
+    internal ModDebug Diagnostics { get; private set; } = null!;
+    internal SystemUI.SystemUITheme ClientTheme { get; private set; } = null!;
     private ICoreServerAPI? _sapi;
     private ICoreClientAPI? _capi;
     private IServerNetworkChannel? _serverChannel;
@@ -131,6 +128,9 @@ public sealed class SeraphQoLModSystem : ModSystem
     public override void Start(ICoreAPI api)
     {
         _isClient = api.Side == EnumAppSide.Client;
+        Diagnostics = ModDebug.Create(api.Logger, "SeraphQoL",
+            () => _isClient ? ClientConfig.EnableDebugLogging : ServerConfig.EnableServerDebugLogging,
+            "SERAPHQOL_DEV_MODE");
         LegacyModGuard.WarnIfLegacySeraphUiInstalled(api, "SeraphQoL");
         _settingsSystem = api.ModLoader.GetModSystem<SeraphQoLSettingsSystem>()?.Runtime;
         _settingsSystem?.RegisterProvider(new SeraphQoLSettingsProvider());
@@ -143,11 +143,6 @@ public sealed class SeraphQoLModSystem : ModSystem
             ClientConfig.Normalize();
             _clientPipeline = new PolicyApplyPipeline([_stackSizeService, _backpackService]);
             _policyStore = new PolicyStore(_sharedState);
-            UpdateCompassLayout();
-            SeraphQoLClientPatches.ClientInstance = this;
-            SeraphQoLHandbookPatches.ClientInstance = this;
-            SeraphQoLCommonPatches.ClientInstance = this;
-            SeraphQoLResourceParticlePatches.ClientInstance = this;
         }
         else
         {
@@ -156,7 +151,6 @@ public sealed class SeraphQoLModSystem : ModSystem
             ServerConfig.Normalize();
             _serverPipeline = new PolicyApplyPipeline([_faunaService, _stackSizeService, _backpackService]);
             _lootProfileService = new LootProfileService();
-            SeraphQoLCommonPatches.ServerInstance = this;
         }
 
         if (_isClient)
@@ -177,28 +171,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             _sharedState.Publish(BuildServerPolicy());
         }
 
-        string sideId = _isClient ? $"{HarmonyId}.client" : $"{HarmonyId}.server";
-        if (!Harmony.HasAnyPatches(sideId))
-        {
-            _harmonyId = sideId;
-            _harmony = new Harmony(sideId);
-            if (!Harmony.HasAnyPatches($"{HarmonyId}.server"))
-            {
-                _harmony.CreateClassProcessor(typeof(SeraphQoLCommonPatches)).Patch();
-                _harmony.CreateClassProcessor(typeof(BloomeryVanillaPatches)).Patch();
-            }
-            if (_isClient)
-            {
-                _harmony.CreateClassProcessor(typeof(SeraphQoLClientPatches)).Patch();
-                _harmony.CreateClassProcessor(typeof(SeraphQoLHandbookPatches)).Patch();
-                _harmony.CreateClassProcessor(typeof(SeraphQoLItemActivityPatches)).Patch();
-                _harmony.CreateClassProcessor(typeof(SeraphQoLResourceParticlePatches)).Patch();
-                if (ShouldPatchCompassBlockInfoHud(api))
-                {
-                    _harmony.CreateClassProcessor(typeof(SeraphQoLCompassPatches)).Patch();
-                }
-            }
-        }
+        PatchBindings.Bind(api, this);
     }
 
     public override void AssetsFinalize(ICoreAPI api)
@@ -211,7 +184,10 @@ public sealed class SeraphQoLModSystem : ModSystem
         else if (api is ICoreClientAPI capi)
         {
             _resourceParticlesService?.ApplyConfiguredParticles();
-            _clientPipeline?.Apply(capi, _sharedState.Policy, PolicyOwnershipResolver.Resolve(capi));
+            if (_clientPipeline?.Apply(capi, _sharedState.Policy, PolicyOwnershipResolver.Resolve(capi)) == false)
+            {
+                Diagnostics.Log("Policy", "shared assets managed by the integrated server");
+            }
         }
     }
 
@@ -276,6 +252,7 @@ public sealed class SeraphQoLModSystem : ModSystem
     public override void StartClientSide(ICoreClientAPI api)
     {
         _capi = api;
+        ClientTheme = new();
         EnsureSettingsSystem();
         _buttonsComposer = new InventoryButtonsComposer(api, this);
         _radialToolModeDialog = new GuiDialogRadialToolMode(api, this);
@@ -286,7 +263,7 @@ public sealed class SeraphQoLModSystem : ModSystem
         _alloyDepositService = new AlloyDepositService(api, this);
         _alloyCalculatorDialog = new GuiDialogAlloyCalculator(api, this, _alloyDepositService);
         _bloomeryService = new BloomeryService(api, this);
-        _bloomeryDialog = new GuiDialogBloomeryCalculator(api, _bloomeryService);
+        _bloomeryDialog = new GuiDialogBloomeryCalculator(api, _bloomeryService, ClientTheme);
         _radialQuickSwapDialog = new GuiDialogRadialQuickSwap(api, this);
         _resourceParticlesService = new ResourceParticlesService(api, this);
         _handbookRecipeService = new HandbookRecipeService(api, this);
@@ -300,34 +277,20 @@ public sealed class SeraphQoLModSystem : ModSystem
         _itemEventLedger = new ItemEventLedger(ClientConfig.ItemActivityHistoryCapacity);
         _possessionTracker = new PossessionTracker();
         _itemTracking = new ItemTrackingSystem(_itemEventLedger, _possessionTracker);
-        _itemTrackingMonitor = new ItemTrackingMonitor(api, ClientConfig, _itemTracking);
+        _itemTrackingMonitor = new ItemTrackingMonitor(api, ClientConfig, _itemTracking, Diagnostics);
         _itemTracking.NotificationNameResolver = _itemTrackingMonitor.ResolveDisplayName;
-        _itemActivityOverlay = new ItemActivityOverlayRenderer(api, ClientConfig, _itemTracking);
+        _itemActivityOverlay = new ItemActivityOverlayRenderer(api, ClientConfig, _itemTracking, ClientTheme);
         api.Event.RegisterRenderer(_itemActivityOverlay, EnumRenderStage.Ortho, "seraphqol-item-activity-overlay");
         var historyProjection = new ItemHistoryProjection(
             _itemEventLedger, _possessionTracker, _itemTrackingMonitor.ResolveDisplayName);
         _itemActivityHistoryDialog = new GuiDialogItemActivityHistory(
-            api, ClientConfig, _itemTracking, historyProjection, () => _itemTrackingMonitor!.CurrentTotals());
+            api, ClientConfig, _itemTracking, historyProjection, () => _itemTrackingMonitor!.CurrentTotals(), Diagnostics, ClientTheme);
 
         _beehiveAlertRenderer = new BeehiveAlertRenderer(api, this);
         api.Event.RegisterRenderer(_beehiveAlertRenderer, EnumRenderStage.Ortho, "seraphqol-beehive-alert");
 
         _compassRenderer = new CompassHudRenderer(api, this);
         api.Event.RegisterRenderer(_compassRenderer, EnumRenderStage.Ortho, "seraphqol-compass");
-
-        bool devMode = string.Equals(
-            Environment.GetEnvironmentVariable("SERAPHQOL_DEV_MODE"),
-            "1",
-            StringComparison.Ordinal);
-        ModDebug.InitializeClient(
-            api,
-            "SeraphQoL",
-            ClientConfig.EnableDebugLogging || devMode,
-            echoToChat: !devMode);
-        if (devMode)
-        {
-            api.Logger.Notification("[SeraphQoL:Dev] Development diagnostics enabled; debug output is written to the client log, not chat.");
-        }
 
         _clientChannel = _networkGateway.RegisterClient(api)
             .SetMessageHandler<ServerPolicySyncPacket>(OnClientServerPolicySync)
@@ -963,7 +926,7 @@ public sealed class SeraphQoLModSystem : ModSystem
     private void OnServerBloomeryClose(IServerPlayer player, BloomeryClosePacket packet)
     {
         if (_inventoryExecutor == null) return;
-        _inventoryExecutor.HandleBloomeryClose(player, packet, _sharedState.Policy.Inventory);
+        _inventoryExecutor.HandleBloomeryClose(player, packet);
     }
 
     private void OnServerBloomeryExtinguish(IServerPlayer player, BloomeryExtinguishPacket packet)
@@ -1135,7 +1098,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             _serverChannel?.SendPacket(packet, player);
             if (attempt.Looted.Count > 0)
             {
-                ModDebug.Log("AutoLoot", $"Looted {attempt.Looted.Count} stacks for {player.PlayerName}.", echoToChat: false);
+                if (Diagnostics.Enabled) Diagnostics.Log("AutoLoot", "stacks={0} player={1}", attempt.Looted.Count, player.PlayerName);
             }
         }
         catch (Exception ex)
@@ -1270,7 +1233,7 @@ public sealed class SeraphQoLModSystem : ModSystem
             {
                 _itemTrackingMonitor?.Initialize();
             }
-            ModDebug.Log("ItemActivity", "Master switch enabled: monitoring resumed.", echoToChat: false);
+            Diagnostics.Log("ItemActivity", "Master switch enabled: monitoring resumed.");
         }
         else
         {
@@ -1279,40 +1242,8 @@ public sealed class SeraphQoLModSystem : ModSystem
             _itemActivityOverlay?.Reset();
             _itemActivityHistoryDialog?.Reset();
             _itemActivityHistoryDialog?.TryClose();
-            ModDebug.Log("ItemActivity", "Master switch disabled: activity monitoring stopped.", echoToChat: false);
+            Diagnostics.Log("ItemActivity", "Master switch disabled: activity monitoring stopped.");
         }
-    }
-
-    private void UpdateCompassLayout()
-    {
-        double scale = CompassGeometry.NormalizeScale(ClientConfig.CompassScale);
-        SeraphQoLCompassPatches.CompassBlockInfoTopMargin = ClientConfig.EnableCompass
-            ? CompassGeometry.ComputeLineY(ClientConfig.CompassVerticalOffset, scale) + (56.0 * scale)
-            : 10.0;
-    }
-
-    private static bool ShouldPatchCompassBlockInfoHud(ICoreAPI api)
-    {
-        MethodInfo? target = AccessTools.Method(typeof(HudElementBlockAndEntityInfo), "ComposeBlockInfoHud");
-        if (target == null)
-        {
-            api.Logger.Warning("[SeraphQoL] Compass HUD: ComposeBlockInfoHud not found; the block info HUD will keep its vanilla position.");
-            return false;
-        }
-
-        HarmonyLib.Patches? patchInfo = Harmony.GetPatchInfo(target);
-        if (patchInfo != null && patchInfo.Transpilers.Count > 0)
-        {
-            api.Logger.Warning("[SeraphQoL] Compass HUD: another mod already transpiles ComposeBlockInfoHud; the block info HUD will not be offset.");
-            return false;
-        }
-
-        if (api.ModLoader.IsModEnabled("minimalcompass"))
-        {
-            api.Logger.Warning("[SeraphQoL] Compass HUD: MinimalCompass is loaded; both compass strips may overlap.");
-        }
-
-        return true;
     }
 
     private void RefreshResourceParticles()
@@ -1363,9 +1294,6 @@ public sealed class SeraphQoLModSystem : ModSystem
         SettingConfigMapper.Apply(json, schema, server, SettingAuthority.Server);
         server.Normalize();
 
-        bool clientChanged = !JToken.DeepEquals(
-            SettingConfigMapper.Write(new JObject(), schema, ClientConfig, SettingAuthority.Client),
-            SettingConfigMapper.Write(new JObject(), schema, client, SettingAuthority.Client));
         bool serverChanged = !JToken.DeepEquals(
             SettingConfigMapper.Write(new JObject(), schema, ServerConfig, SettingAuthority.Server),
             SettingConfigMapper.Write(new JObject(), schema, server, SettingAuthority.Server));
@@ -1373,24 +1301,12 @@ public sealed class SeraphQoLModSystem : ModSystem
         ClientConfig = client;
         ServerConfig = server;
 
-        if (_capi != null)
-        {
-            if (_isClient)
-            {
-                ModDebug.Enabled = IsClientDebugEnabled(ClientConfig);
-            }
-            UpdateCompassLayout();
-            MarkClientConfigUiDirty();
-        }
+        if (_capi != null) MarkClientConfigUiDirty();
         if (serverChanged || _sapi == null && _capi != null)
         {
             SharedPolicy policy = BuildServerPolicy();
             if (_sapi != null) OnServerPolicyChanged(policy);
             else _sharedState.Publish(policy);
-        }
-        else if (clientChanged && _capi != null)
-        {
-            MarkClientConfigUiDirty();
         }
     }
 
@@ -1418,10 +1334,6 @@ public sealed class SeraphQoLModSystem : ModSystem
 
         if (_capi != null && _isClient)
         {
-            if (oldClient.EnableDebugLogging != nextClient.EnableDebugLogging)
-            {
-                ModDebug.Enabled = IsClientDebugEnabled(nextClient);
-            }
             if (oldClient.AlloySearchNearbyContainers != nextClient.AlloySearchNearbyContainers
                 || oldClient.AlloySearchRadius != nextClient.AlloySearchRadius)
             {
@@ -1430,12 +1342,6 @@ public sealed class SeraphQoLModSystem : ModSystem
             if (oldClient.ItemActivityNotifierEnabled != nextClient.ItemActivityNotifierEnabled)
             {
                 ApplyItemActivityMasterSwitch(nextClient.ItemActivityNotifierEnabled);
-            }
-            if (oldClient.EnableCompass != nextClient.EnableCompass
-                || oldClient.CompassVerticalOffset != nextClient.CompassVerticalOffset
-                || oldClient.CompassScale != nextClient.CompassScale)
-            {
-                UpdateCompassLayout();
             }
             if (clientChanged) MarkClientConfigUiDirty();
         }
@@ -1446,15 +1352,6 @@ public sealed class SeraphQoLModSystem : ModSystem
             if (_sapi != null) OnServerPolicyChanged(policy);
             else if (_capi != null) _sharedState.Publish(policy);
         }
-    }
-
-    private static bool IsClientDebugEnabled(SeraphQoLClientConfig config)
-    {
-        bool devMode = string.Equals(
-            Environment.GetEnvironmentVariable("SERAPHQOL_DEV_MODE"),
-            "1",
-            StringComparison.Ordinal);
-        return config.EnableDebugLogging || devMode;
     }
 
     private void RefreshSortButtonTooltips()
@@ -1487,6 +1384,7 @@ public sealed class SeraphQoLModSystem : ModSystem
 
     public override void Dispose()
     {
+        PatchBindings.Unbind(this);
         if (_onSettingsCommitted != null)
         {
             SettingsEvents.Committed -= _onSettingsCommitted;
@@ -1519,7 +1417,6 @@ public sealed class SeraphQoLModSystem : ModSystem
             _capi?.Event?.UnregisterRenderer(_compassRenderer, EnumRenderStage.Ortho);
             _compassRenderer.Dispose();
         }
-        SeraphQoLCompassPatches.CompassBlockInfoTopMargin = 10.0;
         _lootProfileService?.Revert();
         _buttonsComposer?.Dispose();
         _handbookRecipeService?.Dispose();
@@ -1530,22 +1427,6 @@ public sealed class SeraphQoLModSystem : ModSystem
             _itemActivityOverlay.Dispose();
         }
         _itemActivityHistoryDialog?.Dispose();
-        ModDebug.Reset();
-        _harmony?.UnpatchAll(_harmonyId);
-        if (_isClient)
-        {
-            SeraphQoLClientPatches.ClientInstance = null;
-            SeraphQoLHandbookPatches.ClientInstance = null;
-            SeraphQoLResourceParticlePatches.ClientInstance = null;
-            if (ReferenceEquals(SeraphQoLCommonPatches.ClientInstance, this))
-            {
-                SeraphQoLCommonPatches.ClientInstance = null;
-            }
-        }
-        else if (ReferenceEquals(SeraphQoLCommonPatches.ServerInstance, this))
-        {
-            SeraphQoLCommonPatches.ServerInstance = null;
-        }
         base.Dispose();
     }
 }

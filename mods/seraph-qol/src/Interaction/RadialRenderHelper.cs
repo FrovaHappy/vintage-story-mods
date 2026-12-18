@@ -9,12 +9,14 @@ namespace SeraphQoL.Interaction;
 public sealed class RadialRenderHelper : IDisposable
 {
     private readonly ICoreClientAPI _capi;
+    private readonly SystemUI.SystemUITheme _theme;
     private readonly Dictionary<string, LoadedTexture> _labelCache = new(StringComparer.Ordinal);
     private LoadedTexture _ringTexture;
 
-    public RadialRenderHelper(ICoreClientAPI capi)
+    public RadialRenderHelper(ICoreClientAPI capi, SystemUI.SystemUITheme theme)
     {
         _capi = capi;
+        _theme = theme;
         _ringTexture = new LoadedTexture(capi);
     }
 
@@ -47,19 +49,19 @@ public sealed class RadialRenderHelper : IDisposable
         // 1. Dark recessed backing disc + outer bronze bezel ring (Vintage Story frame aesthetic)
         ctx.NewPath();
         ctx.Arc(cx, cy, frameOuterR, 0, Math.PI * 2);
-        ctx.SetSourceRGBA(0.10, 0.075, 0.055, 0.90);
+        RadialStyle.Ring.Apply(ctx);
         ctx.Fill();
 
         // Outer beveled rim: dark outer shadow + warm bronze highlight
         ctx.NewPath();
         ctx.Arc(cx, cy, frameOuterR, 0, Math.PI * 2);
-        ctx.SetSourceRGBA(0.07, 0.05, 0.04, 0.95);
+        RadialStyle.Rim.Apply(ctx);
         ctx.LineWidth = 2.4;
         ctx.Stroke();
 
         ctx.NewPath();
         ctx.Arc(cx, cy, frameOuterR - 2.0, 0, Math.PI * 2);
-        ctx.SetSourceRGBA(0.62, 0.50, 0.36, 0.92);
+        RadialStyle.Trim.Apply(ctx);
         ctx.LineWidth = 1.8;
         ctx.Stroke();
 
@@ -94,44 +96,13 @@ public sealed class RadialRenderHelper : IDisposable
                 TraceGappedWedge(ctx, cx, cy, wedgeOuterR, wedgeInnerR, sOuter, eOuter, sInner, eInner);
             }
 
-            if (!sector.IsEnabled)
-            {
-                ctx.SetSourceRGBA(0.13, 0.10, 0.08, 0.78);
-            }
-            else if (hovered)
-            {
-                ctx.SetSourceRGBA(0.44, 0.32, 0.21, 0.96);
-            }
-            else if (sector.IsSelected)
-            {
-                ctx.SetSourceRGBA(0.31, 0.23, 0.16, 0.94);
-            }
-            else
-            {
-                ctx.SetSourceRGBA(0.19, 0.15, 0.11, 0.92);
-            }
+            var style = !sector.IsEnabled ? RadialStyle.Disabled
+                : hovered ? RadialStyle.Hover
+                : sector.IsSelected ? RadialStyle.Selected : RadialStyle.Default;
+            style.Fill.Apply(ctx);
             ctx.FillPreserve();
-
-            if (!sector.IsEnabled)
-            {
-                ctx.SetSourceRGBA(0.40, 0.33, 0.25, 0.65);
-                ctx.LineWidth = 1.6;
-            }
-            else if (hovered)
-            {
-                ctx.SetSourceRGBA(0.95, 0.83, 0.60, 1.0);
-                ctx.LineWidth = 2.6;
-            }
-            else if (sector.IsSelected)
-            {
-                ctx.SetSourceRGBA(0.84, 0.69, 0.48, 0.98);
-                ctx.LineWidth = 2.2;
-            }
-            else
-            {
-                ctx.SetSourceRGBA(0.65, 0.53, 0.38, 0.92);
-                ctx.LineWidth = 1.8;
-            }
+            style.Stroke.Apply(ctx);
+            ctx.LineWidth = style.Width;
             ctx.Stroke();
 
             // Subtle inner dark bevel edge inside each wedge for carved depth
@@ -149,7 +120,7 @@ public sealed class RadialRenderHelper : IDisposable
                         ctx, cx, cy, insetOuterR, insetInnerR,
                         sector.StartAngleRad + oD, sector.EndAngleRad - oD,
                         sector.StartAngleRad + iD, sector.EndAngleRad - iD);
-                    ctx.SetSourceRGBA(hovered ? 0.98 : 0.08, hovered ? 0.88 : 0.06, hovered ? 0.66 : 0.05, hovered ? 0.28 : 0.55);
+                    (hovered ? RadialStyle.Glint : RadialStyle.Shade).Apply(ctx);
                     ctx.LineWidth = 1.0;
                     ctx.Stroke();
                 }
@@ -159,15 +130,15 @@ public sealed class RadialRenderHelper : IDisposable
         // 3. Clean espresso center hub framed by a warm bronze inner ring
         ctx.NewPath();
         ctx.Arc(cx, cy, frameInnerR, 0, Math.PI * 2);
-        ctx.SetSourceRGBA(0.14, 0.105, 0.08, 0.92);
+        RadialStyle.Center.Apply(ctx);
         ctx.FillPreserve();
-        ctx.SetSourceRGBA(0.62, 0.50, 0.36, 0.92);
+        RadialStyle.Trim.Apply(ctx);
         ctx.LineWidth = 1.8;
         ctx.Stroke();
 
         ctx.NewPath();
         ctx.Arc(cx, cy, Math.Max(6.0, frameInnerR - 2.2), 0, Math.PI * 2);
-        ctx.SetSourceRGBA(0.08, 0.06, 0.045, 0.70);
+        RadialStyle.Inset.Apply(ctx);
         ctx.LineWidth = 1.2;
         ctx.Stroke();
 
@@ -293,15 +264,7 @@ public sealed class RadialRenderHelper : IDisposable
             _labelCache.Clear();
         }
 
-        var font = CairoFont.WhiteSmallText().WithWeight(FontWeight.Bold);
-        LoadedTexture created = _capi.Gui.TextTexture.GenTextTexture(text, font, new TextBackground
-        {
-            FillColor = [0.19, 0.15, 0.11, 0.94],
-            BorderWidth = 1.8,
-            BorderColor = [0.65, 0.53, 0.38, 0.95],
-            Radius = 3,
-            Padding = 6
-        });
+        LoadedTexture created = _capi.Gui.TextTexture.GenTextTexture(text, _theme.HudFont(), RadialStyle.Label());
         _labelCache[text] = created;
         return created;
     }

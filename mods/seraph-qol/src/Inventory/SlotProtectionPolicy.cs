@@ -1,4 +1,3 @@
-using HarmonyLib;
 using Vintagestory.API.Common;
 
 namespace SeraphQoL.Inventory;
@@ -53,13 +52,7 @@ public static class SlotProtectionPolicy
             return false;
         }
 
-        object? config = AccessTools.Property(slot.GetType(), "Config")?.GetValue(slot)
-            ?? AccessTools.Field(slot.GetType(), "Config")?.GetValue(slot);
-        if (config == null) return true;
-
-        object? canHoldWildcards = AccessTools.Property(config.GetType(), "CanHoldWildcards")?.GetValue(config)
-            ?? AccessTools.Field(config.GetType(), "CanHoldWildcards")?.GetValue(config);
-        return canHoldWildcards is bool allowed && !allowed;
+        return !InventoryCompatibility.AllowsWildcards(slot);
     }
 
     public static bool CanSort(ItemSlot? slot)

@@ -14,7 +14,7 @@ public static class LegacyModGuard
         if (api == null || !api.ModLoader.IsModEnabled(LegacySeraphUiModId)) return;
 
         api.Logger.Warning(
-            "[{0}] Legacy mod '{1}' is installed but no longer required. Please remove it from your Mods folder; shared UI components are now compiled into {0}.",
+            "[{0}] Legacy mod '{1}' is enabled but no longer required. Please remove it from your Mods folder; {0} includes SystemUI and uses the vanilla game interface.",
             modName,
             LegacySeraphUiModId);
     }

@@ -4,7 +4,7 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>SeraphUI</AssemblyName>
+    <AssemblyName>SystemUI</AssemblyName>
     <RootNamespace>SystemUI</RootNamespace>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
@@ -14,12 +14,16 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <UiComponents>Theme;RichText;DialogBase;DynamicElements;IconButton;ComposerLayout;ComposerText;ComposerSlotGrid;ComposerDynamic;ComposerIconButton</UiComponents>
+    <UiComponents>Theme;RichText;DialogBase;DynamicElements;IconButton;ComposerLayout;ComposerText;ComposerSlotGrid;ComposerDynamic;ComposerIconButton;VanillaAccess</UiComponents>
   </PropertyGroup>
 
   <Import Project="UI.props" />
 
   <ItemGroup>
+    <Reference Include="0Harmony">
+      <HintPath>$(VintageStoryDir)\Lib\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="VintagestoryAPI">
       <HintPath>$(VintageStoryDir)\VintagestoryAPI.dll</HintPath>
       <Private>false</Private>

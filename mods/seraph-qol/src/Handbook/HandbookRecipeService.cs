@@ -22,6 +22,7 @@ public sealed class HandbookRecipeService : IDisposable
     private const double NearbyScanTtlMs = 800.0;
     private const double MissingEvalTtlMs = 150.0;
     private static readonly AssetLocation WrenchIconAsset = new(SeraphQoLLang.Domain, "textures/icons/wrench.svg");
+    private static readonly SystemUI.UiTint MissingIngredient = new(0.92, 0.16, 0.16, 0.42);
 
     private sealed record NearbyVirtualEntry(
         string ItemCode,
@@ -275,14 +276,16 @@ public sealed class HandbookRecipeService : IDisposable
         return true;
     }
 
+    internal CraftingRecipeIngredient? CurrentIngredient { get; set; }
+
     public void OnHandbookRecipeRender(
         CollectibleObject collectible,
         IRecipeBase? recipeBase,
-        CraftingRecipeIngredient? currentIngredient,
         double x,
         double y,
         double size)
     {
+        CraftingRecipeIngredient? currentIngredient = CurrentIngredient;
         SeraphQoLClientConfig cfg = _modSystem.ClientConfig;
         if (!cfg.EnableHandbookRecipeHelpers) return;
 
@@ -356,8 +359,8 @@ public sealed class HandbookRecipeService : IDisposable
 
             if (recipes.Length == 0) continue;
 
-            var addOne = new HandbookFillButtonComponent(_capi, this, buttonIndex: 0, fillMax: false, recipes);
-            var addMax = new HandbookFillButtonComponent(_capi, this, buttonIndex: 1, fillMax: true, recipes);
+            var addOne = new HandbookFillButtonComponent(_capi, this, buttonIndex: 0, fillMax: false, recipes, _modSystem.ClientTheme);
+            var addMax = new HandbookFillButtonComponent(_capi, this, buttonIndex: 1, fillMax: true, recipes, _modSystem.ClientTheme);
             components.InsertRange(i + 1, [addOne, addMax]);
             i += 2;
         }
@@ -743,7 +746,7 @@ public sealed class HandbookRecipeService : IDisposable
         _redOverlayTexture = new LoadedTexture(_capi);
         using var surface = new ImageSurface(Format.Argb32, 1, 1);
         using var ctx = new Context(surface);
-        ctx.SetSourceRGBA(0.92, 0.16, 0.16, 0.42);
+        MissingIngredient.Apply(ctx);
         ctx.Paint();
         _capi.Gui.LoadOrUpdateCairoTexture(surface, linearMag: true, ref _redOverlayTexture);
         return _redOverlayTexture;

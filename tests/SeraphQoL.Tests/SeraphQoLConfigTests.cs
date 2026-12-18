@@ -196,6 +196,7 @@ public sealed class SeraphQoLConfigTests
         Assert.False(cfg.IncludeAquaticFauna);
 
         Assert.True(cfg.EnableInventoryManagement);
+        Assert.False(cfg.EnableServerDebugLogging);
         Assert.True(cfg.EnableStoreNearby);
         Assert.Equal(6, cfg.StoreNearbyRadius);
         Assert.True(cfg.RequireLandClaimPermission);

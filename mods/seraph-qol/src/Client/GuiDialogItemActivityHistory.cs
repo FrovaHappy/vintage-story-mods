@@ -24,6 +24,7 @@ public sealed class GuiDialogItemActivityHistory : UiDialogBase
     private readonly ItemHistoryProjection _projection;
     private readonly Func<IReadOnlyDictionary<ItemKey, int>> _currentTotals;
     private readonly SeraphQoLClientConfig _config;
+    private readonly ModDebug _diagnostics;
     private readonly ItemActivityCardRenderer _cards;
     private ActivityHistoryFilter _currentFilter = ActivityHistoryFilter.All;
 
@@ -38,13 +39,15 @@ public sealed class GuiDialogItemActivityHistory : UiDialogBase
         ItemTrackingSystem tracking,
         ItemHistoryProjection projection,
         Func<IReadOnlyDictionary<ItemKey, int>> currentTotals,
+        ModDebug diagnostics,
         SystemUITheme? theme = null) : base(capi, theme)
     {
         _config = config;
         _tracking = tracking;
         _projection = projection;
         _currentTotals = currentTotals;
-        _cards = new ItemActivityCardRenderer(capi);
+        _diagnostics = diagnostics;
+        _cards = new ItemActivityCardRenderer(capi, Theme);
         _tracking.EventsAppended += OnEventsAppended;
         _tracking.EventsPruned += OnEventsAppended;
         _tracking.HistoryCleared += RefreshIfOpen;
@@ -104,13 +107,12 @@ public sealed class GuiDialogItemActivityHistory : UiDialogBase
         if (_currentFilter == filter) return true;
 
         _currentFilter = filter;
-        if (ModDebug.Enabled)
+        if (_diagnostics.Enabled)
         {
-            ModDebug.LogThrottled(
+            _diagnostics.LogThrottled(
                 "ItemActivity/History",
                 "filter",
                 1000,
-                "{0}",
                 ItemActivityLogFormatter.FormatHistory($"filter-{filter}", null, _projection.GetEntries().Count));
         }
         RefreshView();

@@ -13,8 +13,6 @@ namespace SeraphQoL.Patches;
 [HarmonyPatch(typeof(Block), nameof(Block.ShouldReceiveClientParticleTicks))]
 public static class SeraphQoLResourceParticlePatches
 {
-    public static SeraphQoLModSystem? ClientInstance { get; set; }
-
     [HarmonyPostfix]
     public static void Postfix(Block __instance, IWorldAccessor world, BlockPos pos, ref bool __result)
     {
@@ -22,10 +20,7 @@ public static class SeraphQoLResourceParticlePatches
         if (world.Side != EnumAppSide.Client) return;
         if (__instance is not (BlockGenericTypedContainer or BlockClutter)) return;
 
-        SeraphQoLModSystem? modSystem = ClientInstance;
-        if (modSystem == null) return;
-
-        SeraphQoLClientConfig cfg = modSystem.ClientConfig;
+        if (PatchBindings.Client?.ClientConfig is not SeraphQoLClientConfig cfg) return;
         if (!cfg.EnableResourceParticles || !cfg.HighlightRuinedChestParticles) return;
 
         __result = ResourceParticlesPositionPolicy.ShouldEmitRuinedChestParticles(

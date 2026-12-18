@@ -4,7 +4,8 @@
     El mod consumidor define <UiComponents> ANTES de importar este archivo.
     Componentes:
       Theme, RichText, DialogBase, DynamicElements, IconButton,
-      ComposerLayout, ComposerText, ComposerSlotGrid, ComposerDynamic, ComposerIconButton
+      ComposerLayout, ComposerText, ComposerSlotGrid, ComposerDynamic, ComposerIconButton,
+      VanillaAccess (requiere 0Harmony del juego)
     Las dependencias transitivas no se agregan automaticamente; el compilador las exige.
   -->
   <PropertyGroup>
@@ -12,6 +13,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Compatibility\VanillaComposerAccess.cs"
+             Condition="$(_UiComponents.Contains(';VanillaAccess;'))">
+      <Link>UI\Compatibility\VanillaComposerAccess.cs</Link>
+    </Compile>
     <Compile Include="$(MSBuildThisFileDirectory)src\Theme\SystemUITheme.cs"
              Condition="$(_UiComponents.Contains(';Theme;'))">
       <Link>UI\Theme\SystemUITheme.cs</Link>

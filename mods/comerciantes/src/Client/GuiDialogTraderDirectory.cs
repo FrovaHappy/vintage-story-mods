@@ -1,4 +1,3 @@
-using HarmonyLib;
 using SystemUI;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -120,7 +119,7 @@ public sealed class GuiDialogTraderDirectory : UiDialogBase
             selectedFilterIdx,
             OnArchetypeFilterChanged,
             ElementBounds.Fixed(636, topY + 2, 210, 28),
-            CairoFont.WhiteSmallText(),
+            Theme.BodyFont(),
             "filterArchetype");
 
         double listY = topY + 40;
@@ -414,22 +413,7 @@ public sealed class GuiDialogTraderDirectory : UiDialogBase
         GuiComposer? fullComposer = mapDlg.Composers?["worldmapDialog"] ?? mapDlg.SingleComposer;
         if (fullComposer == null) return;
 
-        GuiElementMap? mapElem = fullComposer.GetElement("mapElem") as GuiElementMap;
-        if (mapElem == null)
-        {
-            Dictionary<string, GuiElement>? elems = Traverse.Create(fullComposer)
-                .Field<Dictionary<string, GuiElement>>("interactiveElements")
-                .Value;
-            mapElem = elems?.Values.OfType<GuiElementMap>().FirstOrDefault();
-        }
-
-        if (mapElem != null)
-        {
-            Traverse.Create(mapElem).Field("snapToPlayer").SetValue(false);
-            mapElem.CenterMapTo(new BlockPos(trader.PosX, trader.PosY, trader.PosZ));
-            mapElem.EnsureMapFullyLoaded();
-        }
-
+        TraderMapAccess.Center(fullComposer, new BlockPos(trader.PosX, trader.PosY, trader.PosZ));
         mapDlg.Focus();
     }
 

@@ -399,7 +399,9 @@
   "compass-distance": "{0} м",
   "config-section-debug": "20. Отладка и диагностика",
   "config-enable-debug-logging": "Включить отладочные логи",
-  "config-enable-debug-logging-comment": "Записывает диагностику в client-main.log; повторяющиеся сведения о сканировании и отрисовке не выводятся в чат, но предупреждения могут появляться там.",
+  "config-enable-debug-logging-comment": "Записывает диагностические сообщения в журнал клиента, не отправляя их в чат.",
+  "config-enable-server-debug-logging": "Включить отладочный журнал сервера",
+  "config-enable-server-debug-logging-comment": "Записывает диагностические сообщения, например об автоматическом сборе добычи, в журнал сервера независимо от настроек клиента.",
   "config-tab-client": "Клиент",
   "config-tab-server": "Сервер"
 }

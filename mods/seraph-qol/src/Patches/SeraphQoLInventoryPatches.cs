@@ -18,12 +18,9 @@ namespace SeraphQoL.Patches;
 [HarmonyPatch]
 public static class SeraphQoLCommonPatches
 {
-    public static SeraphQoLModSystem? ServerInstance { get; set; }
-    public static SeraphQoLModSystem? ClientInstance { get; set; }
-
     [HarmonyPostfix]
     [HarmonyPatch(typeof(InventoryBase), nameof(InventoryBase.GetSuitability))]
-    public static void PostfixGetSuitability(ItemSlot sourceSlot, ItemSlot targetSlot, ref float __result)
+    public static void PostfixGetSuitability(ItemSlot targetSlot, ref float __result)
     {
         if (__result <= 0f) return;
         if (SlotProtectionPolicy.IsRestrictedWildcardSlot(targetSlot))
@@ -42,9 +39,7 @@ public static class SeraphQoLCommonPatches
     {
         if (bagstack == null || world == null) return;
 
-        SeraphQoLModSystem? mod = world.Side == EnumAppSide.Server
-            ? ServerInstance
-            : (ClientInstance ?? ServerInstance);
+        var mod = PatchBindings.ForSide(world.Side);
         if (mod == null) return;
 
         int targetSlots = __instance.GetQuantitySlots(bagstack);
@@ -56,7 +51,7 @@ public static class SeraphQoLCommonPatches
     public static bool PrefixHarvestableInteract(EntityBehaviorHarvestable __instance, EntityAgent byEntity)
     {
         if (__instance.entity?.World?.Side != EnumAppSide.Client) return true;
-        return ClientInstance?.ShouldSuppressCreatureContents(__instance, byEntity) != true;
+        return PatchBindings.Client?.ShouldSuppressCreatureContents(__instance, byEntity) != true;
     }
 
     [HarmonyPostfix]
@@ -67,7 +62,7 @@ public static class SeraphQoLCommonPatches
         if (byEntity is not EntityPlayer playerEntity) return;
         if (playerEntity.Player is not IServerPlayer serverPlayer) return;
 
-        ServerInstance?.TryAutoLootHarvestable(__instance, serverPlayer);
+        PatchBindings.Server?.TryAutoLootHarvestable(__instance, serverPlayer);
     }
 
     /// <summary>
@@ -84,9 +79,7 @@ public static class SeraphQoLCommonPatches
     {
         if (world == null || byPlayer == null || blockSel == null) return true;
 
-        SeraphQoLModSystem? mod = world.Side == EnumAppSide.Server
-            ? ServerInstance
-            : (ClientInstance ?? ServerInstance);
+        var mod = PatchBindings.ForSide(world.Side);
         if (mod == null || !mod.SharedState.Policy.Inventory.BloomeryCalculatorEnabled) return true;
 
         ItemStack? held = byPlayer.InventoryManager?.ActiveHotbarSlot?.Itemstack;
@@ -102,7 +95,7 @@ public static class SeraphQoLCommonPatches
         __result = true;
         if (world.Side == EnumAppSide.Client)
         {
-            ClientInstance?.OnBloomeryInteract(blockSel.Position);
+            PatchBindings.Client?.OnBloomeryInteract(blockSel.Position);
         }
 
         return false;
@@ -110,7 +103,7 @@ public static class SeraphQoLCommonPatches
 }
 
 /// <summary>
-/// Parches Harmony ligeros de interfaz cliente que delegan inmediatamente en SeraphQoLModSystem.
+/// Parches Harmony de interfaz cliente.
 /// </summary>
 [HarmonyPatch]
 public static class SeraphQoLClientPatches
@@ -136,8 +129,6 @@ public static class SeraphQoLClientPatches
         typeof(SeraphQoLClientPatches),
         nameof(RenderItemstackWithIndicator));
 
-    public static SeraphQoLModSystem? ClientInstance { get; set; }
-
     [HarmonyTranspiler]
     [HarmonyPatch(typeof(GuiElementItemSlotGridBase), nameof(GuiElementItemSlotGridBase.RenderInteractiveElements))]
     public static IEnumerable<CodeInstruction> TranspileRenderSlotGrid(IEnumerable<CodeInstruction> instructions)
@@ -162,7 +153,7 @@ public static class SeraphQoLClientPatches
     [HarmonyPatch(typeof(GuiElementItemSlotGridBase), "ComposeSlotOverlays")]
     public static bool PrefixComposeSlotOverlays(GuiElementItemSlotGridBase __instance, ItemSlot slot, int slotIndex, ref bool __result)
     {
-        SeraphQoLModSystem? mod = ClientInstance;
+        var mod = PatchBindings.Client;
         if (mod == null || slot?.Itemstack?.Collectible == null) return true;
 
         SeraphQoLClientConfig cfg = mod.ClientConfig;
@@ -193,7 +184,7 @@ public static class SeraphQoLClientPatches
         bool rotate,
         bool showStackSize)
     {
-        ClientInstance?.OnRenderSlotItemBefore(renderer, slot, posX, posY, size);
+        PatchBindings.Client?.OnRenderSlotItemBefore(renderer, slot, posX, posY, size);
         renderer.RenderItemstackToGui(slot, posX, posY, posZ, size, color, dt, shading, rotate, showStackSize);
     }
 
@@ -201,53 +192,53 @@ public static class SeraphQoLClientPatches
     [HarmonyPatch(typeof(GuiDialogInventory), "ComposeSurvivalInvDialog")]
     public static void PostfixComposeSurvivalInvDialog(GuiDialogInventory __instance)
     {
-        if (ClientInstance == null) return;
+        if (PatchBindings.Client is not { } client) return;
         if (SurvivalInvComposerField?.GetValue(__instance) is not GuiComposer composer) return;
-        ClientInstance.OnSurvivalInventoryComposed(composer);
+        client.OnSurvivalInventoryComposed(composer);
     }
 
     [HarmonyPostfix]
     [HarmonyPatch(typeof(GuiDialogInventory), "CloseIconPressed")]
     public static void PostfixInventoryClosed()
     {
-        ClientInstance?.OnInventoryDialogClosed();
+        PatchBindings.Client?.OnInventoryDialogClosed();
     }
 
     [HarmonyPostfix]
     [HarmonyPatch(typeof(GuiDialogBlockEntityInventory), nameof(GuiDialogBlockEntityInventory.OnGuiOpened))]
     public static void PostfixContainerOpened(GuiDialogBlockEntityInventory __instance)
     {
-        if (ClientInstance == null || __instance.SingleComposer == null) return;
+        if (PatchBindings.Client is not { } client || __instance.SingleComposer == null) return;
         if (DialogCapiField?.GetValue(__instance) is not ICoreClientAPI) return;
-        ClientInstance.OnContainerOpened(__instance.SingleComposer, __instance.Inventory);
+        client.OnContainerOpened(__instance.SingleComposer, __instance.Inventory);
     }
 
     [HarmonyPostfix]
     [HarmonyPatch(typeof(GuiElementItemSlotGridBase), nameof(GuiElementItemSlotGridBase.RenderInteractiveElements))]
     public static void PostfixRenderSlotGrid(GuiElementItemSlotGridBase __instance)
     {
-        if (ClientInstance == null) return;
+        if (PatchBindings.Client is not { } client) return;
         if (SlotGridInventoryField?.GetValue(__instance) is not IInventory inventory) return;
-        ClientInstance.OnRenderSlotGrid(__instance, inventory);
+        client.OnRenderSlotGrid(__instance, inventory);
     }
 
     [HarmonyPrefix]
     [HarmonyPatch(typeof(GuiElementItemSlotGridBase), "SlotClick")]
     public static bool PrefixSlotClick(GuiElementItemSlotGridBase __instance, int slotId)
     {
-        if (ClientInstance == null) return true;
+        if (PatchBindings.Client is not { } client) return true;
         if (SlotGridApiField?.GetValue(__instance) is not ICoreClientAPI capi) return true;
         if (SlotGridInventoryField?.GetValue(__instance) is not IInventory inventory) return true;
 
-        return !ClientInstance.TryHandleSpecialSlotClick(capi, inventory, slotId);
+        return !client.TryHandleSpecialSlotClick(capi, inventory, slotId);
     }
 
     [HarmonyPrefix]
     [HarmonyPatch(typeof(GuiDialogToolMode), "OnKeyCombinationToggle")]
-    public static bool PrefixToolModeToggle(GuiDialogToolMode __instance, ref bool __result)
+    public static bool PrefixToolModeToggle(ref bool __result)
     {
-        if (ClientInstance == null) return true;
-        if (!ClientInstance.TryToggleRadialToolModeMenu(out bool handledResult))
+        if (PatchBindings.Client is not { } client) return true;
+        if (!client.TryToggleRadialToolModeMenu(out bool handledResult))
         {
             return true;
         }
@@ -260,27 +251,27 @@ public static class SeraphQoLClientPatches
     [HarmonyPatch(typeof(WaypointMapLayer), "RebuildMapComponents")]
     public static void PostfixRebuildMapComponents(WaypointMapLayer __instance)
     {
-        ClientInstance?.OnWaypointLayerRebuilt(__instance);
+        PatchBindings.Client?.OnWaypointLayerRebuilt(__instance);
     }
 
     [HarmonyPostfix]
     [HarmonyPatch(typeof(GuiDialogBlockEntityFirepit), nameof(GuiDialogBlockEntityFirepit.OnGuiOpened))]
     public static void PostfixFirepitOpened(GuiDialogBlockEntityFirepit __instance)
     {
-        ClientInstance?.OnFirepitGuiOpened(__instance);
+        PatchBindings.Client?.OnFirepitGuiOpened(__instance);
     }
 
     [HarmonyPostfix]
     [HarmonyPatch(typeof(GuiDialogBlockEntityFirepit), nameof(GuiDialogBlockEntityFirepit.OnGuiClosed))]
     public static void PostfixFirepitClosed(GuiDialogBlockEntityFirepit __instance)
     {
-        ClientInstance?.OnFirepitGuiClosed(__instance);
+        PatchBindings.Client?.OnFirepitGuiClosed(__instance);
     }
 
     [HarmonyPostfix]
     [HarmonyPatch(typeof(GuiDialogBlockEntityFirepit), "OnInventorySlotModified")]
     public static void PostfixFirepitSlotModified(GuiDialogBlockEntityFirepit __instance)
     {
-        ClientInstance?.OnFirepitSlotModified(__instance);
+        PatchBindings.Client?.OnFirepitSlotModified(__instance);
     }
 }

@@ -6,81 +6,52 @@ namespace SeraphQoL.Tests;
 public class ModDebugTests
 {
     [Fact]
-    public void Log_WhenDisabled_DoesNotEmitMessages()
+    public void SidesFollowTheirOwnLiveConfigAndRouteWarningsSeparately()
     {
-        ModDebug.Reset();
-        ModDebug.Enabled = false;
+        bool enabled = false;
+        var debug = new List<string>();
+        var warnings = new List<string>();
+        var client = new ModDebug("Client", () => enabled, debug.Add, warnings.Add);
+        var server = new ModDebug("Server", () => true, debug.Add, warnings.Add);
 
-        bool emitted = false;
-        ModDebug.OnLogMessage = (_, _) => emitted = true;
+        client.Log("Scan", "hidden");
+        client.LogWarning("Scan", "hidden");
+        server.Log("Loot", "stacks={0}", 3);
+        enabled = true;
+        client.LogWarning("Scan", "limit={0}", 5);
+        enabled = false;
+        client.Log("Scan", "hidden again");
 
-        ModDebug.Log("TestCategory", "This should not be logged.");
+        Assert.Equal("[Server:Loot] stacks=3", Assert.Single(debug));
+        Assert.Equal("[Client:Scan] limit=5", Assert.Single(warnings));
+    }
 
-        Assert.False(emitted);
+    [Theory]
+    [InlineData(null, null, false)]
+    [InlineData("true", "0", false)]
+    [InlineData("1", null, true)]
+    [InlineData(null, "1", true)]
+    public void DevelopmentSwitchesOverrideDisabledConfig(string? common, string? legacy, bool expected)
+    {
+        var log = new ModDebug("Test", () => false, _ => { }, _ => { }, common, legacy);
+        Assert.Equal(expected, log.Enabled);
     }
 
     [Fact]
-    public void Log_WhenEnabled_EmitsToCustomSink()
+    public void ThrottleIsLocalToTheInstanceAndCategoryAndIgnoresDisabledCalls()
     {
-        ModDebug.Reset();
-        ModDebug.Enabled = true;
-
-        string? capturedCat = null;
-        string? capturedMsg = null;
-        ModDebug.OnLogMessage = (cat, msg) =>
-        {
-            capturedCat = cat;
-            capturedMsg = msg;
-        };
-
-        ModDebug.Log("ItemActivity", "Item picked up: {0}x {1}", 5, "Flint");
-
-        Assert.Equal("ItemActivity", capturedCat);
-        Assert.Equal("Item picked up: 5x Flint", capturedMsg);
-    }
-
-    [Fact]
-    public void LogWarningAndLogPerf_AddLevelPrefixes()
-    {
-        ModDebug.Reset();
-        ModDebug.Enabled = true;
+        bool enabled = false;
         var messages = new List<string>();
-        ModDebug.OnLogMessage = (_, message) => messages.Add(message);
+        var client = new ModDebug("Test", () => enabled, messages.Add, messages.Add);
+        var server = new ModDebug("Test", () => true, messages.Add, messages.Add);
 
-        ModDebug.LogWarning("ItemActivity/Perf", "scan took {0:0.0}ms", 4.25);
-        ModDebug.LogPerf("ItemActivity/Perf", "scan", 2.5, "dirty=4");
-
-        Assert.Equal("WARN scan took 4.3ms", messages[0]);
-        Assert.Equal("PERF scan=2.50ms dirty=4", messages[1]);
-    }
-
-    [Fact]
-    public void LogThrottled_SuppressesSameKeyUntilIntervalExpires()
-    {
-        ModDebug.Reset();
-        ModDebug.Enabled = true;
-        int count = 0;
-        ModDebug.OnLogMessage = (_, _) => count++;
-
-        Assert.True(ModDebug.LogThrottledAt("ItemActivity/Scan", "net-zero", 1000, 100, "empty"));
-        Assert.False(ModDebug.LogThrottledAt("ItemActivity/Scan", "net-zero", 1000, 1099, "empty"));
-        Assert.True(ModDebug.LogThrottledAt("ItemActivity/Scan", "net-zero", 1000, 1100, "empty"));
-        Assert.True(ModDebug.LogThrottledAt("ItemActivity/Delta", "net-zero", 1000, 1100, "empty"));
-
-        Assert.Equal(3, count);
-    }
-
-    [Fact]
-    public void Log_CanSuppressChatEchoWithoutSuppressingLogSink()
-    {
-        ModDebug.Reset();
-        ModDebug.Enabled = true;
-        ModDebug.EchoToChat = true;
-        string? message = null;
-        ModDebug.OnLogMessage = (_, value) => message = value;
-
-        ModDebug.Log("ItemActivity/Scan", "tick=1", echoToChat: false);
-
-        Assert.Equal("tick=1", message);
+        Assert.False(client.LogThrottledAt("Scan", "empty", 1000, 99, "ignored"));
+        enabled = true;
+        Assert.True(client.LogThrottledAt("Scan", "empty", 1000, 100, "first"));
+        Assert.False(client.LogThrottledAt("Scan", "empty", 1000, 1099, "skip"));
+        Assert.True(server.LogThrottledAt("Scan", "empty", 1000, 1099, "other side"));
+        Assert.True(client.LogThrottledAt("Delta", "empty", 1000, 1099, "other category"));
+        Assert.True(client.LogThrottledAt("Scan", "empty", 1000, 1100, "next"));
+        Assert.Equal(4, messages.Count);
     }
 }

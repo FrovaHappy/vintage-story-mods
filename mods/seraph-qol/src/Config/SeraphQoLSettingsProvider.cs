@@ -376,6 +376,9 @@ public sealed class SeraphQoLSettingsProvider : ISettingsProvider, ISettingHook
         Add<SeraphQoLServerConfig, bool>(registry, "server", "server-policy", "AllowHandbookNearbyCrafting", SettingAuthority.Server, 1800,
             new BoolSettingPrimitive(), true, SettingConstraints.None, "config-allow-handbook-nearby", "config-allow-handbook-nearby-comment",
             v => v.AllowHandbookNearbyCrafting, (v, val) => v.AllowHandbookNearbyCrafting = val);
+        Add<SeraphQoLServerConfig, bool>(registry, "server", "server-policy", "EnableServerDebugLogging", SettingAuthority.Server, 1900,
+            new BoolSettingPrimitive(), false, SettingConstraints.None, "config-enable-server-debug-logging", "config-enable-server-debug-logging-comment",
+            v => v.EnableServerDebugLogging, (v, val) => v.EnableServerDebugLogging = val);
         Add<SeraphQoLServerConfig, bool>(registry, "server", "bloomery", "EnableBloomeryCalculator", SettingAuthority.Server, 1100,
             new BoolSettingPrimitive(), true, SettingConstraints.None, "config-enable-bloomery-calculator", "config-enable-bloomery-calculator-comment",
             v => v.EnableBloomeryCalculator, (v, val) => v.EnableBloomeryCalculator = val);

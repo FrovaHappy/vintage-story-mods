@@ -26,7 +26,8 @@ public sealed class ItemActivityCardRenderer : IDisposable
     public const double IconGap = 10.0;
     public const double RowSpacing = 4.0;
     public const double MaxRowWidth = 360.0;
-    public const double BackgroundAlpha = 0.70;
+    private const double BackgroundAlpha = 0.70;
+    private const double BackgroundShade = 0.05;
     private const int MaxItemCacheEntries = 512;
 
     private readonly ICoreClientAPI _capi;
@@ -48,15 +49,15 @@ public sealed class ItemActivityCardRenderer : IDisposable
     public double IconGapScaled => GuiElement.scaled(IconGap);
     public double RowSpacingScaled => GuiElement.scaled(RowSpacing);
     public double MaxRowWidthScaled => GuiElement.scaled(MaxRowWidth);
-    public ItemActivityCardRenderer(ICoreClientAPI capi, int textureCacheCapacity = 128)
+    public ItemActivityCardRenderer(ICoreClientAPI capi, SystemUI.SystemUITheme theme, int textureCacheCapacity = 128)
     {
         _capi = capi;
         _textureCache = new ItemActivityTextureCache(textureCacheCapacity);
-        _positiveFont = CreateFont([0.35, 0.95, 0.45, 1.0]);
-        _negativeFont = CreateFont([0.98, 0.45, 0.30, 1.0]);
-        _totalFont = CreateFont([0.70, 0.70, 0.68, 1.0]);
-        _nameFont = CreateFont([1.0, 1.0, 1.0, 1.0]);
-        _leadingFont = CreateFont([0.70, 0.70, 0.68, 1.0]);
+        _positiveFont = theme.OverlayFont(theme.OverlayGain);
+        _negativeFont = theme.OverlayFont(theme.OverlayLoss);
+        _totalFont = theme.OverlayFont(theme.MutedColor);
+        _nameFont = theme.OverlayFont(theme.OverlayText);
+        _leadingFont = _totalFont;
         _iconSize = GuiElement.scaled(22.0);
         _rowHeight = _iconSize + GuiElement.scaled(VerticalPadding) * 2.0;
     }
@@ -260,8 +261,8 @@ public sealed class ItemActivityCardRenderer : IDisposable
         context.Rectangle(0.0, 0.0, width, height);
 
         using var gradient = new LinearGradient(0.0, 0.0, width, 0.0);
-        var transparent = new Color(0.05, 0.05, 0.05, 0.0);
-        var dark = new Color(0.05, 0.05, 0.05, BackgroundAlpha);
+        var transparent = new Color(BackgroundShade, BackgroundShade, BackgroundShade, 0);
+        var dark = new Color(BackgroundShade, BackgroundShade, BackgroundShade, BackgroundAlpha);
 
         if (darkOnRight)
         {
@@ -326,11 +327,6 @@ public sealed class ItemActivityCardRenderer : IDisposable
         return string.IsNullOrEmpty(item.AttributesBase64)
             ? $"{item.ItemClass}:{item.ItemId}:{item.Code}"
             : $"{item.ItemClass}:{item.ItemId}:{item.Code}:{item.AttributesBase64}";
-    }
-
-    private static CairoFont CreateFont(double[] color)
-    {
-        return CairoFont.WhiteSmallText().WithColor(color).WithFontSize(14f);
     }
 
     private static double MeasureWidth(CairoFont font, string text)

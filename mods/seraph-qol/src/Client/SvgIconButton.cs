@@ -1,6 +1,5 @@
-using System.Reflection;
 using Cairo;
-using HarmonyLib;
+using SystemUI;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -12,8 +11,8 @@ namespace SeraphQoL.Client;
 /// </summary>
 public abstract class SvgToolbarButton : GuiElement
 {
-    protected static readonly int HoverColor = ColorUtil.ColorFromRgba(255, 255, 255, 255);
-    protected static readonly int ShadowColor = ColorUtil.ColorFromRgba(0, 0, 0, 140);
+    private static readonly VanillaControlFlag<GuiElementDialogTitleBar> Moving = new("moving");
+    protected readonly SystemUITheme Theme;
 
     protected readonly AssetLocation SvgAsset;
     private readonly GuiElementDialogTitleBar? _ownerTitleBar;
@@ -27,11 +26,13 @@ public abstract class SvgToolbarButton : GuiElement
 
     protected SvgToolbarButton(
         ICoreClientAPI capi,
+        SystemUITheme theme,
         AssetLocation svgAsset,
         string tooltipText,
         ElementBounds bounds,
         GuiElementDialogTitleBar? ownerTitleBar) : base(capi, bounds)
     {
+        Theme = theme;
         SvgAsset = svgAsset;
         _tooltipText = tooltipText;
         _ownerTitleBar = ownerTitleBar;
@@ -49,10 +50,10 @@ public abstract class SvgToolbarButton : GuiElement
     {
         if (string.Equals(_tooltipText, tooltipText, StringComparison.Ordinal)) return;
         _tooltipText = tooltipText;
-        SvgTextureHelper.BuildTooltipCard(api, _tooltipText, ref _tooltipTexture);
+        SvgTextureHelper.BuildTooltipCard(api, Theme, _tooltipText, ref _tooltipTexture);
     }
 
-    protected void CancelTitleBarDrag() => SvgTextureHelper.CancelTitleBarDrag(_ownerTitleBar);
+    protected void CancelTitleBarDrag() => Moving.Clear(_ownerTitleBar);
 
     protected abstract int GetNormalColor();
     protected virtual bool ShouldDrawActiveBackdrop => false;
@@ -64,12 +65,12 @@ public abstract class SvgToolbarButton : GuiElement
     {
         base.ComposeElements(ctx, surface);
         int size = Math.Max(8, (int)Bounds.InnerWidth);
-        SvgTextureHelper.LoadOrReplace(api, SvgAsset, size, ShadowColor, ref ShadowTexture);
+        SvgTextureHelper.LoadOrReplace(api, SvgAsset, size, Theme.IconShadow, ref ShadowTexture);
         SvgTextureHelper.LoadOrReplace(api, SvgAsset, size, GetNormalColor(), ref NormalTexture);
-        SvgTextureHelper.LoadOrReplace(api, SvgAsset, size, HoverColor, ref HoverTexture);
-        SvgTextureHelper.BuildHoverBackdrop(api, size, false, ref HoverBgTexture);
+        SvgTextureHelper.LoadOrReplace(api, SvgAsset, size, Theme.IconHover, ref HoverTexture);
+        SvgTextureHelper.BuildHoverBackdrop(api, Theme, size, false, ref HoverBgTexture);
         ComposeCustomTextures(size);
-        SvgTextureHelper.BuildTooltipCard(api, _tooltipText, ref _tooltipTexture);
+        SvgTextureHelper.BuildTooltipCard(api, Theme, _tooltipText, ref _tooltipTexture);
     }
 
     public override void RenderInteractiveElements(float deltaTime)
@@ -80,7 +81,7 @@ public abstract class SvgToolbarButton : GuiElement
         LoadedTexture? bgTex = ShouldDrawActiveBackdrop ? GetCustomBackdropTexture() : HoverBgTexture;
         if ((hovered || ShouldDrawActiveBackdrop) && bgTex is { TextureId: > 0 })
         {
-            double pad = scaled(2.0);
+            double pad = scaled(Theme.IconBackdropPadding);
             api.Render.Render2DTexturePremultipliedAlpha(
                 bgTex.TextureId,
                 (float)(Bounds.absX - pad),
@@ -130,26 +131,25 @@ public abstract class SvgToolbarButton : GuiElement
 /// </summary>
 public sealed class SvgIconButton : SvgToolbarButton
 {
-    private static readonly int DefaultNormalColor = ColorUtil.ColorFromRgba(235, 225, 200, 235);
-
     private readonly ActionConsumable _onClick;
     private readonly Action<int>? _onWheel;
 
     public SvgIconButton(
         ICoreClientAPI capi,
+        SystemUITheme theme,
         AssetLocation svgAsset,
         string tooltipText,
         ActionConsumable onClick,
         ElementBounds bounds,
         Action<int>? onWheel = null,
         GuiElementDialogTitleBar? ownerTitleBar = null)
-        : base(capi, svgAsset, tooltipText, bounds, ownerTitleBar)
+        : base(capi, theme, svgAsset, tooltipText, bounds, ownerTitleBar)
     {
         _onClick = onClick;
         _onWheel = onWheel;
     }
 
-    protected override int GetNormalColor() => DefaultNormalColor;
+    protected override int GetNormalColor() => Theme.IconNormal;
 
     public override void OnMouseDownOnElement(ICoreClientAPI capi, MouseEvent args)
     {
@@ -181,8 +181,6 @@ public sealed class SvgIconButton : SvgToolbarButton
 /// </summary>
 public sealed class SvgIconToggleButton : SvgToolbarButton
 {
-    private static readonly int ToggleNormalColor = ColorUtil.ColorFromRgba(210, 200, 180, 210);
-
     private readonly int _activeColor;
     private readonly Action<bool> _onToggle;
 
@@ -193,6 +191,7 @@ public sealed class SvgIconToggleButton : SvgToolbarButton
 
     public SvgIconToggleButton(
         ICoreClientAPI capi,
+        SystemUITheme theme,
         AssetLocation svgAsset,
         int activeColor,
         bool initialState,
@@ -200,7 +199,7 @@ public sealed class SvgIconToggleButton : SvgToolbarButton
         Action<bool> onToggle,
         ElementBounds bounds,
         GuiElementDialogTitleBar? ownerTitleBar = null)
-        : base(capi, svgAsset, tooltipText, bounds, ownerTitleBar)
+        : base(capi, theme, svgAsset, tooltipText, bounds, ownerTitleBar)
     {
         _activeColor = activeColor;
         IsActive = initialState;
@@ -209,7 +208,7 @@ public sealed class SvgIconToggleButton : SvgToolbarButton
         _activeBgTexture = new LoadedTexture(capi);
     }
 
-    protected override int GetNormalColor() => ToggleNormalColor;
+    protected override int GetNormalColor() => Theme.IconToggle;
     protected override bool ShouldDrawActiveBackdrop => IsActive;
     protected override LoadedTexture? GetCustomBackdropTexture() => _activeBgTexture;
     protected override LoadedTexture GetIconTexture(bool hovered) => IsActive ? _activeTexture : base.GetIconTexture(hovered);
@@ -217,7 +216,7 @@ public sealed class SvgIconToggleButton : SvgToolbarButton
     protected override void ComposeCustomTextures(int size)
     {
         SvgTextureHelper.LoadOrReplace(api, SvgAsset, size, _activeColor, ref _activeTexture);
-        SvgTextureHelper.BuildHoverBackdrop(api, size, true, ref _activeBgTexture);
+        SvgTextureHelper.BuildHoverBackdrop(api, Theme, size, true, ref _activeBgTexture);
     }
 
     public override void OnMouseDownOnElement(ICoreClientAPI capi, MouseEvent args)
@@ -270,15 +269,6 @@ public sealed class SvgTooltipLayerElement : GuiElement
 
 internal static class SvgTextureHelper
 {
-    private static readonly FieldInfo? TitleBarMovingField =
-        AccessTools.Field(typeof(GuiElementDialogTitleBar), "moving");
-
-    public static void CancelTitleBarDrag(GuiElementDialogTitleBar? titleBar)
-    {
-        if (titleBar == null) return;
-        TitleBarMovingField?.SetValue(titleBar, false);
-    }
-
     public static void LoadOrReplace(
         ICoreClientAPI api,
         AssetLocation svgAsset,
@@ -295,31 +285,32 @@ internal static class SvgTextureHelper
 
     public static void BuildHoverBackdrop(
         ICoreClientAPI api,
+        SystemUITheme theme,
         int iconSize,
         bool isActive,
         ref LoadedTexture target)
     {
-        int totalSize = Math.Max(12, iconSize + (int)GuiElement.scaled(4.0));
+        int totalSize = Math.Max(12, iconSize + (int)GuiElement.scaled(theme.IconBackdropPadding * 2));
         using var surface = new ImageSurface(Format.Argb32, totalSize, totalSize);
         using var ctx = new Context(surface);
         GuiElement.RoundRectangle(ctx, 0.5, 0.5, totalSize - 1.0, totalSize - 1.0, GuiElement.scaled(3.0));
-        ctx.SetSourceRGBA(1.0, 1.0, 1.0, isActive ? 0.20 : 0.14);
+        (isActive ? theme.ActiveFill : theme.HoverFill).Apply(ctx);
         ctx.FillPreserve();
-        ctx.SetSourceRGBA(1.0, 1.0, 1.0, isActive ? 0.45 : 0.30);
+        (isActive ? theme.ActiveStroke : theme.HoverStroke).Apply(ctx);
         ctx.LineWidth = Math.Max(1.0, GuiElement.scaled(1.0));
         ctx.Stroke();
         api.Gui.LoadOrUpdateCairoTexture(surface, true, ref target);
     }
 
-    public static void BuildTooltipCard(ICoreClientAPI api, string text, ref LoadedTexture target)
+    public static void BuildTooltipCard(ICoreClientAPI api, SystemUITheme theme, string text, ref LoadedTexture target)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
 
         string[] lines = text.Replace("\r", string.Empty, StringComparison.Ordinal).Split('\n');
-        CairoFont font = CairoFont.WhiteSmallText().WithFontSize(13f);
-        double padX = GuiElement.scaled(8.0);
-        double padY = GuiElement.scaled(5.0);
-        double lineGap = GuiElement.scaled(3.0);
+        CairoFont font = theme.CompactFont();
+        double padX = GuiElement.scaled(theme.TooltipPaddingX);
+        double padY = GuiElement.scaled(theme.TooltipPaddingY);
+        double lineGap = GuiElement.scaled(theme.TooltipLineGap);
 
         double maxTextWidth = 0.0;
         double singleLineHeight = 0.0;
@@ -330,7 +321,7 @@ internal static class SvgTextureHelper
             singleLineHeight = Math.Max(singleLineHeight, ext.Height);
         }
 
-        singleLineHeight = Math.Max(singleLineHeight, GuiElement.scaled(13.0));
+        singleLineHeight = Math.Max(singleLineHeight, GuiElement.scaled(theme.CompactTextSize));
         int width = Math.Max(40, (int)Math.Ceiling(maxTextWidth + padX * 2.0 + GuiElement.scaled(4.0)));
         int height = Math.Max(22, (int)Math.Ceiling((singleLineHeight * lines.Length) + (lineGap * Math.Max(0, lines.Length - 1)) + padY * 2.0));
 
@@ -338,14 +329,14 @@ internal static class SvgTextureHelper
         using var ctx = new Context(surface);
 
         GuiElement.RoundRectangle(ctx, 0.5, 0.5, width - 1.0, height - 1.0, GuiElement.scaled(4.0));
-        ctx.SetSourceRGBA(0.08, 0.07, 0.06, 0.94);
+        theme.TooltipFill.Apply(ctx);
         ctx.FillPreserve();
-        ctx.SetSourceRGBA(0.75, 0.64, 0.45, 0.85);
+        theme.TooltipStroke.Apply(ctx);
         ctx.LineWidth = Math.Max(1.0, GuiElement.scaled(1.0));
         ctx.Stroke();
 
         font.SetupContext(ctx);
-        ctx.SetSourceRGBA(0.96, 0.94, 0.88, 1.0);
+        theme.TooltipText.Apply(ctx);
         double baselineY = padY + singleLineHeight * 0.85;
         foreach (string line in lines)
         {

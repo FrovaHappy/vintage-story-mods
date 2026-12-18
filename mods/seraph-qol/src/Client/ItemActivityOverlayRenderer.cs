@@ -27,12 +27,13 @@ public sealed class ItemActivityOverlayRenderer : IRenderer
     public ItemActivityOverlayRenderer(
         ICoreClientAPI capi,
         SeraphQoLClientConfig config,
-        ItemTrackingSystem tracking)
+        ItemTrackingSystem tracking,
+        SystemUI.SystemUITheme theme)
     {
         _capi = capi;
         _config = config;
         _tracking = tracking;
-        _cards = new ItemActivityCardRenderer(capi);
+        _cards = new ItemActivityCardRenderer(capi, theme);
         _tracking.NotificationsChanged += OnNotificationsChanged;
         _tracking.HistoryCleared += OnHistoryCleared;
     }
@@ -130,7 +131,6 @@ public sealed class ItemActivityOverlayRenderer : IRenderer
             _cards.RowHeight,
             _renderBuffer.Count,
             _cards.HorizontalPaddingScaled,
-            GuiElement.scaled(ItemActivityCardRenderer.VerticalPadding),
             _cards.SegmentGapScaled,
             _cards.IconGapScaled,
             _cards.RowSpacingScaled,

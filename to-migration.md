@@ -1,9 +1,12 @@
 # to-migration.md
 
-Inventario de sistemas heredados detectados durante la revisión de `seraph-qol` y `comerciantes`. **No ejecutar cambios desde este archivo**: cada ítem debe convertirse en un ODD o en una tarea concreta antes de tocarse. Sirve como checklist de futura revisión.
+**Inventario histórico cerrado.** Las secciones 1–3 describen el estado anterior a [la consolidación vanilla](odd/tasks/vanilla-technical-debt.md). La sección 4 se cerró con [política compartida](odd/tasks/shared-policy-authority.md). Para las tareas vigentes, consultar el [roadmap](roadmap.md).
 
-- **Última revisión:** 2026-12-08
+- **Detección:** 2026-12-08 · **Cierre:** 2026-12-18
 - **Alcance revisado:** `mods/seraph-qol/src`, `mods/comerciantes/src`, `modules/ui`, `modules/utils`.
+
+<details>
+<summary>Hallazgos originales y propuestas de la revisión de diciembre</summary>
 
 ## 1. Sistemas de debug heredados
 
@@ -109,22 +112,24 @@ Los ítems de esta sección se cerraron con `odd/tasks/shared-policy-authority.m
 - **`EffectiveServerPolicy`:** reemplazado por `SharedPolicy` compuesta.
 - **`AssetPolicyApplyGate`:** reemplazado por `PolicyOwnershipResolver`.
 
-## 5. Prioridad sugerida para futuras tareas
+</details>
 
-1. **P0 — Debug:** unificar activación, inicializar servidor, eliminar eco a chat por defecto y HTML hardcodeado. Impacto bajo, mejora de diagnóstico.
-2. **P1 — Tema UI:** migrar renderers a `SystemUITheme` y extraer métricas mágicas. Impacto visual, no funcional.
-3. **P2 — Naming heredado:** resolver `SeraphUI`/`SystemUI`/`seraphui` y el guard legado.
-4. **P3 — Service locator/reflexión:** reducir `ClientInstance` y aislar reflexión restante en adaptadores.
+## 5. Resolución
 
-## 6. Relaciones con ODD activos
+1. **Diagnóstico:** `ModDebug` por mod y lado, con configuración en vivo o `VSMODS_DEV_MODE=1`, categorías y salida al log del juego.
+2. **Interfaz:** `SystemUITheme` y estilos específicos de inventario, HUD y menús. Composición vanilla, sin ImGui.
+3. **Nombres y paquetes:** `SystemUI` identifica el módulo embebido. `LegacyModGuard` avisa si `seraphui` está habilitado. El empaquetado comprueba las dependencias y respeta los archivos de interfaz del usuario.
+4. **Parches:** enlaces Harmony por lado, consulta al mundo para comerciantes y adaptadores para accesos privados. El margen de la brújula se calcula con la configuración actual.
 
-- `odd/tasks/shared-policy-authority.md`: fuente única de política, `SettingsService` y fachada read-only. Varios ítems de este inventario (ConfigLib, service locator, `EffectiveServerPolicy`) se cierran allí.
-- `odd/tasks/item-event-history.md`: reemplazo del sistema de historial de ítems. Consume la identidad estable de `ItemStackResolver` y debe evitar nuevas dependencias de `ModDebug`.
+## 6. Referencias
+
+- `odd/tasks/shared-policy-authority.md`: fuente única de política, `SettingsService` y fachada read-only.
+- `odd/tasks/item-event-history.md`: historial de ítems, marcado `defective` y pendiente de rediseño independiente.
 - `odd/tasks/archive/seraphqol-inventory-and-particle-bugfixes.md`: regresiones de cantidades y partículas (cerrado); comparte la verificación de stacks y el cierre visual de partículas.
 - `odd/tasks/item-pickup-and-drop-history.md`: ODD anterior, conservado como referencia de la iteración 2 y de la QA visual.
 
 ## 7. Notas
 
-- Este archivo es un inventario, no un plan de implementación. Cada ítem que se priorice debe pasar a `odd/tasks/` con objetivo, decisiones cerradas, archivos y checklist.
+- Los trabajos nuevos se registran en `odd/tasks/` con objetivo, decisiones cerradas, archivos y checklist.
 - No se debe borrar `LegacyModGuard` ni los avisos de `seraphui` sin confirmar que el mod legado ya no se distribuye.
 - La migración de política compartida tiene su propio ODD: `odd/tasks/shared-policy-authority.md`.

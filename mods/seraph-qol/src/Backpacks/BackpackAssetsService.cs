@@ -23,8 +23,6 @@ public sealed class BackpackAssetsService : IPolicyModule
     private readonly BackpackCapacityCalculator _calculator = new();
     private readonly Dictionary<string, List<ItemStack>> _pendingDropsByPlayerUid = new(StringComparer.Ordinal);
 
-    public string ModuleId => "backpacks";
-
     public void CaptureBaseline(ICoreAPI api)
     {
         if (api.World?.Collectibles == null) return;
@@ -45,13 +43,7 @@ public sealed class BackpackAssetsService : IPolicyModule
 
     public void Apply(ICoreAPI api, SharedPolicy policy, PolicyOwnership ownership)
     {
-        if (!PolicyOwnershipResolver.ShouldApplyAssetPolicy(ownership))
-        {
-            api.Logger.Debug("[SeraphQoL] Backpack capacity policy left to the integrated server in single-player (shared collectibles).");
-            return;
-        }
-
-        if (api.World?.Collectibles == null) return;
+        if (!PolicyOwnershipResolver.ShouldApplyAssetPolicy(ownership) || api.World?.Collectibles == null) return;
 
         BackpackPolicy backpackPolicy = policy.Backpacks;
         int updatedCount = 0;

@@ -399,7 +399,9 @@
   "compass-distance": "{0}m",
   "config-section-debug": "20. Debug & Diagnostics",
   "config-enable-debug-logging": "Enable Debug Logging",
-  "config-enable-debug-logging-comment": "Writes diagnostics to client-main.log; repeated scan and render details stay out of chat, while warnings may be echoed there.",
+  "config-enable-debug-logging-comment": "Writes diagnostics to the client log without posting to chat.",
+  "config-enable-server-debug-logging": "Enable server debug logging",
+  "config-enable-server-debug-logging-comment": "Writes diagnostics such as automatic looting to the server log, independently of client logging.",
   "config-tab-client": "Client",
   "config-tab-server": "Server"
 }

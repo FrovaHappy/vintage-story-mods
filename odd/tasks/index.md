@@ -1,13 +1,15 @@
 # Índice de tareas ODD
 
-- **Última actualización:** 2026-12-11
+- **Última actualización:** 2026-12-18
 - **Convención:** P0 = regresión activa; P1 = base transversal; P2 = reemplazo estructural; P3 = feature pendiente; P4 = cierre visual (sin tareas activas); P5 = cierre documental.
 - **Regla:** cada tarea pendiente vive en su ODD. Los ODD cerrados y no relacionados se conservan en `archive/`.
 
 ## Mapa de relaciones
 
 ```text
-to-migration.md (debug/UI heredados)
+to-migration.md (inventario histórico)
+        │
+        ├── vanilla-technical-debt.md (diagnóstico, SystemUI y parches)
         │
         ├── shared-policy-authority.md (config/red/autoridad)
         │           │
@@ -16,7 +18,8 @@ to-migration.md (debug/UI heredados)
         │           └── item-event-history.md (historial canónico)
 ```
 
-- [`to-migration.md`](../../to-migration.md): inventario de debug heredado, UI hardcodeada, service locator y deuda de config. No es un ODD de implementación.
+- [`to-migration.md`](../../to-migration.md): inventario histórico cerrado por los ODD de deuda vanilla y de política compartida.
+- [`vanilla-technical-debt.md`](./vanilla-technical-debt.md): diagnóstico por mod y lado, tema vanilla compartido y accesos de compatibilidad.
 - [`shared-policy-authority.md`](./shared-policy-authority.md): fuente única de política, `SettingsService`, red versionada y fachada read-only.
 - [`player-state-authority.md`](./player-state-authority.md): estado por jugador versionado (favoritos, locks; item activity queda a la espera de `item-event-history.md`).
 - [`item-event-history.md`](./item-event-history.md): reemplazo del historial de ítems por `ItemObservation` → `ItemEvent` → proyecciones; marcado `defective`, a rediseñar desde cero.

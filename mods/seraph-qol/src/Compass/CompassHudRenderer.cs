@@ -1,4 +1,5 @@
 using Cairo;
+using SystemUI;
 using SeraphQoL.Config;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -17,9 +18,12 @@ public sealed class CompassHudRenderer : IRenderer
     private const string DiamondAssetPath = "textures/compass/direction-marker.svg";
     private const int WaypointRefreshIntervalMs = 1000;
 
-    private static readonly double[] Gold = [0.949, 0.863, 0.627, 1.0];
-    private static readonly double[] DistanceFill = [0.949, 0.949, 0.949, 1.0];
-    private static readonly double[] DarkOutline = [0.169, 0.122, 0.071, 0.95];
+    private static readonly UiTint Gold = new(0.949, 0.863, 0.627, 1);
+    private static readonly UiTint DistanceFill = new(0.949, 0.949, 0.949, 1);
+    private static readonly UiTint DarkOutline = new(0.169, 0.122, 0.071, 0.95);
+    private readonly Vec4f _goldTint = new((float)Gold.R, (float)Gold.G, (float)Gold.B, 1);
+    private readonly Vec4f _labelTint = new(1, 1, 1, 1);
+    private readonly Vec4f _shadowTint = new(0, 0, 0, 1);
 
     private readonly ICoreClientAPI _capi;
     private readonly SeraphQoLModSystem _modSystem;
@@ -191,10 +195,12 @@ public sealed class CompassHudRenderer : IRenderer
         }
 
         float opacity = (float)Math.Clamp(config.CompassOpacity, SeraphQoLClientConfig.MinCompassOpacity, SeraphQoLClientConfig.MaxCompassOpacity);
-        var opacityColor = new Vec4f(1f, 1f, 1f, opacity);
+        _labelTint.A = opacity;
+        _goldTint.A = opacity;
+        _shadowTint.A = (float)_modSystem.ClientTheme.HudSoftShadow.A * opacity;
 
-        DrawLine(frameWidth, lineMargin, lineY, scale, opacityColor);
-        DrawDirections(plan, config, lineY, scale, opacity);
+        DrawLine(frameWidth, lineMargin, lineY, scale, _labelTint);
+        DrawDirections(plan, config, lineY, scale);
 
         if (config.CompassShowWaypoints)
         {
@@ -292,13 +298,13 @@ public sealed class CompassHudRenderer : IRenderer
 
         // Dark outline under the gold line.
         ctx.LineWidth = lineWidth + (outlineWidth * 2.0);
-        ctx.SetSourceRGBA(0.169, 0.122, 0.071, 0.95);
+        DarkOutline.Apply(ctx);
         ctx.MoveTo(lineLeft, centerY);
         ctx.LineTo(lineRight, centerY);
         ctx.Stroke();
 
         ctx.LineWidth = lineWidth;
-        ctx.SetSourceRGBA(0.949, 0.863, 0.627, 1.0);
+        Gold.Apply(ctx);
         ctx.MoveTo(lineLeft, centerY);
         ctx.LineTo(lineRight, centerY);
         ctx.Stroke();
@@ -336,7 +342,7 @@ public sealed class CompassHudRenderer : IRenderer
         ctx.LineTo(baseX, centerY - (height * 0.5));
         ctx.LineTo(baseX, centerY + (height * 0.5));
         ctx.ClosePath();
-        ctx.SetSourceRGBA(0.169, 0.122, 0.071, 0.95);
+        DarkOutline.Apply(ctx);
         ctx.Fill();
 
         double outline = Math.Max(0.5, GuiElement.scaled(0.75));
@@ -348,7 +354,7 @@ public sealed class CompassHudRenderer : IRenderer
         ctx.LineTo(innerBaseX, centerY - innerHalfHeight);
         ctx.LineTo(innerBaseX, centerY + innerHalfHeight);
         ctx.ClosePath();
-        ctx.SetSourceRGBA(0.949, 0.863, 0.627, 1.0);
+        Gold.Apply(ctx);
         ctx.Fill();
     }
 
@@ -356,8 +362,7 @@ public sealed class CompassHudRenderer : IRenderer
         CompassPlan plan,
         SeraphQoLClientConfig config,
         float lineY,
-        double scale,
-        float opacity)
+        double scale)
     {
         EnsureDiamondTexture();
         EnsureLabelTextures(scale);
@@ -367,8 +372,6 @@ public sealed class CompassHudRenderer : IRenderer
         float diamondWidth = (float)GuiElement.scaled(12.0 * scale);
         float diamondHeight = (float)GuiElement.scaled(17.0 * scale);
         float labelY = lineY - (float)GuiElement.scaled(CompassGeometry.LabelOffset * scale);
-        var diamondColor = new Vec4f(0.949f, 0.863f, 0.627f, opacity);
-        var labelColor = new Vec4f(1f, 1f, 1f, opacity);
 
         for (int i = 0; i < CompassDirections.All.Length; i++)
         {
@@ -393,7 +396,7 @@ public sealed class CompassHudRenderer : IRenderer
                 diamondWidth,
                 diamondHeight,
                 45f,
-                diamondColor);
+                _goldTint);
 
             if (_labelTextures.TryGetValue(direction, out LoadedTexture? label) && label.TextureId > 0)
             {
@@ -404,7 +407,7 @@ public sealed class CompassHudRenderer : IRenderer
                     label.Width,
                     label.Height,
                     46f,
-                    labelColor);
+                    _labelTint);
             }
         }
     }
@@ -445,7 +448,7 @@ public sealed class CompassHudRenderer : IRenderer
                 iconSize,
                 iconSize,
                 50f,
-                new Vec4f(0f, 0f, 0f, 0.55f * opacity));
+                _shadowTint);
 
             _capi.Render.Render2DTexturePremultipliedAlpha(
                 icon.TextureId,
@@ -479,7 +482,7 @@ public sealed class CompassHudRenderer : IRenderer
             _distanceTexture.Width,
             _distanceTexture.Height,
             55f,
-            new Vec4f(1f, 1f, 1f, opacity));
+            _labelTint);
     }
 
     private LoadedTexture? ResolveIcon(string iconCode)
@@ -514,12 +517,14 @@ public sealed class CompassHudRenderer : IRenderer
         Vec4f color = ColorUtil.ToRGBAVec4f(argb);
         if (color.A <= 0.001f)
         {
-            color = new Vec4f(0.949f, 0.863f, 0.627f, 1f);
+            color.Set((float)Gold.R, (float)Gold.G, (float)Gold.B, 1f);
         }
 
         color.A *= opacity;
         return color;
     }
+
+    private static float LabelSize(double scale) => (float)Math.Max(6, 16 * scale);
 
     private void EnsureLabelTextures(double scale)
     {
@@ -535,7 +540,7 @@ public sealed class CompassHudRenderer : IRenderer
         _labelScale = scale;
         _labelLanguage = language;
 
-        float fontSize = (float)Math.Max(6.0, 16.0 * scale);
+        float fontSize = LabelSize(scale);
         for (int i = 0; i < CompassDirections.All.Length; i++)
         {
             CompassDirection direction = CompassDirections.All[i];
@@ -559,9 +564,9 @@ public sealed class CompassHudRenderer : IRenderer
         _distanceTexture.Dispose();
         _distanceTexture = CreateOutlinedTextTexture(
             text,
-            (float)Math.Max(6.0, 16.0 * scale),
+            LabelSize(scale),
             DistanceFill,
-            [0.0, 0.0, 0.0, 0.9]);
+            _modSystem.ClientTheme.HudShadow);
     }
 
     private void EnsureDiamondTexture()
@@ -607,11 +612,11 @@ public sealed class CompassHudRenderer : IRenderer
         double radius = (size * 0.5) - 2.0;
 
         ctx.Arc(center, center, radius, 0.0, Math.PI * 2.0);
-        ctx.SetSourceRGBA(0.169, 0.122, 0.071, 0.95);
+        DarkOutline.Apply(ctx);
         ctx.FillPreserve();
         ctx.LineWidth = 2.0;
         ctx.StrokePreserve();
-        ctx.SetSourceRGBA(0.949, 0.863, 0.627, 1.0);
+        Gold.Apply(ctx);
         ctx.Fill();
 
         _capi.Gui.LoadOrUpdateCairoTexture(surface, linearMag: true, ref _fallbackIconTexture);
@@ -620,12 +625,10 @@ public sealed class CompassHudRenderer : IRenderer
     private LoadedTexture CreateOutlinedTextTexture(
         string text,
         float fontSize,
-        double[] fill,
-        double[] outline)
+        UiTint fill,
+        UiTint outline)
     {
-        CairoFont font = CairoFont.WhiteSmallText()
-            .WithFontSize(fontSize)
-            .WithWeight(FontWeight.Bold);
+        CairoFont font = _modSystem.ClientTheme.HudFont(fontSize);
         TextExtents extents = font.GetTextExtents(text);
         double outlineWidth = Math.Max(1.0, GuiElement.scaled(1.0));
         int padding = Math.Max(1, (int)Math.Ceiling(GuiElement.scaled(2.0) + outlineWidth));
@@ -645,13 +648,13 @@ public sealed class CompassHudRenderer : IRenderer
             for (int oy = -1; oy <= 1; oy++)
             {
                 if (ox == 0 && oy == 0) continue;
-                ctx.SetSourceRGBA(outline[0], outline[1], outline[2], outline[3]);
+                outline.Apply(ctx);
                 ctx.MoveTo(padding + (ox * outlineWidth), baseline + (oy * outlineWidth));
                 ctx.ShowText(text);
             }
         }
 
-        ctx.SetSourceRGBA(fill[0], fill[1], fill[2], fill[3]);
+        fill.Apply(ctx);
         ctx.MoveTo(padding, baseline);
         ctx.ShowText(text);
 

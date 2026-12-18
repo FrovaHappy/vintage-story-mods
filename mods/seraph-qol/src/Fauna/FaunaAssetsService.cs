@@ -20,8 +20,6 @@ public sealed class FaunaAssetsService : IPolicyModule
     private readonly Dictionary<string, (double Avg, double Var)> _baseDropQuantities = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, FaunaCategory> _cachedCategoryByEntityCode = new(StringComparer.OrdinalIgnoreCase);
 
-    public string ModuleId => "fauna";
-
     public void CaptureBaseline(ICoreAPI api)
     {
         if (api is not ICoreServerAPI sapi || sapi.World?.EntityTypes == null) return;
@@ -36,13 +34,7 @@ public sealed class FaunaAssetsService : IPolicyModule
 
     public void Apply(ICoreAPI api, SharedPolicy policy, PolicyOwnership ownership)
     {
-        if (!PolicyOwnershipResolver.ShouldApplyAssetPolicy(ownership))
-        {
-            api.Logger.Debug("[SeraphQoL] Fauna policy left to the integrated server in single-player (shared entity types).");
-            return;
-        }
-
-        if (api is ICoreServerAPI sapi)
+        if (PolicyOwnershipResolver.ShouldApplyAssetPolicy(ownership) && api is ICoreServerAPI sapi)
         {
             ApplyToEntityTypes(sapi, policy.Fauna);
         }

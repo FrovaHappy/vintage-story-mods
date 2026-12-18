@@ -35,7 +35,6 @@ public sealed record ItemActivityOverlayLayout(IReadOnlyList<ItemActivityRowLayo
 public static class ItemActivityLayoutCalculator
 {
     public const double DefaultHorizontalPadding = 10.0;
-    public const double DefaultVerticalPadding = 4.0;
     public const double DefaultSegmentGap = 6.0;
     public const double DefaultIconGap = 10.0;
     public const double DefaultRowSpacing = 4.0;
@@ -53,7 +52,6 @@ public static class ItemActivityLayoutCalculator
         double rowHeight,
         int maxVisibleEntries,
         double horizontalPadding = DefaultHorizontalPadding,
-        double verticalPadding = DefaultVerticalPadding,
         double segmentGap = DefaultSegmentGap,
         double iconGap = DefaultIconGap,
         double rowSpacing = DefaultRowSpacing,

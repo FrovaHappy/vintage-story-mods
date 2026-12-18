@@ -86,6 +86,7 @@ public sealed class SeraphQoLServerConfig
 
     // Inventario y Contenedores
     public bool EnableInventoryManagement { get; set; } = true;
+    public bool EnableServerDebugLogging { get; set; }
     public bool EnableStoreNearby { get; set; } = true;
     public int StoreNearbyRadius { get; set; } = 6;
     public bool RequireLandClaimPermission { get; set; } = true;

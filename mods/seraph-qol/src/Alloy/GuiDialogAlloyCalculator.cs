@@ -25,7 +25,7 @@ public sealed class GuiDialogAlloyCalculator : UiDialogBase
     private int _fuelIndex;
 
     public GuiDialogAlloyCalculator(ICoreClientAPI capi, SeraphQoLModSystem modSystem, AlloyDepositService depositService)
-        : base(capi)
+        : base(capi, modSystem.ClientTheme)
     {
         _modSystem = modSystem;
         _depositService = depositService;
@@ -230,7 +230,7 @@ public sealed class GuiDialogAlloyCalculator : UiDialogBase
         int activeMultIdx = Math.Clamp(_stepMultiplierIndex, 0, StepMultipliers.Length - 1);
         composer.AddTextToggleButtons(
             multLabels,
-            Theme.BodyFont().WithFontSize(12),
+            Theme.BodyFont().WithFontSize(Theme.SmallButtonSize),
             idx =>
             {
                 _stepMultiplierIndex = Math.Clamp(idx, 0, StepMultipliers.Length - 1);
@@ -251,9 +251,7 @@ public sealed class GuiDialogAlloyCalculator : UiDialogBase
             int pctRounded = (int)Math.Round(need.Ratio * 100.0);
             string line = $"{need.Label}: {pctRounded}% | +{need.ItemsToDeposit}/{need.ItemsNeededTotal} ({need.AvailableItemCount})";
 
-            CairoFont ingFont = need.MissingUnitsAfterDeposit == 0
-                ? Theme.PositiveFont(detail: false).WithFontSize(13)
-                : Theme.Font([0.96, 0.95, 0.92, 1.0]).WithFontSize(13);
+            CairoFont ingFont = Theme.CompactFont(need.MissingUnitsAfterDeposit == 0 ? Theme.PositiveColor : Theme.LightColor);
 
             composer.AddStaticText(line, ingFont,
                 ElementBounds.Fixed(10, cardY + 2, w - 78, 22), $"txtIng{i}");
@@ -277,14 +275,13 @@ public sealed class GuiDialogAlloyCalculator : UiDialogBase
                 }, ElementBounds.Fixed(w - 36, cardY, 24, 22), $"btnIngPlus{i}");
             }
 
-            cardY += 28;
+            cardY += Theme.RowHeight;
         }
 
         string statusText = plan.CanFulfillFromInventory
             ? SeraphQoLLang.Get("alloy-status-ready", plan.RequiredMeltTempC)
             : SeraphQoLLang.Get("alloy-status-missing", plan.RequiredMeltTempC);
-        CairoFont statusFont = (plan.CanFulfillFromInventory ? Theme.PositiveFont(detail: false, bold: true) : Theme.WarningFont(detail: false, bold: true))
-            .WithFontSize(13);
+        CairoFont statusFont = Theme.CompactFont(plan.CanFulfillFromInventory ? Theme.PositiveColor : Theme.WarningColor, bold: true);
         composer.AddStaticText(statusText, statusFont,
             ElementBounds.Fixed(10, y + 130, w - 20, 22), "txtAlloyStatus");
 
@@ -370,7 +367,7 @@ public sealed class GuiDialogAlloyCalculator : UiDialogBase
         }
         else
         {
-            composer.AddStaticText(SeraphQoLLang.Get("alloy-no-fuel"), Theme.WarningFont(detail: false).WithFontSize(13),
+            composer.AddStaticText(SeraphQoLLang.Get("alloy-no-fuel"), Theme.CompactFont(Theme.WarningColor),
                 ElementBounds.Fixed(0, y, w, 24), "txtNoFuel");
             y += 30;
             composer.AddActionButton(SeraphQoLLang.Get("alloy-btn-deposit-items"), () =>

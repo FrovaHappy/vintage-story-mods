@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Cairo;
-using Modules.Utils;
 using SeraphQoL.Config;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -14,6 +13,16 @@ namespace SeraphQoL.Exploration;
 /// </summary>
 public sealed class GroundItemHighlightRenderer : IRenderer
 {
+    private static readonly SystemUI.UiTint MarkerFill = new(0.82, 0.60, 0.38, 0.55);
+    private static readonly SystemUI.UiTint MarkerStroke = new(0.94, 0.74, 0.50, 0.98);
+    private readonly TextBackground _labelBackground = new()
+    {
+        FillColor = [0.10, 0.07, 0.05, 0.82],
+        BorderWidth = 1.2,
+        BorderColor = [0.90, 0.70, 0.46, 0.95],
+        Radius = 3,
+        Padding = 4
+    };
     private const int MarkerTexSize = 32;
     private const int MaxLabelCacheEntries = 64;
     private const int ScanIntervalMs = 200;
@@ -109,7 +118,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
 
         float markerSize = (float)GuiElement.scaled(18.0);
         long renderStarted = Stopwatch.GetTimestamp();
-        long allocatedBefore = ModDebug.Enabled ? GC.GetAllocatedBytesForCurrentThread() : 0;
+        long allocatedBefore = _modSystem.Diagnostics.Enabled ? GC.GetAllocatedBytesForCurrentThread() : 0;
         int projectedCount = 0;
         int drawnCount = 0;
         int drawnLabels = 0;
@@ -163,7 +172,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
             }
         }
 
-        long allocatedBytes = ModDebug.Enabled
+        long allocatedBytes = _modSystem.Diagnostics.Enabled
             ? GC.GetAllocatedBytesForCurrentThread() - allocatedBefore
             : 0;
         LogRenderPerformance(nowMs, renderStarted, projectedCount, drawnCount, drawnLabels, allocatedBytes);
@@ -172,7 +181,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
     private void RefreshCandidates(SeraphQoLClientConfig cfg, long nowMs)
     {
         long started = Stopwatch.GetTimestamp();
-        long allocatedBefore = ModDebug.Enabled ? GC.GetAllocatedBytesForCurrentThread() : 0;
+        long allocatedBefore = _modSystem.Diagnostics.Enabled ? GC.GetAllocatedBytesForCurrentThread() : 0;
         _cachedIndicators.Clear();
 
         EntityPlayer? playerEntity = _capi.World?.Player?.Entity;
@@ -185,7 +194,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
         double queryMs = Stopwatch.GetElapsedTime(queryStarted).TotalMilliseconds;
         if (nearby == null || nearby.Length == 0)
         {
-            long allocatedBytes = ModDebug.Enabled
+            long allocatedBytes = _modSystem.Diagnostics.Enabled
                 ? GC.GetAllocatedBytesForCurrentThread() - allocatedBefore
                 : 0;
             LogScanPerformance(nowMs, started, queryMs, 0.0, 0.0, 0, 0, false, allocatedBytes);
@@ -229,7 +238,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
             nearby.Length,
             _candidates.Count,
             showLabels,
-            ModDebug.Enabled ? GC.GetAllocatedBytesForCurrentThread() - allocatedBefore : 0);
+            _modSystem.Diagnostics.Enabled ? GC.GetAllocatedBytesForCurrentThread() - allocatedBefore : 0);
     }
 
     private void LogScanPerformance(
@@ -244,13 +253,13 @@ public sealed class GroundItemHighlightRenderer : IRenderer
         long allocatedBytes)
     {
         double totalMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        if (!ModDebug.Enabled) return;
+        if (!_modSystem.Diagnostics.Enabled) return;
 
         long minimumIntervalMs = totalMs >= 2.0 ? 1000 : 5000;
         if (nowMs - _lastScanPerfLogMs < minimumIntervalMs) return;
 
         _lastScanPerfLogMs = nowMs;
-        ModDebug.Log(
+        _modSystem.Diagnostics.Log(
             "GroundItem/Perf",
             "stage=scan total={0:0.00}ms alloc={1}B query={2:0.00}ms candidates={3:0.00}ms planner={4:0.00}ms entities={5} candidatesCount={6} indicators={7} labels={8}",
             totalMs,
@@ -273,7 +282,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
         long allocatedBytes)
     {
         double elapsedMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        if (!ModDebug.Enabled) return;
+        if (!_modSystem.Diagnostics.Enabled) return;
 
         if (_renderWindowStartedMs == 0)
         {
@@ -292,7 +301,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
 
         if (nowMs - _renderWindowStartedMs < 1000) return;
 
-        ModDebug.Log(
+        _modSystem.Diagnostics.Log(
             "GroundItem/Perf",
             "stage=render window={0}ms frames={1} avg={2:0.00}ms max={3:0.00}ms avgAlloc={4}B maxAlloc={5}B avgIndicators={6:0.0} maxIndicators={7} avgDrawn={8:0.0} avgLabels={9:0.0}",
             nowMs - _renderWindowStartedMs,
@@ -336,9 +345,9 @@ public sealed class GroundItemHighlightRenderer : IRenderer
         ctx.LineTo(c, c + r);
         ctx.LineTo(c - r, c);
         ctx.ClosePath();
-        ctx.SetSourceRGBA(0.82, 0.60, 0.38, 0.55);
+        MarkerFill.Apply(ctx);
         ctx.FillPreserve();
-        ctx.SetSourceRGBA(0.94, 0.74, 0.50, 0.98);
+        MarkerStroke.Apply(ctx);
         ctx.LineWidth = 2.5;
         ctx.Stroke();
 
@@ -365,15 +374,7 @@ public sealed class GroundItemHighlightRenderer : IRenderer
             }
         }
 
-        var font = CairoFont.WhiteSmallText().WithWeight(FontWeight.Bold);
-        LoadedTexture created = _capi.Gui.TextTexture.GenTextTexture(text, font, new TextBackground
-        {
-            FillColor = [0.10, 0.07, 0.05, 0.82],
-            BorderWidth = 1.2,
-            BorderColor = [0.90, 0.70, 0.46, 0.95],
-            Radius = 3,
-            Padding = 4
-        });
+        LoadedTexture created = _capi.Gui.TextTexture.GenTextTexture(text, _modSystem.ClientTheme.HudFont(), _labelBackground);
         _labelTextures[text] = created;
         _labelLru.AddLast(text);
 

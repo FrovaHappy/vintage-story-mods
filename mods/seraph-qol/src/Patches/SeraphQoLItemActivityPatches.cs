@@ -43,7 +43,7 @@ public static class SeraphQoLItemActivityPatches
     {
         if (!__result || !__state.Valid) return;
 
-        SeraphQoLClientPatches.ClientInstance?.RecordPlayerDrop(__state.Item, __state.Quantity, __state.Source);
+        PatchBindings.Client?.RecordPlayerDrop(__state.Item, __state.Quantity, __state.Source);
     }
 
     public readonly struct DropCapture

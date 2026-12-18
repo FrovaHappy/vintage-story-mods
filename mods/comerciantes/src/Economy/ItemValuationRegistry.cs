@@ -45,7 +45,7 @@ public sealed class ItemValuationRegistry
         IAsset? asset = api.Assets.TryGet(new AssetLocation("tradersoverhaul", "config/item_values.json"));
         if (asset == null)
         {
-            api.Logger.Warning("[TradersOverhaul] No se encontro config/item_values.json; usando valores inferidos.");
+            api.Logger.Warning("[TradersOverhaul] Missing config/item_values.json; using inferred values.");
             return;
         }
 

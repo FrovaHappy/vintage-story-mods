@@ -24,7 +24,7 @@
 - Fauna starts on the `Vanilla` preset: `EnableFaunaRebalance` is off and all health/drop multipliers are `1.0`. Animal balance only changes after selecting another preset or editing multipliers manually.
 - Stack sizes, backpack capacity, AutoLoot and loot profiles remain opt-in and disabled by default, so a fresh install keeps vanilla inventory and loot behavior until those modules are enabled.
 - Los límites de stack se calculan desde una base original inmutable por collectible: las resincronizaciones de política no duplican el máximo, por lo que los merges del cliente coinciden con el servidor y no dejan stacks fantasma. En single-player solo el servidor integrado aplica la política sobre los collectibles compartidos, evitando que el cliente vuelva a duplicar la base; la capacidad de mochila sigue la misma regla.
-- The built-in settings dialog (`Ctrl+Alt+O`) groups client and server options into tabs and sub-tabs with help, per-setting reset, a globe button for single-player global promotion, Reset All and Save.
+- The settings dialog (`Ctrl+Alt+O`) uses vanilla controls and needs no extra UI mod. It groups client and server options into tabs and sub-tabs with help, per-setting reset, a globe button for single-player global promotion, Reset All and Save.
 
 ## Bloomery Menu
 
@@ -52,7 +52,7 @@
 - Persistent player storages, including modded hotbars, hunter bags and pouches, are tracked as possession. Transient system inventories such as the creative catalogue and the `ground` drop-staging inventory are ignored. Before a drop or pickup is written to history, it is corroborated against a matching world item entity appearing or being collected near the player (`~8` blocks, `~1 s`). Internal moves, sorting, quick-swaps and modded inventory reshuffles therefore produce no phantom entries, and resizing a modded inventory silently re-baselines. Container transfers are unaffected.
 - Ruined, collapsed and other retrieve-only containers are not sorted by default. Server admins can opt in with the `AllowSortingRuinedContainers` policy setting (off by default).
 - The HUD defaults to 10 visible cards and supports all four screen corners plus X/Y offsets through the settings dialog.
-- When debug logging is enabled (or `SERAPHQOL_DEV_MODE=1`), diagnostics are written to `client-main.log` without echoing repeated scan/render details to chat. History summaries report the action, event, and record count.
+- `EnableDebugLogging` (client) and `EnableServerDebugLogging` (server) send diagnostics to their respective debug logs without posting to chat. Developers can enable diagnostics at startup with `VSMODS_DEV_MODE=1` or `SERAPHQOL_DEV_MODE=1`.
 
 ## Estado de Media y Templates
 

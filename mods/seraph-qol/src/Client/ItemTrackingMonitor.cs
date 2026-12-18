@@ -1,4 +1,5 @@
 using System.Globalization;
+using Modules.Utils;
 using Modules.Utils.Inventory;
 using SeraphQoL.Config;
 using SeraphQoL.Inventory;
@@ -46,12 +47,13 @@ public sealed class ItemTrackingMonitor : IDisposable
     public ItemTrackingMonitor(
         ICoreClientAPI capi,
         SeraphQoLClientConfig config,
-        ItemTrackingSystem tracking)
+        ItemTrackingSystem tracking,
+        ModDebug diagnostics)
     {
         _capi = capi ?? throw new ArgumentNullException(nameof(capi));
         _config = config ?? throw new ArgumentNullException(nameof(config));
         _tracking = tracking ?? throw new ArgumentNullException(nameof(tracking));
-        _worldLedger = new WorldItemLedger(capi, config);
+        _worldLedger = new WorldItemLedger(capi, config, diagnostics);
     }
 
     public void Initialize()
@@ -114,7 +116,7 @@ public sealed class ItemTrackingMonitor : IDisposable
         // Single reconciliation per frame (see class comment above).
         if (_tracking.PendingCount > 0)
         {
-            _tracking.Flush(nowMs, CurrentTotals());
+            _tracking.Flush(CurrentTotals());
         }
 
         _tracking.PruneExpired(nowMs, _config.ItemActivityDisplayDurationMs);

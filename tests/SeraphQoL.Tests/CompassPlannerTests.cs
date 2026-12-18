@@ -6,6 +6,15 @@ namespace SeraphQoL.Tests;
 public sealed class CompassPlannerTests
 {
     [Theory]
+    [InlineData(72, 1, 128)]
+    [InlineData(32, 2, 174)]
+    [InlineData(32, 0, 88)]
+    public void BlockInfoClearsCompassAtConfiguredScale(int offset, double scale, double expected)
+    {
+        Assert.Equal(expected, CompassGeometry.ComputeBlockInfoMargin(offset, scale), 6);
+    }
+
+    [Theory]
     [InlineData(-10.0, 350.0)]
     [InlineData(370.0, 10.0)]
     [InlineData(0.0, 0.0)]

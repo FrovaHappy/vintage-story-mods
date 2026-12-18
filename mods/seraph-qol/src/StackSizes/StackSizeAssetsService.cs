@@ -12,8 +12,6 @@ public sealed class StackSizeAssetsService : IPolicyModule
 {
     private readonly StackSizeCalculator _calculator = new();
 
-    public string ModuleId => "stacks";
-
     public void CaptureBaseline(ICoreAPI api)
     {
         if (api.World?.Collectibles == null) return;
@@ -28,13 +26,7 @@ public sealed class StackSizeAssetsService : IPolicyModule
 
     public void Apply(ICoreAPI api, SharedPolicy policy, PolicyOwnership ownership)
     {
-        if (!PolicyOwnershipResolver.ShouldApplyAssetPolicy(ownership))
-        {
-            api.Logger.Debug("[SeraphQoL] Stack size policy left to the integrated server in single-player (shared collectibles).");
-            return;
-        }
-
-        if (api.World?.Collectibles == null) return;
+        if (!PolicyOwnershipResolver.ShouldApplyAssetPolicy(ownership) || api.World?.Collectibles == null) return;
 
         StackPolicy stackPolicy = policy.Stacks;
         int updatedCount = 0;

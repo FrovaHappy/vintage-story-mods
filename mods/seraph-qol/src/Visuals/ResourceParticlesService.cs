@@ -1,4 +1,3 @@
-using Modules.Utils;
 using SeraphQoL.Config;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -80,7 +79,7 @@ public sealed class ResourceParticlesService
     private void CaptureWildcard(string wildcard)
     {
         Block[]? found = _capi.World.SearchBlocks(new AssetLocation("game", wildcard));
-        ModDebug.Log("ResourceParticles", $"capture wildcard={wildcard} matched={found?.Length ?? 0}", echoToChat: false);
+        if (_modSystem.Diagnostics.Enabled) _modSystem.Diagnostics.Log("ResourceParticles", "capture wildcard={0} matched={1}", wildcard, found?.Length ?? 0);
         if (found == null) return;
         foreach (Block blk in found)
         {
@@ -92,7 +91,7 @@ public sealed class ResourceParticlesService
     private void AttachToWildcard(string wildcard, AdvancedParticleProperties[] extra, System.Func<string, bool>? matches = null)
     {
         Block[]? blocks = _capi.World.SearchBlocks(new AssetLocation("game", wildcard));
-        ModDebug.Log("ResourceParticles", $"attach wildcard={wildcard} matched={blocks?.Length ?? 0}", echoToChat: false);
+        if (_modSystem.Diagnostics.Enabled) _modSystem.Diagnostics.Log("ResourceParticles", "attach wildcard={0} matched={1}", wildcard, blocks?.Length ?? 0);
         if (blocks == null) return;
 
         foreach (Block blk in blocks)
@@ -110,7 +109,7 @@ public sealed class ResourceParticlesService
         }
     }
 
-    private static AdvancedParticleProperties[] CreateParticles(ResourceCategory category)
+    private AdvancedParticleProperties[] CreateParticles(ResourceCategory category)
     {
         return category switch
         {
@@ -252,7 +251,7 @@ public sealed class ResourceParticlesService
         return [p];
     }
 
-    private static AdvancedParticleProperties[] CreateRuinedChestParticles()
+    private AdvancedParticleProperties[] CreateRuinedChestParticles()
     {
         AdvancedParticleProperties dust = CreateRisingParticle(
             new ParticleTint(40f, 5f, 170f, 25f, 190f, 25f, 140f, 30f),
@@ -276,7 +275,7 @@ public sealed class ResourceParticlesService
         return [dust, glint];
     }
 
-    private static AdvancedParticleProperties[] CreateCrackedVesselParticles()
+    private AdvancedParticleProperties[] CreateCrackedVesselParticles()
     {
         AdvancedParticleProperties dust = CreateRisingParticle(
             new ParticleTint(22f, 5f, 150f, 25f, 155f, 20f, 140f, 30f),
@@ -301,7 +300,7 @@ public sealed class ResourceParticlesService
         return [dust, shards];
     }
 
-    private static AdvancedParticleProperties[] CreateBonySoilParticles()
+    private AdvancedParticleProperties[] CreateBonySoilParticles()
     {
         AdvancedParticleProperties dust = CreateRisingParticle(
             new ParticleTint(38f, 5f, 25f, 10f, 215f, 15f, 110f, 25f),
@@ -326,7 +325,7 @@ public sealed class ResourceParticlesService
         return [dust, flecks];
     }
 
-    private static AdvancedParticleProperties CreateRisingParticle(
+    private AdvancedParticleProperties CreateRisingParticle(
         ParticleTint tint,
         float quantity,
         float quantityVariance,
@@ -341,7 +340,7 @@ public sealed class ResourceParticlesService
         float worstCaseRise = ResourceParticleRiseCap.WorstCaseEnvelopeRise(size, sizeVariance);
         if (!ResourceParticleRiseCap.IsWithinCap(worstCaseRise))
         {
-            ModDebug.LogWarning("ResourceParticles", "rising particle worst-case rise {0} exceeds cap {1}", worstCaseRise, ResourceParticleRiseCap.MaxRiseBlocks);
+            _modSystem.Diagnostics.LogWarning("ResourceParticles", "rising particle worst-case rise {0} exceeds cap {1}", worstCaseRise, ResourceParticleRiseCap.MaxRiseBlocks);
         }
 
         return new AdvancedParticleProperties

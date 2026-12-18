@@ -1,5 +1,5 @@
-using HarmonyLib;
 using SeraphQoL.Config;
+using SystemUI;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 
@@ -17,7 +17,9 @@ public sealed class HandbookFillButtonComponent : RichTextComponentBase
     private const double UnscaledRightGapBeforeEquals = 4.0;
     private const double TooltipHoverDelaySeconds = 1.0;
 
-    private static readonly double[] MissingButtonTint = [1.0, 0.45, 0.45, 1.0];
+    private const double FirstButtonY = 102;
+    private const double SymbolFontSize = 32;
+    private readonly SystemUITheme _theme;
 
     private readonly HandbookRecipeService _service;
     private readonly GridRecipe[] _recipes;
@@ -39,9 +41,11 @@ public sealed class HandbookFillButtonComponent : RichTextComponentBase
         HandbookRecipeService service,
         int buttonIndex,
         bool fillMax,
-        GridRecipe[] recipes)
+        GridRecipe[] recipes,
+        SystemUITheme theme)
         : base(capi)
     {
+        _theme = theme;
         _service = service;
         _buttonIndex = buttonIndex;
         _fillMax = fillMax;
@@ -72,7 +76,7 @@ public sealed class HandbookFillButtonComponent : RichTextComponentBase
         out double nextOffsetX)
     {
         double x = offsetX - GuiElement.scaled(UnscaledLeftOverlap);
-        double y = lineY + GuiElement.scaled(102.0 - (_buttonIndex * VerticalButtonSpacing));
+        double y = lineY + GuiElement.scaled(FirstButtonY - (_buttonIndex * VerticalButtonSpacing));
         double size = GuiElement.scaled(UnscaledButtonSize);
 
         BoundsPerLine = [new LineRectangled(x, y, size, size)];
@@ -148,7 +152,7 @@ public sealed class HandbookFillButtonComponent : RichTextComponentBase
     private void UpdateMissingAppearance(bool isMissing)
     {
         _button.Dispose();
-        _button = CreateButton(api, _label, _bounds, isMissing ? MissingButtonTint : null);
+        _button = CreateButton(api, _label, _bounds, isMissing ? _theme.MissingColor : null);
 
         string tip = isMissing
             ? $"{_baseTooltip}\n{SeraphQoLLang.Get("handbook-tooltip-missing-ingredients")}"
@@ -162,15 +166,15 @@ public sealed class HandbookFillButtonComponent : RichTextComponentBase
         ElementBounds bounds,
         double[]? textColor)
     {
-        CairoFont normal = CairoFont.ButtonText();
-        CairoFont pressed = CairoFont.ButtonPressedText();
+        CairoFont normal = _theme.ButtonFont();
+        CairoFont pressed = _theme.PressedFont();
         if (textColor != null)
         {
             normal = normal.WithColor(textColor);
             pressed = pressed.WithColor(textColor);
         }
 
-        double fontSize = GuiElement.scaled(32.0);
+        double fontSize = GuiElement.scaled(SymbolFontSize);
         normal.UnscaledFontsize = fontSize;
         pressed.UnscaledFontsize = fontSize;
 
@@ -186,25 +190,16 @@ public sealed class HandbookFillButtonComponent : RichTextComponentBase
             PlaySound = false
         };
 
-        Traverse tr = Traverse.Create(button);
-        AdjustTextOffset(tr.Field<GuiElementStaticText>("normalText").Value);
-        AdjustTextOffset(tr.Field<GuiElementStaticText>("pressedText").Value);
+        HandbookButtonAccess.AlignSymbols(button, _offsetX, _offsetY);
         button.ComposeElements(null, null);
         return button;
     }
 
-    private static GuiElementHoverText CreateHoverText(ICoreClientAPI capi, string text, ElementBounds bounds)
+    private GuiElementHoverText CreateHoverText(ICoreClientAPI capi, string text, ElementBounds bounds)
     {
-        var hover = new GuiElementHoverText(capi, text, CairoFont.WhiteSmallText(), 220, bounds);
+        var hover = new GuiElementHoverText(capi, text, _theme.BodyFont(), _theme.HoverTextWidth, bounds);
         hover.SetAutoDisplay(false);
         return hover;
-    }
-
-    private void AdjustTextOffset(GuiElementStaticText? textElem)
-    {
-        if (textElem == null) return;
-        textElem.offsetX = GuiElement.scaled(_offsetX);
-        textElem.offsetY = GuiElement.scaled(_offsetY);
     }
 
     private bool HandleClick()

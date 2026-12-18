@@ -24,7 +24,7 @@ public class ItemTrackingSystemTests
 
         // The pair is complete, so the very first flush emits it: no settle
         // delay stands between the change and the event.
-        IReadOnlyList<ItemEvent> flushed = tracking.Flush(110);
+        IReadOnlyList<ItemEvent> flushed = tracking.Flush();
 
         Assert.Single(flushed);
         Assert.Single(ledger.Snapshot());
@@ -43,7 +43,7 @@ public class ItemTrackingSystemTests
             tracking.Enqueue(obs);
         }
 
-        IReadOnlyList<ItemEvent> flushed = tracking.Flush(210);
+        IReadOnlyList<ItemEvent> flushed = tracking.Flush();
 
         var appended = Assert.Single(flushed);
         Assert.Equal(ItemEventKind.Pickup, appended.Kind);
@@ -70,7 +70,7 @@ public class ItemTrackingSystemTests
         tracking.Enqueue(ItemEventFixtures.Obs(1_000, ItemEventFixtures.Flint, 2,
             ItemEventFixtures.Hotbar0, ItemObservationDirection.LeavingPlayer, ItemObservationOrigin.Inferred));
 
-        IReadOnlyList<ItemEvent> dropped = tracking.Flush(1_000);
+        IReadOnlyList<ItemEvent> dropped = tracking.Flush();
 
         var drop = Assert.Single(dropped);
         Assert.Equal(ItemEventKind.Drop, drop.Kind);
@@ -82,7 +82,7 @@ public class ItemTrackingSystemTests
         tracking.Enqueue(ItemEventFixtures.Obs(1_500, ItemEventFixtures.Flint, 2,
             ItemEventFixtures.Hotbar0, ItemObservationDirection.EnteringPlayer));
 
-        IReadOnlyList<ItemEvent> picked = tracking.Flush(1_500);
+        IReadOnlyList<ItemEvent> picked = tracking.Flush();
 
         var pickup = Assert.Single(picked);
         Assert.Equal(ItemEventKind.Pickup, pickup.Kind);
@@ -97,7 +97,7 @@ public class ItemTrackingSystemTests
         bool raised = false;
         tracking.EventsAppended += _ => raised = true;
 
-        Assert.Empty(tracking.Flush(10_000));
+        Assert.Empty(tracking.Flush());
         Assert.False(raised);
         Assert.Equal(0, ledger.Count);
     }
@@ -111,7 +111,7 @@ public class ItemTrackingSystemTests
             tracking.Enqueue(obs);
         }
 
-        IReadOnlyList<ItemEvent> flushed = tracking.Flush(1_000);
+        IReadOnlyList<ItemEvent> flushed = tracking.Flush();
 
         Assert.Equal(2, flushed.Count);
         Assert.Equal(2, ledger.Count);
@@ -129,7 +129,7 @@ public class ItemTrackingSystemTests
             tracking.Enqueue(obs);
         }
 
-        IReadOnlyList<ItemEvent> flushed = tracking.Flush(1_000);
+        IReadOnlyList<ItemEvent> flushed = tracking.Flush();
 
         Assert.Empty(flushed);
         Assert.Equal(0, ledger.Count);
@@ -147,7 +147,7 @@ public class ItemTrackingSystemTests
             tracking.Enqueue(obs);
         }
 
-        tracking.Flush(1_000);
+        tracking.Flush();
         Assert.Single(ledger.Snapshot());
 
         bool cleared = false;
@@ -230,7 +230,7 @@ public class ItemTrackingSystemTests
             tracking.Enqueue(obs);
         }
 
-        IReadOnlyList<ItemEvent> flushed = tracking.Flush(10_000);
+        IReadOnlyList<ItemEvent> flushed = tracking.Flush();
 
         ItemEvent appended = Assert.Single(flushed);
         Assert.Equal(new[] { existing }, raised);
@@ -275,7 +275,6 @@ public class ItemTrackingSystemTests
         }
 
         IReadOnlyList<ItemEvent> flushed = tracking.Flush(
-            1_000,
             new Dictionary<ItemKey, int> { [ItemEventFixtures.Flint] = 3 });
 
         Assert.Single(flushed);
@@ -298,14 +297,14 @@ public class ItemTrackingSystemTests
         tracking.Enqueue(ItemEventFixtures.Obs(
             1_000, ItemEventFixtures.Flint, 1, ItemEventFixtures.World, ItemObservationDirection.LeavingPlayer));
 
-        Assert.Empty(tracking.Flush(1_200));
+        Assert.Empty(tracking.Flush());
         Assert.Equal(0, tracking.PendingCount);
         Assert.Equal(0, ledger.Count);
 
         tracking.Enqueue(ItemEventFixtures.Obs(
             1_500, ItemEventFixtures.Flint, 1, ItemEventFixtures.Hotbar0, ItemObservationDirection.EnteringPlayer));
 
-        Assert.Empty(tracking.Flush(1_700));
+        Assert.Empty(tracking.Flush());
         Assert.Equal(0, ledger.Count);
         Assert.Equal(0, tracking.PendingCount);
     }
@@ -324,7 +323,7 @@ public class ItemTrackingSystemTests
                 ItemEventFixtures.World, ItemObservationDirection.LeavingPlayer));
             tracking.Enqueue(ItemEventFixtures.Obs(ts, ItemEventFixtures.Flint, qty,
                 ItemEventFixtures.Hotbar0, ItemObservationDirection.EnteringPlayer));
-            tracking.Flush(ts);
+            tracking.Flush();
         }
 
         Pickup(1_000, 1);
@@ -380,7 +379,7 @@ public class ItemTrackingSystemTests
             tracking.Enqueue(obs);
         }
 
-        tracking.Flush(1_000);
+        tracking.Flush();
 
         IReadOnlyList<ItemNotification>? raised = null;
         tracking.NotificationsChanged += notifications => raised = notifications;
