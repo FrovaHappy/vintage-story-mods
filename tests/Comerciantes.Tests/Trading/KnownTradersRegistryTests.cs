@@ -5,6 +5,40 @@ namespace Comerciantes.Tests;
 
 public sealed class KnownTradersRegistryTests
 {
+    [Fact]
+    public void RetiredMarketCannotBeRevivedByHistoricalRecords()
+    {
+        var directory = new KnownTradersRegistry();
+        directory.RecordVisit("a", CreateRecord(7, "A", 40));
+        directory.RecordVisit("b", CreateRecord(7, "A", 40));
+        directory.Retire(7);
+        directory.ImportStateJson(directory.ExportStateJson());
+        Assert.Null(directory.MarketFor("a", 7));
+        Assert.Null(directory.MarketFor("b", 7));
+        Assert.NotNull(directory.GetKnownTrader("a", 7));
+    }
+
+    [Fact]
+    public void MarketStockIsSharedWithoutSharingVisitHistory()
+    {
+        var directory = new KnownTradersRegistry();
+        var first = CreateRecord(7, "A", 40);
+        first.SellingOffers.Add(new() { ItemCode = "game:axe", Stock = 1, StackSize = 1 });
+        directory.RecordVisit("a", first);
+        var second = CreateRecord(7, "B", 40);
+        second.LastSeenTotalDays = 6;
+        second.SellingOffers.Add(new() { ItemCode = "game:axe", Stock = 1, StackSize = 1 });
+        directory.RecordVisit("b", second);
+        directory.MarketFor("a", 7)!.SellingOffers[0].Stock--;
+        directory.ImportStateJson(directory.ExportStateJson());
+        Assert.Equal(0, directory.MarketFor("b", 7)!.SellingOffers[0].Stock);
+        Assert.Equal(1, directory.GetKnownTrader("b", 7)!.SellingOffers[0].Stock);
+        Assert.Null(directory.MarketFor("unknown", 7));
+        Assert.Equal(5, directory.GetKnownTrader("a", 7)!.LastSeenTotalDays);
+        Assert.Equal(0, directory.ReconcileStock(7, 7, 0, "game:axe", 1, 1));
+        Assert.Equal(1, directory.ReconcileStock(7, 12, 0, "game:axe", 1, 1));
+    }
+
     private static KnownTraderRecord CreateRecord(long entityId, string name, int money) => new()
     {
         EntityId = entityId,

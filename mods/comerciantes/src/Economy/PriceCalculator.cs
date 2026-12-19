@@ -1,428 +1,182 @@
-using Vintagestory.API.Common;
-using Vintagestory.API.MathTools;
-
 namespace Comerciantes;
 
-public sealed record ItemValuationResult(
-    double BaseValue,
-    double AffinityMod,
-    double DemandMod,
-    double SaturationMod,
-    double ConditionMod,
-    int MinLotSize,
-    int LotGearPayout,
-    double DeltaPct,
-    bool IsTradeable,
-    bool IsOverstocked = false,
-    bool IsVolumeCapped = false,
-    bool IsUnitCapped = false);
-
-/// <summary>
-/// Calcula el precio final, lote minimo entero y tendencia de variacion de un item.
-/// </summary>
-public sealed class PriceCalculator
+public sealed record MarketView(double Target, double Deviation, double Budget, double Region,
+    double Season, double Spent, double Anchor = double.PositiveInfinity)
 {
-    private readonly ItemValuationRegistry _valuations;
-    private readonly TraderAffinityMatrix _affinities;
-    private readonly WorldSaturationRegistry _saturation;
-    private readonly SaturationGroupRegistry _groups;
-    private readonly SaturationCapRegistry _caps;
-    private readonly SaturationCapLedger _capLedger;
+    public double Reserve => Math.Max(0, Target + Deviation);
+}
 
-    public PriceCalculator(
-        ItemValuationRegistry valuations,
-        TraderAffinityMatrix affinities,
-        WorldSaturationRegistry saturation,
-        SaturationGroupRegistry? groups = null,
-        SaturationCapRegistry? caps = null,
-        SaturationCapLedger? capLedger = null)
+public sealed record MarketItem(string Identity, string Family, double Value, double Units,
+    double Condition, double Affinity, MarketView View, int Credit = 0, int MaxUnits = 0,
+    double MaxGev = 0, int Sold = 0, double Volume = 0, double Request = 1,
+    double Quota = double.PositiveInfinity, double Funds = double.PositiveInfinity,
+    bool Regional = false, double RegionalUnits = 0, double RegionalFunds = 0, string? Comparable = null)
+{
+    public string PriceKey => Comparable ?? Family;
+    public bool Valid => Value is > 0 and <= 1_000_000 && Units is >= .000001 and <= 1_000_000
+        && Condition is > 0 and <= 1 && View.Target is > 0 and <= 1e10
+        && Credit is >= 0 and < PriceCalculator.Scale && !string.IsNullOrWhiteSpace(Identity);
+}
+
+public sealed record MarketSlot(int Index, MarketItem Item, int Count);
+public sealed record MarketOffer(int Index, MarketItem Item, int Size, int Packs, double Anchor);
+public sealed record PurchaseQuote(int Index, int PackPrice, int Total, int Credit, int Packs = 0);
+public sealed record SaleQuote(int Index, int Quantity, int Payout, int Credit, int Minimum,
+    int LotPayout, string Reason, double Spent = 0);
+public sealed record MarketPlan(List<SaleQuote> Sales, List<PurchaseQuote> Purchases, int Payout, int Cost);
+
+public static class PriceCalculator
+{
+    public const int Scale = 1_000_000;
+    private const int MaxQuantity = 1_000_000;
+
+    private static long Fixed(double gears) => double.IsFinite(gears) && gears is >= 0 and <= int.MaxValue
+        ? (long)Math.Round(gears * Scale) : long.MaxValue;
+
+    public static MarketPlan Plan(IReadOnlyList<MarketSlot> slots, IReadOnlyList<MarketOffer> offers,
+        int balance, ComerciantesConfig cfg, long reserved = 0)
     {
-        _valuations = valuations;
-        _affinities = affinities;
-        _saturation = saturation;
-        _groups = groups ?? SaturationGroupRegistry.Empty;
-        _caps = caps ?? new SaturationCapRegistry();
-        _capLedger = capLedger ?? new SaturationCapLedger();
+        var sales = new List<SaleQuote>();
+        var purchases = new List<PurchaseQuote>();
+        var anchors = new Dictionary<string, double>();
+        var withdrawals = new Dictionary<string, double>();
+        var prepaid = new Dictionary<string, int>();
+        int cost = 0, payout = 0;
+        double eventUnits = 0, eventSpent = 0;
+        foreach (var offer in offers.OrderBy(o => o.Index))
+        {
+            var item = offer.Item;
+            if (!item.Valid || offer.Size is < 1 or > MaxQuantity || offer.Packs < 0
+                || (long)offer.Size * offer.Packs > MaxQuantity || !(offer.Anchor is > 0 and <= 1e6)) continue;
+            var view = item.View;
+            double pack = offer.Size * item.Units;
+            double reserve = view.Reserve - withdrawals.GetValueOrDefault(item.Family);
+            int credit = prepaid.GetValueOrDefault(item.Identity, item.Credit);
+            long Retail(int packs)
+            {
+                double amount = pack * packs;
+                double factor = MarketCurve.Mean(reserve - amount, amount, view.Target, true, view.Region * view.Season);
+                return Fixed(offer.Anchor * factor * item.Condition * cfg.BuyPriceMultiplier * offer.Size * packs);
+            }
+            long first = Retail(1);
+            long total = offer.Packs == 0 ? 0 : Retail(offer.Packs);
+            if (first == long.MaxValue || total == long.MaxValue) continue;
+            int price = (int)Math.Max(1, (first - credit + Scale - 1) / Scale);
+            int charge = offer.Packs == 0 ? 0 : (int)Math.Max(1, (total - credit + Scale - 1) / Scale);
+            if (charge > int.MaxValue - cost) continue;
+            int remainder = (int)Math.Clamp(credit + (long)charge * Scale - total, 0, Scale - 1);
+            double anchor = Math.Min(price / pack, first / (Scale * pack));
+            if (offer.Packs > 0)
+            {
+                prepaid[item.Identity] = remainder;
+                withdrawals[item.Family] = withdrawals.GetValueOrDefault(item.Family) + pack * offer.Packs;
+                anchor = Math.Min(anchor, charge / (pack * offer.Packs));
+            }
+            anchors[item.PriceKey] = Math.Min(anchor, anchors.GetValueOrDefault(item.PriceKey, double.PositiveInfinity));
+            cost += charge;
+            purchases.Add(new(offer.Index, price, charge, remainder, offer.Packs));
+        }
+
+        var running = new Dictionary<string, (int Count, double Units, double Gev, double Spent)>();
+        foreach (var group in slots.GroupBy(s => s.Item.Identity).OrderBy(g => g.Key, StringComparer.Ordinal))
+        {
+            var item = group.First().Item;
+            var view = item.View;
+            var prior = running.GetValueOrDefault(item.Family);
+            long count = group.Sum(s => (long)s.Count);
+            if (!item.Valid || count is < 1 or > MaxQuantity || group.Any(s => s.Count <= 0 || s.Item != item)
+                || !(item.Affinity is > 0 and <= 10))
+            {
+                string error = item.Value <= 0 ? "unknown" : item.Condition <= 0 ? "condition" : "interest";
+                foreach (var slot in group) sales.Add(new(slot.Index, 0, 0, item.Credit, 0, 0, error));
+                continue;
+            }
+            double start = view.Reserve + prior.Units;
+            double retail = Math.Min(view.Anchor, anchors.GetValueOrDefault(item.PriceKey, double.PositiveInfinity)) * item.Units;
+            double reference = item.Value * 2 * cfg.BuyPriceMultiplier * item.Condition;
+            double ceiling = cfg.AntiArbitrageCapFactor * retail;
+            double shelf = cfg.AntiArbitrageCapFactor * reference;
+            double basis = item.Value * item.Affinity * cfg.SellPayoutMultiplier * item.Condition;
+            double multiplier = view.Region * Math.Min(1.6, view.Season * item.Request);
+            long Value(int quantity)
+            {
+                if (quantity <= 0) return 0;
+                double mean = MarketCurve.Acquisition(start, quantity * item.Units, view.Target,
+                    basis * multiplier, ceiling, shelf, view.Region * view.Season);
+                return Fixed(quantity * mean);
+            }
+            long Pay(int n)
+            {
+                long value = Value(n);
+                if (value == long.MaxValue || n <= 0) return value;
+                // The lot must be viable for the market before personal rounding credit is applied.
+                if (value < Scale) return 0;
+                long earned = (value + item.Credit) / Scale;
+                // The shelf margin is already integrated in Value. Carry its earned remainder
+                // across lots, while a concrete cheaper local offer is a hard cash ceiling.
+                double margin = Math.Min(n * ceiling, item.Credit / (double)Scale + n * shelf
+                    * MarketCurve.Mean(start, n * item.Units, view.Target, true, view.Region * view.Season));
+                return margin >= earned ? earned : (long)Math.Floor(margin + 1e-10);
+            }
+            string Limit(int n)
+            {
+                if (item.MaxUnits > 0 && (long)item.Sold + prior.Count + n > item.MaxUnits) return "units";
+                if (item.MaxGev > 0 && item.Volume + prior.Gev + n * item.Value > item.MaxGev) return "volume";
+                if (start + n * item.Units > view.Target * 4)
+                    return prior.Units > 0 && view.Reserve + n * item.Units <= view.Target * 4 ? "cart" : "capacity";
+                if (n * item.Units + prior.Units > item.Quota || Value(n) > Fixed(Math.Max(0, item.Funds - prior.Spent))) return "order";
+                if (item.Regional && (eventUnits + n * item.Units > item.RegionalUnits
+                    || Value(n) > Fixed(Math.Max(0, item.RegionalFunds - eventSpent)))) return "order";
+                if (Value(n) > Fixed(Math.Max(0, view.Budget - view.Spent - prior.Spent))) return "budget";
+                if (reserved >= ((long)balance + cost) * Scale
+                    || Pay(n) > Math.Min((long)balance + cost, int.MaxValue) - payout
+                    || Value(n) >= ((long)balance + cost + 1) * Scale - reserved) return "cash";
+                return "";
+            }
+            int available = (int)count;
+            int units = LastTrue(available, n => Limit(n) == "");
+            int minimum = LastTrue(MaxQuantity, n => Pay(n) == 0) + 1;
+            if (minimum > MaxQuantity || Pay(minimum) > int.MaxValue) minimum = 0;
+            var reason = units < available ? Limit(units + 1) : "";
+            if (minimum == 0 || units < minimum)
+            {
+                if (reason == "") reason = minimum == 0 ? "capacity" : "lot";
+                units = 0;
+            }
+            int paid = (int)Pay(units);
+            int credit = (int)Math.Clamp(Value(units) + item.Credit - (long)paid * Scale, 0, Scale - 1);
+            payout += paid;
+            reserved += Value(units);
+            running[item.Family] = (prior.Count + units, prior.Units + units * item.Units,
+                prior.Gev + units * item.Value, prior.Spent + Value(units) / (double)Scale);
+            int remaining = units;
+            double spent = Value(units) / (double)Scale;
+            if (item.Regional)
+            {
+                eventUnits += units * item.Units;
+                eventSpent += spent;
+            }
+            foreach (var slot in group.OrderBy(s => s.Index))
+            {
+                int take = Math.Min(remaining, slot.Count);
+                sales.Add(new(slot.Index, take, paid, credit, minimum, (int)Pay(minimum), reason, spent));
+                remaining -= take;
+                paid = 0;
+                spent = 0;
+            }
+        }
+        return new(sales, purchases, payout, cost);
     }
 
-    public static int GetEffectiveBuyPrice(int rawPrice, ComerciantesConfig config) =>
-        Math.Max(1, (int)Math.Round(rawPrice * config.GetBuyPriceMultiplier(), MidpointRounding.AwayFromZero));
-
-    public static int ApplySellPayoutMultiplier(int basePayout, ComerciantesConfig config)
+    private static int LastTrue(int max, Func<int, bool> test)
     {
-        if (basePayout <= 0) return 0;
-        return Math.Max(1, (int)Math.Round(basePayout * config.GetSellPayoutMultiplier(), MidpointRounding.AwayFromZero));
-    }
-
-    private static double ComputeMaxGev(SaturationCapLimits limits, double baseValue, ComerciantesConfig config)
-    {
-        if (limits.HasExplicitVolumeCap) return Math.Max(0.0, limits.MaxVolumeGev);
-        if (limits.MaxUnits <= 0) return 0.0;
-        return Math.Max(0.0, baseValue * limits.MaxUnits * config.GetSellPayoutMultiplier());
-    }
-
-    private static double GetMaxFinalUnitPayout(double rawUnitRetail, ComerciantesConfig config)
-    {
-        if (rawUnitRetail <= 0.0) return double.MaxValue;
-        return rawUnitRetail * config.GetBuyPriceMultiplier() * config.AntiArbitrageCapFactor;
-    }
-
-    public static double ComputeTraderDemandBonusPct(long traderEntityId, double nextRefreshTargetDays, ComerciantesConfig config)
-    {
-        double minPct = Math.Min(config.DailyDemandMinPct, config.DailyDemandMaxPct);
-        double maxPct = Math.Max(config.DailyDemandMinPct, config.DailyDemandMaxPct);
-        if (Math.Abs(maxPct - minPct) < 0.01) return Math.Round(minPct, 0);
-
-        long cycleSeed = (long)Math.Floor(nextRefreshTargetDays / 7.0);
-        unchecked
+        int lo = 0;
+        while (lo < max)
         {
-            ulong hash = (ulong)traderEntityId * 6364136223846793005UL + (ulong)cycleSeed * 1442695040888963407UL + 0x9E3779B97F4A7C15UL;
-            hash ^= hash >> 30;
-            hash *= 0xBF58476D1CE4E5B9UL;
-            hash ^= hash >> 27;
-            double t = (hash & 0xFFFFUL) / 65535.0;
-            return Math.Round(minPct + t * (maxPct - minPct), 0);
+            int mid = lo + (max - lo + 1) / 2;
+            if (test(mid)) lo = mid;
+            else max = mid - 1;
         }
-    }
-
-    public ItemValuationResult Evaluate(
-        ItemStack stack,
-        long traderEntityId,
-        string traderArchetype,
-        BlockPos traderPos,
-        double currentTotalDays,
-        ISet<string> dailyWantedCodes,
-        IReadOnlyDictionary<string, double> traderSellingPrices,
-        ComerciantesConfig config,
-        double traderDemandMultiplier = 1.40)
-    {
-        double baseValue = _valuations.GetBaseValue(stack);
-        double conditionMod = _valuations.GetConditionMultiplier(stack, config);
-        if (baseValue <= 0.0 || conditionMod <= 0.0)
-        {
-            return new ItemValuationResult(0, 1, 1, 1, conditionMod, 0, 0, 0, false);
-        }
-
-        string itemCode = stack.Collectible.Code.ToString();
-        string saturationKey = _groups.Resolve(itemCode);
-        double affinityMod = _affinities.GetAffinityMultiplier(traderArchetype, stack.Collectible);
-        double demandMod = dailyWantedCodes.Contains(itemCode) ? traderDemandMultiplier : 1.0;
-
-        double satVolume = _saturation.GetCurrentVolume(traderEntityId, traderPos, currentTotalDays, saturationKey, config);
-        double saturationMod = _saturation.EvaluateMultiplier(satVolume, config);
-
-        SaturationCapLimits limits = _caps.Resolve(itemCode, config);
-        double maxGev = ComputeMaxGev(limits, baseValue, config);
-        int currentUnits = _capLedger.GetUnits(traderEntityId, saturationKey, currentTotalDays, config.SaturationCapWindowDays);
-        double currentGev = _capLedger.GetGev(saturationKey, currentTotalDays, config.SaturationCapWindowDays);
-        bool unitCapped = limits.MaxUnits > 0 && currentUnits >= limits.MaxUnits;
-        bool gevCapped = maxGev > 0.0 && currentGev >= maxGev;
-        if (unitCapped || gevCapped)
-        {
-            return new ItemValuationResult(
-                baseValue,
-                affinityMod,
-                demandMod,
-                saturationMod,
-                conditionMod,
-                0,
-                0,
-                -100,
-                false,
-                true,
-                gevCapped,
-                unitCapped);
-        }
-
-        double unitPrice = baseValue * affinityMod * demandMod * saturationMod * conditionMod;
-
-        if (!TryComputeStandardizedLot(unitPrice, stack.Collectible.MaxStackSize, out int minLotSize, out int baseLotPayout))
-        {
-            bool isOverstocked = saturationMod < 0.999;
-            return new ItemValuationResult(baseValue, affinityMod, demandMod, saturationMod, conditionMod, minLotSize, 0, -100, false, isOverstocked);
-        }
-
-        int lotGearPayout = ApplySellPayoutMultiplier(baseLotPayout, config);
-        if (traderSellingPrices.TryGetValue(itemCode, out double rawUnitRetail))
-        {
-            double maxFinalUnit = GetMaxFinalUnitPayout(rawUnitRetail, config);
-            if (maxFinalUnit < double.MaxValue)
-            {
-                double maxLotPayout = Math.Floor(maxFinalUnit * minLotSize);
-                if (maxLotPayout >= 1.0)
-                {
-                    lotGearPayout = Math.Min(lotGearPayout, (int)Math.Min(int.MaxValue, maxLotPayout));
-                }
-            }
-        }
-
-        double effectiveUnit = (double)lotGearPayout / minLotSize;
-        double deltaPct = ((effectiveUnit - baseValue) / baseValue) * 100.0;
-
-        return new ItemValuationResult(
-            baseValue,
-            affinityMod,
-            demandMod,
-            saturationMod,
-            conditionMod,
-            minLotSize,
-            lotGearPayout,
-            deltaPct,
-            true);
-    }
-
-    public static bool TryComputeStandardizedLot(
-        double unitPrice,
-        int maxStackSize,
-        out int lotSize,
-        out int lotGearPayout)
-    {
-        lotSize = 0;
-        lotGearPayout = 0;
-        if (unitPrice <= 0.0) return false;
-
-        if (maxStackSize <= 1)
-        {
-            if (unitPrice < 0.5)
-            {
-                lotSize = 1;
-                return false;
-            }
-            lotSize = 1;
-            lotGearPayout = Math.Max(1, (int)Math.Round(unitPrice, MidpointRounding.AwayFromZero));
-            return true;
-        }
-
-        if (unitPrice >= 1.0)
-        {
-            lotSize = 1;
-            lotGearPayout = Math.Max(1, (int)Math.Round(unitPrice, MidpointRounding.AwayFromZero));
-            return true;
-        }
-
-        int maxAllowedLot = Math.Min(64, maxStackSize);
-        int rawUnits = Math.Max(1, (int)Math.Ceiling((1.0 / unitPrice) - 1e-6));
-        lotSize = Math.Max(4, ((rawUnits + 3) / 4) * 4);
-        if (lotSize > maxAllowedLot)
-        {
-            return false;
-        }
-
-        lotGearPayout = Math.Max(1, (int)Math.Floor((lotSize * unitPrice) + 1e-6));
-        return true;
-    }
-
-    public SellSlotValuationEntry EvaluateSellSlot(
-        int sellSlotIndex,
-        ItemStack stack,
-        long traderEntityId,
-        string traderArchetype,
-        BlockPos traderPos,
-        double currentTotalDays,
-        ISet<string> dailyWantedCodes,
-        IReadOnlyDictionary<string, double> traderSellingPrices,
-        ComerciantesConfig config,
-        double traderDemandMultiplier = 1.40,
-        IDictionary<string, double>? simulatedAddedGev = null,
-        SaturationCapSimulation? capSimulation = null)
-    {
-        ItemValuationResult firstEval = Evaluate(
-            stack,
-            traderEntityId,
-            traderArchetype,
-            traderPos,
-            currentTotalDays,
-            dailyWantedCodes,
-            traderSellingPrices,
-            config,
-            traderDemandMultiplier);
-
-        string itemCode = stack.Collectible.Code.ToString();
-        string saturationKey = _groups.Resolve(itemCode);
-        string displayName = stack.GetName();
-
-        SaturationCapLimits limits = _caps.Resolve(itemCode, config);
-        double maxGev = ComputeMaxGev(limits, firstEval.BaseValue, config);
-        int simulatedUnits = capSimulation != null && capSimulation.UnitsAdded.TryGetValue(saturationKey, out int simUnits)
-            ? simUnits
-            : 0;
-        double simulatedGev = capSimulation != null && capSimulation.GevAdded.TryGetValue(saturationKey, out double simGev)
-            ? simGev
-            : 0.0;
-
-        int currentUnits = _capLedger.GetUnits(traderEntityId, saturationKey, currentTotalDays, config.SaturationCapWindowDays) + simulatedUnits;
-        double currentGev = _capLedger.GetGev(saturationKey, currentTotalDays, config.SaturationCapWindowDays) + simulatedGev;
-        bool unitCapped = limits.MaxUnits > 0 && currentUnits >= limits.MaxUnits;
-        bool gevCapped = maxGev > 0.0 && currentGev >= maxGev;
-
-        double baseSat = _saturation.GetCurrentVolume(traderEntityId, traderPos, currentTotalDays, saturationKey, config);
-        double extraSat = simulatedAddedGev != null && simulatedAddedGev.TryGetValue(saturationKey, out double curExtra)
-            ? curExtra
-            : 0.0;
-
-        SellSlotValuationEntry CreateBlockedEntry(bool volumeCapped, bool unitCap, bool overstocked = false, int lotSize = 0, int lotPayout = 0) =>
-            new()
-            {
-                SellSlotIndex = sellSlotIndex,
-                ItemCode = itemCode,
-                DisplayName = displayName,
-                QuantityInSlot = stack.StackSize,
-                IsTradeable = false,
-                IsOverstocked = volumeCapped || unitCap || overstocked || firstEval.IsOverstocked,
-                IsVolumeCapped = volumeCapped,
-                IsUnitCapped = unitCap,
-                SaturationKey = saturationKey,
-                SaturationVolumeGev = currentGev,
-                VolumeCapGev = maxGev,
-                SaturationUnits = currentUnits,
-                MaxUnits = limits.MaxUnits,
-                CapWindowDays = config.SaturationCapWindowDays,
-                CurrentLotSize = lotSize,
-                LotGearPayout = lotPayout,
-                BaseValue = firstEval.BaseValue,
-                AffinityMod = firstEval.AffinityMod,
-                DemandMod = firstEval.DemandMod,
-                SaturationMod = _saturation.EvaluateMultiplier(baseSat + extraSat, config),
-                ConsumedUnits = 0,
-                ConsumedLots = 0,
-                TotalPayoutGears = 0,
-                DeltaPct = -100
-            };
-
-        if (!firstEval.IsTradeable)
-        {
-            return CreateBlockedEntry(firstEval.IsVolumeCapped, firstEval.IsUnitCapped);
-        }
-
-        double startSatMod = _saturation.EvaluateMultiplier(baseSat + extraSat, config);
-        double startUnitPrice = firstEval.BaseValue * firstEval.AffinityMod * firstEval.DemandMod * startSatMod * firstEval.ConditionMod;
-        int maxStackSize = stack.Collectible.MaxStackSize;
-
-        if (!TryComputeStandardizedLot(startUnitPrice, maxStackSize, out int currentLotSize, out int startBaseLotPayout))
-        {
-            return CreateBlockedEntry(false, false, overstocked: true);
-        }
-
-        int displayLotPayout = ApplySellPayoutMultiplier(startBaseLotPayout, config);
-        if (traderSellingPrices.TryGetValue(itemCode, out double rawUnitRetail))
-        {
-            double maxFinalUnit = GetMaxFinalUnitPayout(rawUnitRetail, config);
-            if (maxFinalUnit < double.MaxValue)
-            {
-                double maxLotPayout = Math.Floor(maxFinalUnit * currentLotSize);
-                if (maxLotPayout >= 1.0)
-                {
-                    displayLotPayout = Math.Min(displayLotPayout, (int)Math.Min(int.MaxValue, maxLotPayout));
-                }
-            }
-        }
-
-        if (unitCapped || gevCapped)
-        {
-            return CreateBlockedEntry(gevCapped, unitCapped, overstocked: false, currentLotSize, displayLotPayout);
-        }
-
-        int totalBaseGears = 0;
-        int consumedUnits = 0;
-        int consumedLots = 0;
-        int remaining = stack.StackSize;
-        int units = currentUnits;
-        double gev = currentGev;
-        double simulatedSat = extraSat;
-
-        while (remaining > 0)
-        {
-            if (limits.MaxUnits > 0 && units >= limits.MaxUnits)
-            {
-                unitCapped = true;
-                break;
-            }
-            if (maxGev > 0.0 && gev >= maxGev)
-            {
-                gevCapped = true;
-                break;
-            }
-
-            double satMod = _saturation.EvaluateMultiplier(baseSat + simulatedSat, config);
-            double unitPrice = firstEval.BaseValue * firstEval.AffinityMod * firstEval.DemandMod * satMod * firstEval.ConditionMod;
-            if (!TryComputeStandardizedLot(unitPrice, maxStackSize, out int lotSize, out int lotPayout) || remaining < lotSize)
-            {
-                break;
-            }
-
-            totalBaseGears += lotPayout;
-            consumedUnits += lotSize;
-            consumedLots++;
-            remaining -= lotSize;
-            simulatedSat += firstEval.BaseValue * lotSize;
-
-            units += lotSize;
-            gev += firstEval.BaseValue * lotSize;
-
-            if (limits.MaxUnits > 0 && units > limits.MaxUnits) unitCapped = true;
-            if (maxGev > 0.0 && gev > maxGev) gevCapped = true;
-            if (unitCapped || gevCapped)
-            {
-                break;
-            }
-        }
-
-        int totalPayoutGears = ApplySellPayoutMultiplier(totalBaseGears, config);
-        if (consumedUnits > 0 && traderSellingPrices.TryGetValue(itemCode, out double capRawUnit))
-        {
-            double maxFinalUnit = GetMaxFinalUnitPayout(capRawUnit, config);
-            if (maxFinalUnit < double.MaxValue)
-            {
-                double maxTotal = Math.Floor(maxFinalUnit * consumedUnits);
-                if (maxTotal >= 1.0)
-                {
-                    totalPayoutGears = Math.Min(totalPayoutGears, (int)Math.Min(int.MaxValue, maxTotal));
-                }
-            }
-        }
-
-        if (simulatedAddedGev != null)
-        {
-            simulatedAddedGev[saturationKey] = simulatedSat;
-        }
-
-        if (capSimulation != null)
-        {
-            capSimulation.UnitsAdded[saturationKey] = simulatedUnits + consumedUnits;
-            capSimulation.GevAdded[saturationKey] = simulatedGev + firstEval.BaseValue * consumedUnits;
-        }
-
-        double effectiveUnit = consumedUnits > 0
-            ? (double)totalPayoutGears / consumedUnits
-            : (double)displayLotPayout / currentLotSize;
-        double effectiveDeltaPct = ((effectiveUnit - firstEval.BaseValue) / firstEval.BaseValue) * 100.0;
-
-        return new SellSlotValuationEntry
-        {
-            SellSlotIndex = sellSlotIndex,
-            ItemCode = itemCode,
-            DisplayName = displayName,
-            QuantityInSlot = stack.StackSize,
-            MinLotSize = firstEval.MinLotSize,
-            LotGearPayout = displayLotPayout,
-            ConsumedLots = consumedLots,
-            TotalPayoutGears = totalPayoutGears,
-            DeltaPct = effectiveDeltaPct,
-            IsTradeable = true,
-            BaseValue = firstEval.BaseValue,
-            AffinityMod = firstEval.AffinityMod,
-            DemandMod = firstEval.DemandMod,
-            SaturationMod = startSatMod,
-            ConsumedUnits = consumedUnits,
-            CurrentLotSize = currentLotSize,
-            IsVolumeCapped = gevCapped,
-            IsUnitCapped = unitCapped,
-            SaturationKey = saturationKey,
-            SaturationVolumeGev = currentGev + firstEval.BaseValue * consumedUnits,
-            VolumeCapGev = maxGev,
-            SaturationUnits = currentUnits + consumedUnits,
-            MaxUnits = limits.MaxUnits,
-            CapWindowDays = config.SaturationCapWindowDays
-        };
+        return lo;
     }
 }

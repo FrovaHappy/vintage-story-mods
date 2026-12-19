@@ -1,0 +1,21 @@
+{
+  "affinities": { "artisan": { "base_metals": 1.15 } },
+  "groups": { "example-ores": ["example:ore-*"] },
+  "caps": { "group:example-ores": { "maxDemandRecoveryDays": 5, "maxVolumeGev": 32 } },
+  "products": [
+    { "pattern": "example:ore-*", "baseValue": 0.6, "category": "base_metals" },
+    { "pattern": "example:ore-copper", "baseValue": 0.5, "category": "base_metals" },
+    { "pattern": "example:handle", "baseValue": 0.5, "category": "artisan_raw" },
+    { "pattern": "example:grain", "baseValue": 0.25, "category": "grain", "economicGroup": "example:grain", "equivalentUnits": 1, "demandCapacity": 100, "dailyConsumption": 0.3 },
+    { "pattern": "example:token", "tradeable": false }
+  ],
+  "processes": [
+    { "kind": "smelt", "inputs": { "example:ore-copper": 3 }, "outputs": { "example:bar": 1 }, "fuelCost": 0.5 },
+    { "kind": "forge", "inputs": { "example:bar": 2 }, "outputs": { "example:blade": 1 }, "workCost": 0.1 },
+    { "kind": "grid", "inputs": { "example:blade": 1, "example:handle": 1 }, "outputs": { "example:knife": 1 } },
+    { "kind": "example:mill", "inputs": { "example:grain": 1 }, "outputs": { "example:flour": 1 } },
+    { "kind": "cook", "inputs": { "example:flour": 2 }, "outputs": { "example:bread": 1 }, "fuelCost": 0.25 },
+    { "kind": "grid", "inputs": { "example:grain": 4 }, "outputs": { "example:bundle": 1 } },
+    { "kind": "grid", "inputs": { "example:bundle": 1 }, "outputs": { "example:grain": 4 } }
+  ]
+}

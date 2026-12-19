@@ -1,6 +1,5 @@
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using Vintagestory.API.Server;
 
 namespace Comerciantes;
 
@@ -18,40 +17,62 @@ internal sealed class SaturationCapSnapshot
     public Dictionary<string, List<SaturationCapSale>> GlobalGev { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
-public sealed class SaturationCapSimulation
+// Read the same inclusive window as Prune without removing sales from the live ledger.
+public readonly struct CapWindow
 {
-    public Dictionary<string, int> UnitsAdded { get; } = new(StringComparer.OrdinalIgnoreCase);
-    public Dictionary<string, double> GevAdded { get; } = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<SaturationCapSale>? _local;
+    private readonly List<SaturationCapSale>? _global;
+    private readonly double _day;
+    private readonly double _window;
+
+    internal CapWindow(List<SaturationCapSale>? local, List<SaturationCapSale>? global, double day, double window)
+        => (_local, _global, _day, _window) = (local, global, day, window);
+
+    public double Horizon(MarketItem item)
+    {
+        if (_window <= 0) return 0;
+        double last = double.NegativeInfinity;
+        if (item.MaxUnits > 0 && _local is { Count: > 0 }) last = _local.Max(e => e.TotalDays);
+        if (item.MaxGev > 0 && _global is { Count: > 0 }) last = Math.Max(last, _global.Max(e => e.TotalDays));
+        return Math.Max(0, last + _window - _day + 1e-8);
+    }
+
+    public (int Sold, double Volume) At(MarketItem item, double days)
+    {
+        if (_window <= 0 || days <= 0) return (item.Sold, item.Volume);
+        long sold = 0;
+        double volume = 0;
+        if (item.MaxUnits > 0 && _local != null)
+            foreach (var sale in _local)
+                if (_day + days - sale.TotalDays <= _window) sold += sale.Units;
+        if (item.MaxGev > 0 && _global != null)
+            foreach (var sale in _global)
+                if (_day + days - sale.TotalDays <= _window) volume += sale.Gev;
+        return ((int)Math.Min(sold, int.MaxValue), volume);
+    }
 }
 
-/// <summary>
-/// Ledger de cupos con ventana movil: unidades por comerciante y GEV global compartido.
-/// La saturacion de precio sigue viviendo en <see cref="WorldSaturationRegistry"/>.
-/// </summary>
 public sealed class SaturationCapLedger
 {
-    private const string SaveKey = "tradersoverhaul_saturation_caps";
     private const int CurrentSchemaVersion = 1;
 
     private Dictionary<long, Dictionary<string, List<SaturationCapSale>>> _localUnits = new();
     private Dictionary<string, List<SaturationCapSale>> _globalGev = new(StringComparer.OrdinalIgnoreCase);
 
-    public void Load(ICoreServerAPI sapi)
+    internal Action Checkpoint(long id, IEnumerable<string> families)
     {
-        byte[]? raw = sapi.WorldManager.SaveGame.GetData(SaveKey);
-        if (raw == null || raw.Length == 0)
+        var original = _localUnits.GetValueOrDefault(id);
+        var local = original?.ToDictionary(p => p.Key, p => p.Value.ToList(), StringComparer.OrdinalIgnoreCase);
+        var global = families.Distinct(StringComparer.OrdinalIgnoreCase).ToDictionary(key => key,
+            key => _globalGev.GetValueOrDefault(key)?.ToList());
+        return () =>
         {
-            ResetState();
-            return;
-        }
-
-        ImportStateJson(System.Text.Encoding.UTF8.GetString(raw));
-    }
-
-    public void Save(ICoreServerAPI sapi)
-    {
-        string json = ExportStateJson();
-        sapi.WorldManager.SaveGame.StoreData(SaveKey, System.Text.Encoding.UTF8.GetBytes(json));
+            if (local == null) _localUnits.Remove(id);
+            else _localUnits[id] = local;
+            foreach (var (key, entries) in global)
+                if (entries != null) _globalGev[key] = entries;
+                else _globalGev.Remove(key);
+        };
     }
 
     public string ExportStateJson()
@@ -95,7 +116,7 @@ public sealed class SaturationCapLedger
         if (!byKey.TryGetValue(saturationKey, out List<SaturationCapSale>? events)) return 0;
 
         Prune(events, currentTotalDays, windowDays);
-        return events.Sum(e => e.Units);
+        return (int)Math.Min(int.MaxValue, events.Sum(e => (long)e.Units));
     }
 
     public double GetGev(string saturationKey, double currentTotalDays, double windowDays)
@@ -106,6 +127,9 @@ public sealed class SaturationCapLedger
         Prune(events, currentTotalDays, windowDays);
         return events.Sum(e => e.Gev);
     }
+
+    public CapWindow Project(long id, string key, double day, double window) =>
+        new(_localUnits.GetValueOrDefault(id)?.GetValueOrDefault(key), _globalGev.GetValueOrDefault(key), day, window);
 
     public void Record(
         long traderId,
@@ -199,7 +223,6 @@ public sealed class SaturationCapLedger
                         TotalDays = NormalizeDays(e.TotalDays),
                         Units = Math.Max(0, e.Units)
                     })
-                    .Take(10_000)
                     .ToList();
                 if (clean.Count > 0) cleanByKey[key] = clean;
             }
@@ -226,7 +249,6 @@ public sealed class SaturationCapLedger
                     TotalDays = NormalizeDays(e.TotalDays),
                     Gev = Math.Max(0.0, e.Gev)
                 })
-                .Take(10_000)
                 .ToList();
             if (clean.Count > 0) result[key] = clean;
         }

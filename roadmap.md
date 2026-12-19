@@ -19,6 +19,7 @@ Sin ODD todavía. Al añadir una: `| <idea> | <origen/ámbito> | <primer paso> |
 
 | Idea | Origen | Siguiente paso |
 | :--- | :--- | :--- |
+| Reputación personal por jugador y comerciante: fidelidad, pedidos, ofertas especiales y descuentos limitados | `tradersoverhaul` | Diseñar después de la economía regional; separar de la prosperidad compartida y respetar el margen de reventa |
 | Seguimiento de crafteo: una fila canónica por crafteo (receta, entradas/salidas, devoluciones) sobre el ledger `ItemEvent` | `seraphqol` | Aparcado hasta el rediseño de `ItemEvent`; al retomarlo, crear ODD nuevo |
 
 ## Peticiones

@@ -5,6 +5,18 @@ namespace Comerciantes.Tests;
 public sealed class SaturationCapLedgerTests
 {
     [Fact]
+    public void LargeActiveMarketsKeepEveryUnexpiredSaleAfterRestart()
+    {
+        var original = new SaturationCapLedger();
+        for (int i = 0; i < 10_001; i++) original.Record(1, "clay", 1, 2, .5, 3);
+        var restored = new SaturationCapLedger();
+        restored.ImportStateJson(original.ExportStateJson());
+        Assert.Equal(20002, restored.GetUnits(1, "clay", 2, 3));
+        Assert.Equal(5000.5, restored.GetGev("clay", 2, 3));
+        Assert.Equal(0, restored.GetUnits(1, "clay", 5, 3));
+    }
+
+    [Fact]
     public void Record_UnitsAreLocalAndGevIsGlobal()
     {
         var ledger = new SaturationCapLedger();

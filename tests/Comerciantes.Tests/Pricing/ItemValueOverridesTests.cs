@@ -55,11 +55,9 @@ public sealed class ItemValueOverridesTests
             ["game:axe-felling-*"] = 3.0
         });
 
-        // tinbronze is explicitly 4.0 in item_values.json; wildcard overrides that
         double tinVal = registry.GetBaseValue(new ItemStack(new TestItem("game:axe-felling-tinbronze", maxStackSize: 1), 1));
         Assert.Equal(3.0, tinVal, 4);
 
-        // bismuthbronze is 5.0 in item_values.json; also overridden
         double bisVal = registry.GetBaseValue(new ItemStack(new TestItem("game:axe-felling-bismuthbronze", maxStackSize: 1), 1));
         Assert.Equal(3.0, bisVal, 4);
     }
@@ -125,7 +123,6 @@ public sealed class ItemValueOverridesTests
     {
         ItemValuationRegistry registry = CreateBaseRegistry();
 
-        // iron ingot is resolved via EstimateByPath as 1.5 * 1.5 = 2.25; override with wildcard
         registry.ApplyConfigOverrides(new Dictionary<string, double>
         {
             ["game:ingot-*"] = 1.0

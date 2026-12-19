@@ -5,11 +5,11 @@ namespace Comerciantes.Tests;
 public sealed class ComerciantesConfigTests
 {
     [Fact]
-    public void Defaults_MinDurabilityRatio_IsEightyPercent()
+    public void Defaults_NormalRequiresHalfDurability()
     {
         var config = new ComerciantesConfig();
-        Assert.Equal(0.80, config.MinDurabilityRatio, 4);
-        Assert.Equal(2, config.SaturationMaxUnits);
+        Assert.Equal(0.50, config.MinDurabilityRatio, 4);
+        Assert.Equal(0, config.SaturationMaxUnits);
         Assert.Equal(3.0, config.SaturationCapWindowDays, 4);
     }
 
@@ -40,7 +40,7 @@ public sealed class ComerciantesConfigTests
 
         config.Normalize();
 
-        Assert.Equal(1.0, config.SaturationSpilloverRadius, 4);
+        Assert.Equal(0.0, config.SaturationSpilloverRadius, 4);
         Assert.Equal(0.35, config.SaturationSpilloverFactor, 4);
         Assert.Equal(1.0, config.SaturationMinFloor, 4);
         Assert.Equal(0.01, config.SaturationS50, 4);
@@ -48,7 +48,7 @@ public sealed class ComerciantesConfigTests
         Assert.Equal(0.0, config.SaturationRecoveryPerDay, 4);
         Assert.Equal(20, config.SaturationMaxUnits);
         Assert.Equal(20.0, config.DailyDemandMinPct, 4);
-        Assert.Equal(1000.0, config.DailyDemandMaxPct, 4);
+        Assert.Equal(60.0, config.DailyDemandMaxPct, 4);
         Assert.Equal(1.0, config.MinDurabilityRatio, 4);
         Assert.Equal(0.0, config.AntiArbitrageCapFactor, 4);
         Assert.Equal(6.0, config.MaxPhysicalTradeDistance, 4);

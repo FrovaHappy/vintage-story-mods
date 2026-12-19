@@ -41,16 +41,16 @@ public sealed class RemoteProviderPresetTests
         SettingsWorkspace workspace = manager.OpenSingleplayer("tradersoverhaul", "world")!;
         SettingsDraft draft = workspace.CreateDraft();
 
-        Assert.True(draft.SetValue("EconomyMode", SettingRawValue.From("Stingy")));
-        Assert.Equal(1.25, draft.GetValue("BuyPriceMultiplier").Token!.Value<double>());
-        Assert.Equal(0.75, draft.GetValue("SellPayoutMultiplier").Token!.Value<double>());
-
-        Assert.True(draft.SetValue("EconomyMode", SettingRawValue.From("Businessman")));
-        Assert.Equal(1.0, draft.GetValue("BuyPriceMultiplier").Token!.Value<double>());
-        Assert.Equal(1.20, draft.GetValue("SellPayoutMultiplier").Token!.Value<double>());
-
-        Assert.True(draft.SetValue("EconomyMode", SettingRawValue.From("Balanced")));
+        Assert.True(draft.SetValue("EconomyMode", SettingRawValue.From("Easy")));
+        Assert.Equal(.90, draft.GetValue("BuyPriceMultiplier").Token!.Value<double>());
+        Assert.Equal(1.15, draft.GetValue("SellPayoutMultiplier").Token!.Value<double>());
+        Assert.True(draft.SetValue("EconomyMode", SettingRawValue.From("Normal")));
         Assert.Equal(1.0, draft.GetValue("BuyPriceMultiplier").Token!.Value<double>());
         Assert.Equal(1.0, draft.GetValue("SellPayoutMultiplier").Token!.Value<double>());
+        Assert.True(draft.SetValue("EconomyMode", SettingRawValue.From("Hard")));
+        Assert.Equal(.80, draft.GetValue("CapitalMultiplier").Token!.Value<double>());
+        Assert.True(draft.SetValue("CapacityMultiplier", SettingRawValue.From(2.0)));
+        Assert.Equal("Custom", draft.GetValue("EconomyMode").Token!.Value<string>());
+        Assert.Equal(.75, draft.GetValue("RecoveryMultiplier").Token!.Value<double>());
     }
 }

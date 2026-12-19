@@ -9,6 +9,12 @@ public sealed class LocalizationTests
 {
     private static readonly string[] SupportedLocales = ["en", "es-es", "es-419", "ru"];
 
+    [Fact]
+    public void CartLimitIsTranslated()
+    {
+        foreach (var lang in LoadAllLangFiles().Values) Assert.Contains("market-cart", lang.Keys);
+    }
+
     private static Dictionary<string, Dictionary<string, string>> LoadAllLangFiles()
     {
         var result = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
@@ -47,6 +53,24 @@ public sealed class LocalizationTests
                 Assert.Equal(expectedPlaceholders, actualPlaceholders);
             }
         }
+    }
+
+    [Fact]
+    public void MarketBreakdown_HasReasonsAndProvenanceInEveryLocale()
+    {
+        foreach (var lang in LoadAllLangFiles().Values)
+            foreach (string suffix in new[] { "interest", "cash", "order", "condition", "budget", "next",
+                "equilibrium", "external", "event", "progress", "credit", "request", "resale", "base",
+                "admin", "integration", "table", "list", "recipe", "excluded", "unknown", "none", "verified", "derived" })
+                Assert.Contains("market-" + suffix, lang.Keys);
+    }
+
+    [Fact]
+    public void ReviewUsesIntegratedSubtotalUntilCancelled()
+    {
+        var offer = new StockOfferEntry { PriceGears = 2, Total = 9 };
+        Assert.Equal(9, offer.Subtotal(4, true));
+        Assert.Equal(8, offer.Subtotal(4, false));
     }
 
     [Fact]

@@ -17,7 +17,7 @@ public sealed class TraderAffinityMatrixTests
     [InlineData("game:clothes-upperbody-noble-tunic", "noble_clothing")]
     [InlineData("game:clothes-upperbody-peasants-shirt", "work_clothing")]
     [InlineData("game:gem-emerald-rough", "luxuries_relics")]
-    [InlineData("game:charcoal", "artisan_raw")]
+    [InlineData("game:charcoal", "fuel")]
     [InlineData("game:planks-oak", "building_materials")]
     public void ClassifyItemCategory_MapsExpectedCategories(string itemCode, string expectedCategory)
     {
@@ -35,9 +35,10 @@ public sealed class TraderAffinityMatrixTests
         var ironPick = new TestItem("game:pickaxe-iron");
         var goldIngot = new TestItem("game:ingot-gold");
 
-        Assert.Equal(1.35, matrix.GetAffinityMultiplier("treasurehunter", ironPick), 4);
-        Assert.Equal(0.50, matrix.GetAffinityMultiplier("agriculture", ironPick), 4);
-        Assert.Equal(1.35, matrix.GetAffinityMultiplier("luxuries", goldIngot), 4);
-        Assert.Equal(file.DefaultMultiplier, matrix.GetAffinityMultiplier("nonexistent_archetype", ironPick), 4);
+        string pick = TraderAffinityMatrix.ClassifyItemCategory(ironPick);
+        Assert.Equal(1.35, matrix.Affinity("treasurehunter", pick), 4);
+        Assert.Equal(0.50, matrix.Affinity("agriculture", pick), 4);
+        Assert.Equal(1.35, matrix.Affinity("luxuries", TraderAffinityMatrix.ClassifyItemCategory(goldIngot)), 4);
+        Assert.Equal(file.DefaultMultiplier, matrix.Affinity("nonexistent_archetype", pick), 4);
     }
 }

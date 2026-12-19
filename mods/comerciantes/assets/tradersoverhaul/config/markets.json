@@ -1,0 +1,31 @@
+{
+  "traders": {
+    "agriculture":   { "capital":20, "budget":12, "capacity":1.25 },
+    "artisan":       { "capital":40, "budget":24, "capacity":1.2 },
+    "buildmaterials":{ "capital":25, "budget":16, "capacity":1.5 },
+    "clothing":      { "capital":35, "budget":22, "capacity":1 },
+    "commodities":   { "capital":30, "budget":18, "capacity":1.3 },
+    "furniture":     { "capital":25, "budget":16, "capacity":1 },
+    "luxuries":      { "capital":50, "budget":32, "capacity":1 },
+    "survivalgoods": { "capital":25, "budget":16, "capacity":1 },
+    "treasurehunter":{ "capital":25, "budget":16, "capacity":1 }
+  },
+  "categories": {
+    "food":               { "target":100, "rate":0.30, "general":true, "winter":0.1 },
+    "grain":              { "target":100, "rate":0.30, "general":true, "fall":-0.2 },
+    "fuel":               { "target":160, "rate":0.20, "general":true, "winter":0.25 },
+    "farming":            { "target":96,  "rate":0.15, "spring":0.25 },
+    "artisan_raw":        { "target":512, "rate":0.15 },
+    "building_materials": { "target":256, "rate":0.15 },
+    "base_metals":        { "target":32,  "rate":0.15 },
+    "pelts_textiles":     { "target":48,  "rate":0.10, "winter":0.15 },
+    "work_clothing":      { "target":12,  "rate":0.10, "winter":0.2 },
+    "noble_clothing":     { "target":8,   "rate":0.10 },
+    "field_gear":         { "target":12,  "rate":0.07 },
+    "crafting_tools":     { "target":12,  "rate":0.07 },
+    "weapons_mining":     { "target":8,   "rate":0.05 },
+    "furniture_glass":    { "target":8,   "rate":0.03 },
+    "jewelry":            { "target":6,   "rate":0.02 },
+    "luxuries_relics":    { "target":5,   "rate":0.01 }
+  }
+}

@@ -1,56 +1,76 @@
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.MathTools;
-using Vintagestory.API.Server;
 
 namespace Comerciantes;
 
-public sealed class TraderSaturationState
+public sealed partial class TraderSaturationState
 {
+    public Dictionary<string, FamilyReserve> Families { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public double MarketDay { get; set; }
+    public double NextRotation { get; set; }
+    public int Capital { get; set; } = 30;
+    public TraderProsperity? Prosperity { get; set; }
+    public TraderCash? Cash { get; set; }
     public BlockPos LastPos { get; set; } = new(0, 0, 0);
-    public double LastUpdatedTotalDays { get; set; }
-    public Dictionary<string, double> VolumesByGroup { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 internal sealed class WorldSaturationSnapshot
 {
     public int SchemaVersion { get; set; }
     public Dictionary<long, TraderSaturationState> Traders { get; set; } = new();
+    public Dictionary<string, MarketRequest> Events { get; set; } = new();
     public Dictionary<string, double> GlobalVolumes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public double GlobalLastUpdatedTotalDays { get; set; }
+    public Dictionary<string, double> GlobalRates { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>
-/// Registro persistente en servidor del volumen de ventas (GEV) para anti-farmeo,
-/// con propagacion regional y recuperacion diaria.
+/// Persistent market state and optional world-wide sales pressure.
 /// </summary>
-public sealed class WorldSaturationRegistry
+public sealed partial class WorldSaturationRegistry
 {
-    private const string SaveKey = "tradersoverhaul_world_saturation";
-    private const int CurrentSchemaVersion = 2;
+    private const int CurrentSchemaVersion = 3;
+    internal int Count => _traders.Count;
 
     private Dictionary<long, TraderSaturationState> _traders = new();
     private Dictionary<string, double> _globalVolumes = new(StringComparer.OrdinalIgnoreCase);
     private double _globalLastUpdatedTotalDays;
+    private Dictionary<string, double> _globalRates = new(StringComparer.OrdinalIgnoreCase);
 
-    public void Load(ICoreServerAPI sapi)
+    internal Action Checkpoint(long id)
     {
-        byte[]? raw = sapi.WorldManager.SaveGame.GetData(SaveKey);
-        if (raw == null || raw.Length == 0)
+        var saved = JObject.FromObject(_traders[id]).ToObject<TraderSaturationState>()!;
+        var key = EventKey(_traders[id]);
+        var regional = _events.GetValueOrDefault(key);
+        var previous = regional == null ? null : regional with { };
+        var global = new Dictionary<string, double>(_globalVolumes, StringComparer.OrdinalIgnoreCase);
+        var rates = new Dictionary<string, double>(_globalRates, StringComparer.OrdinalIgnoreCase);
+        var last = _globalLastUpdatedTotalDays;
+        return () =>
         {
-            _traders = new Dictionary<long, TraderSaturationState>();
-            _globalVolumes = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-            _globalLastUpdatedTotalDays = 0;
-            return;
-        }
-
-        ImportStateJson(System.Text.Encoding.UTF8.GetString(raw));
+            _traders[id] = saved;
+            if (previous != null) _events[key] = previous;
+            else _events.Remove(key);
+            _globalVolumes = global;
+            _globalRates = rates;
+            _globalLastUpdatedTotalDays = last;
+        };
     }
 
-    public void Save(ICoreServerAPI sapi)
+    public void Prune(double day, ComerciantesConfig config)
     {
-        string json = ExportStateJson();
-        sapi.WorldManager.SaveGame.StoreData(SaveKey, System.Text.Encoding.UTF8.GetBytes(json));
+        AdvanceProsperity(day, config);
+        foreach (var key in _events.Where(p => p.Value.Expires <= day).Select(p => p.Key).ToArray())
+            _events.Remove(key);
+        foreach (var state in _traders.Values)
+        {
+            if (state.AnchorsUntil <= day) state.Anchors.Clear();
+            foreach (var (key, r) in state.Families.ToArray())
+                if (r.Deviation == 0 && r.Spent == 0 && r.Pending == 0 && r.Outstanding == 0
+                    && !state.Shelf.Any(l => l.Family == key) && state.Prosperity?.NetVolume.ContainsKey(key) != true)
+                    state.Families.Remove(key);
+        }
     }
 
     public string ExportStateJson()
@@ -59,104 +79,184 @@ public sealed class WorldSaturationRegistry
         {
             SchemaVersion = CurrentSchemaVersion,
             Traders = _traders,
+            Events = _events,
             GlobalVolumes = _globalVolumes,
+            GlobalRates = _globalRates,
             GlobalLastUpdatedTotalDays = _globalLastUpdatedTotalDays
         };
         return JsonConvert.SerializeObject(snapshot);
     }
 
-    public void ImportStateJson(string? json)
+    public void ImportStateJson(string json)
     {
-        ResetState();
-
-        if (string.IsNullOrWhiteSpace(json)) return;
-
-        try
+        var snapshot = JsonConvert.DeserializeObject<WorldSaturationSnapshot>(json);
+        if (snapshot?.SchemaVersion != CurrentSchemaVersion) throw new InvalidDataException("Invalid market schema");
+        _traders = snapshot.Traders;
+        foreach (var state in _traders.Values)
         {
-            JObject obj = JObject.Parse(json);
-            if (obj.ContainsKey(nameof(WorldSaturationSnapshot.Traders)) || obj.ContainsKey(nameof(WorldSaturationSnapshot.GlobalVolumes)))
+            if (state.NextRotation > state.MarketDay) continue;
+            // Earlier saves stored the rotation end on orders, even for short requests.
+            state.NextRotation = state.Orders.Values.Select(order => order.Resets)
+                .Where(end => end > state.MarketDay && double.IsFinite(end)).DefaultIfEmpty().Min();
+        }
+        _events = snapshot.Events;
+        _globalVolumes = snapshot.GlobalVolumes;
+        _globalRates = snapshot.GlobalRates;
+        _globalLastUpdatedTotalDays = snapshot.GlobalLastUpdatedTotalDays;
+        Reindex();
+    }
+
+    public double GlobalVolume(double day, string group, ComerciantesConfig config)
+    {
+        ApplyDailyRecovery(_globalVolumes, _globalRates, ref _globalLastUpdatedTotalDays, day, config);
+        return _globalVolumes.GetValueOrDefault(group);
+    }
+
+    public MarketCatalog Catalog { get; set; } = new();
+    private int BaseCapital(string archetype) => Catalog.Traders.ContainsKey(archetype)
+        ? Catalog.Trader(archetype).Capital : archetype == "artisan" ? 40 : 30;
+
+    public TraderCash Cash(long id, BlockPos pos, double day, string archetype, int observed, ComerciantesConfig config)
+    {
+        var state = GetOrCreateState(id, pos, day);
+        state.Capital = BaseCapital(archetype);
+        state.Prosperity ??= new();
+        state.Cash ??= new() { Balance = Math.Max(0, observed), LastDay = day, BaseCapital = BaseCapital(archetype) };
+        AdvanceMarket(state, day, config);
+        state.Cash.BaseCapital = BaseCapital(archetype);
+        return state.Cash;
+    }
+
+    public void ScheduleRotation(long id, double end)
+    {
+        var state = Market(id);
+        if (state.NextRotation == 0 && double.IsFinite(end) && end > state.MarketDay)
+            state.NextRotation = end;
+    }
+
+    private static void AdvanceMarket(TraderSaturationState state, double day, ComerciantesConfig config)
+    {
+        var progress = state.Prosperity;
+        if (progress == null) return;
+        if (!double.IsFinite(day) || day < state.MarketDay) return;
+        if (state.Orders.Count > 0)
+            foreach (var key in state.Orders.Where(p => p.Value.Resets <= day).Select(p => p.Key).ToArray())
+                state.Orders.Remove(key);
+        foreach (double expiry in state.Shelf.Where(s => s.Expires <= day)
+            .Select(s => s.Expires).Distinct().Order().ToArray())
+        {
+            var expired = state.Shelf.Where(s => s.Expires == expiry).ToArray();
+            state.Shelf.RemoveAll(s => s.Expires == expiry);
+            AdvanceMarketBeforeExpiry(Math.Max(state.MarketDay, expiry));
+            foreach (var lot in expired)
+                if (progress.Enabled && state.Families.TryGetValue(lot.Family, out var reserve))
+                    reserve.Pending += Math.Max(0, lot.Stock * lot.Units - lot.ExcludedUnits);
+        }
+        AdvanceMarketBeforeExpiry(day);
+
+        void AdvanceMarketBeforeExpiry(double end)
+        {
+            if (state.NextRotation > 0 && state.NextRotation <= end)
             {
-                int schemaVersion = obj.Value<int?>(nameof(WorldSaturationSnapshot.SchemaVersion)) ?? 0;
-                if (schemaVersion < CurrentSchemaVersion)
+                AdvanceCycles(state.NextRotation);
+                state.NextRotation = 0;
+                double capacity = config.CapacityMultiplier * progress.CapacityMultiplier;
+                double carry = config.EconomyMode switch
                 {
-                    // Group keys changed the meaning of saved volume entries: start clean.
-                    ResetState();
-                    return;
-                }
-
-                WorldSaturationSnapshot? snapshot = obj.ToObject<WorldSaturationSnapshot>();
-                if (snapshot != null)
+                    EconomyMode.VeryEasy => 0, EconomyMode.Easy => .05,
+                    EconomyMode.Hard => .2, EconomyMode.Extreme => .3, _ => .1
+                };
+                foreach (var reserve in state.Families.Values)
                 {
-                    _traders = SanitizeTraders(snapshot.Traders);
-                    _globalVolumes = SanitizeVolumes(snapshot.GlobalVolumes);
-                    _globalLastUpdatedTotalDays = NormalizeDays(snapshot.GlobalLastUpdatedTotalDays);
+                    // Rotation clears excess goods, never scarcity, cash or personal credit.
+                    reserve.Deviation = Math.Min(reserve.Deviation, reserve.Target * capacity * carry);
+                    reserve.Spent = Math.Min(reserve.Spent, state.Capital * capacity * carry);
+                    if (reserve.Deviation == 0) reserve.DeadlineRate = 0;
                 }
-                return;
             }
-
-            _traders = SanitizeTraders(obj.ToObject<Dictionary<long, TraderSaturationState>>());
+            AdvanceCycles(end);
         }
-        catch (Exception)
+
+        void AdvanceCycles(double end)
         {
-            // Save data is external input: keep a clean registry instead of failing world load.
-            ResetState();
+            while (progress.Enabled && progress.CycleStart is double start && progress.Closes <= end
+                && (progress.NetVolume.Count > 0 || progress.Points > 0 && !progress.PreserveIdle
+                    || progress.Rules.CycleDays != config.Prosperity.CycleDays
+                    || state.Families.Values.Any(f => f.Pending > 0 && f.Rate > 0)))
+            {
+                Settle(progress.Closes);
+                if (progress.CycleStart == start) break;
+            }
+            Settle(end);
+        }
+
+        void Settle(double until)
+        {
+            double capacity = config.CapacityMultiplier * progress.CapacityMultiplier;
+            foreach (var (family, reserve) in state.Families)
+            {
+                // Older saves can have a world deadline but no rate. Restore it once,
+                // before consuming elapsed time, without extending it on each query.
+                if (reserve.DeadlineRate == 0 && !reserve.AutomaticFamilyOverride && reserve.Deviation != 0)
+                    reserve.SetDeadline(Deadline(config, family));
+                // Shelf stock released at expiry may already be at equilibrium. Consume its
+                // pending contribution at the normal rate without moving the reserve twice.
+                double elapsed = until - state.MarketDay;
+                double absorbed = Math.Min(elapsed * reserve.Daily(capacity, config), reserve.Pending);
+                reserve.Recover(elapsed, capacity, config);
+                reserve.Pending -= absorbed;
+                if (absorbed > 0)
+                    progress.Record(state.MarketDay, family, absorbed * reserve.Reference, state.Capital, config);
+            }
+            state.Cash?.Recover(until, progress, config);
+            progress.Advance(until, config);
+            state.MarketDay = until;
         }
     }
 
-    private void ResetState()
+    public void AdvanceProsperity(double day, ComerciantesConfig config)
     {
-        _traders = new Dictionary<long, TraderSaturationState>();
-        _globalVolumes = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-        _globalLastUpdatedTotalDays = 0;
+        foreach (var state in _traders.Values)
+            AdvanceMarket(state, day, config);
     }
 
-    private static Dictionary<long, TraderSaturationState> SanitizeTraders(
-        Dictionary<long, TraderSaturationState>? source)
+    public void ChangeRules(double day, ComerciantesConfig before, ComerciantesConfig after)
     {
-        var result = new Dictionary<long, TraderSaturationState>();
-        if (source == null) return result;
-
-        foreach ((long traderId, TraderSaturationState state) in source)
+        AdvanceProsperity(day, before);
+        ApplyDailyRecovery(_globalVolumes, _globalRates, ref _globalLastUpdatedTotalDays, day, before);
+        RepriceRates(_globalVolumes, _globalRates);
+        foreach (var state in _traders.Values)
         {
-            if (state == null) continue;
-
-            state.LastPos ??= new BlockPos(0);
-            state.LastUpdatedTotalDays = NormalizeDays(state.LastUpdatedTotalDays);
-            state.VolumesByGroup = SanitizeVolumes(state.VolumesByGroup);
-            result[traderId] = state;
+            if (before.ProsperityEnabled != after.ProsperityEnabled)
+            {
+                state.Prosperity?.Advance(state.MarketDay, after);
+                foreach (var reserve in state.Families.Values) reserve.Pending = 0;
+                for (int i = 0; i < state.Shelf.Count; i++)
+                {
+                    var lot = state.Shelf[i];
+                    state.Shelf[i] = lot with { ExcludedUnits = lot.Stock * lot.Units };
+                }
+            }
+            foreach (var (key, reserve) in state.Families)
+                if (Deadline(before, key) != Deadline(after, key))
+                {
+                    reserve.AutomaticFamilyOverride = after.SaturationCaps.GetValueOrDefault(key)?.MaxDemandRecoveryDays == 0;
+                    reserve.SetDeadline(Deadline(after, key));
+                }
         }
-
-        return result;
+        void RepriceRates(Dictionary<string, double> volumes, Dictionary<string, double> rates)
+        {
+            foreach ((string group, double volume) in volumes)
+                if (Deadline(before, group) != Deadline(after, group))
+                    SetDeadline(group, volume, rates, after);
+        }
     }
 
-    private static Dictionary<string, double> SanitizeVolumes(Dictionary<string, double>? source)
+    public double Capacity(long id, double day, ComerciantesConfig config)
     {
-        var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-        if (source == null) return result;
-
-        foreach ((string key, double value) in source)
-        {
-            if (string.IsNullOrWhiteSpace(key) || double.IsNaN(value) || double.IsInfinity(value)) continue;
-            result[key] = Math.Max(0.0, value);
-        }
-
-        return result;
-    }
-
-    private static double NormalizeDays(double value) =>
-        double.IsNaN(value) || double.IsInfinity(value) ? 0.0 : value;
-
-    public double GetCurrentVolume(long traderId, BlockPos pos, double currentTotalDays, string group, ComerciantesConfig config)
-    {
-        if (config.SaturationScope == SaturationScope.Global)
-        {
-            ApplyDailyRecovery(_globalVolumes, ref _globalLastUpdatedTotalDays, currentTotalDays, config);
-            return _globalVolumes.TryGetValue(group, out double gVol) ? gVol : 0.0;
-        }
-
-        TraderSaturationState state = GetOrCreateState(traderId, pos, currentTotalDays);
-        ApplyDailyRecovery(state, currentTotalDays, config);
-        return state.VolumesByGroup.TryGetValue(group, out double vol) ? vol : 0.0;
+        if (!_traders.TryGetValue(id, out var state) || state.Prosperity is not { } progress) return config.CapacityMultiplier;
+        AdvanceMarket(state, day, config);
+        return progress.CapacityMultiplier * config.CapacityMultiplier;
     }
 
     public double EvaluateMultiplier(double volume, ComerciantesConfig config)
@@ -167,49 +267,21 @@ public sealed class WorldSaturationRegistry
         return Math.Max(config.SaturationMinFloor, factor);
     }
 
-    public void RecordSale(long traderId, BlockPos pos, double currentTotalDays, string group, double deltaGev, ComerciantesConfig config)
+    public void RecordGlobal(double day, string group, double deltaGev, ComerciantesConfig config)
     {
-        if (deltaGev <= 0.0) return;
+        if (!double.IsFinite(deltaGev) || deltaGev <= 0 || !double.IsFinite(day)) return;
+        _globalVolumes[group] = GlobalVolume(day, group, config) + deltaGev;
+        SetDeadline(group, _globalVolumes[group], _globalRates, config);
+    }
 
-        if (config.SaturationScope == SaturationScope.Global)
-        {
-            if (_globalVolumes.Count == 0 && _globalLastUpdatedTotalDays <= 0.0)
-            {
-                _globalLastUpdatedTotalDays = currentTotalDays;
-            }
-            else
-            {
-                ApplyDailyRecovery(_globalVolumes, ref _globalLastUpdatedTotalDays, currentTotalDays, config);
-            }
-            _globalVolumes[group] = (_globalVolumes.TryGetValue(group, out double cur) ? cur : 0.0) + deltaGev;
-            return;
-        }
+    private static double Deadline(ComerciantesConfig config, string group) =>
+        config.SaturationCaps.GetValueOrDefault(group)?.MaxDemandRecoveryDays ?? config.MaxDemandRecoveryDays;
 
-        TraderSaturationState origin = GetOrCreateState(traderId, pos, currentTotalDays);
-        ApplyDailyRecovery(origin, currentTotalDays, config);
-        origin.LastPos = pos.Copy();
-        origin.VolumesByGroup[group] = (origin.VolumesByGroup.TryGetValue(group, out double localCur) ? localCur : 0.0) + deltaGev;
-
-        if (config.SaturationScope != SaturationScope.NearbyPartial || config.SaturationSpilloverFactor <= 0.0)
-        {
-            return;
-        }
-
-        double maxRadius = config.SaturationSpilloverRadius;
-        foreach ((long otherId, TraderSaturationState other) in _traders)
-        {
-            if (otherId == traderId) continue;
-
-            double distance = pos.DistanceTo(other.LastPos);
-            if (distance > maxRadius) continue;
-
-            ApplyDailyRecovery(other, currentTotalDays, config);
-            double weight = config.SaturationSpilloverFactor * (1.0 - (distance / maxRadius));
-            double propagated = deltaGev * Math.Max(0.0, weight);
-            if (propagated <= 0.0) continue;
-
-            other.VolumesByGroup[group] = (other.VolumesByGroup.TryGetValue(group, out double oCur) ? oCur : 0.0) + propagated;
-        }
+    private static void SetDeadline(string group, double volume, Dictionary<string, double> rates, ComerciantesConfig config)
+    {
+        double days = Deadline(config, group);
+        if (days > 0) rates[group] = volume / days;
+        else rates.Remove(group);
     }
 
     private TraderSaturationState GetOrCreateState(long traderId, BlockPos pos, double currentTotalDays)
@@ -219,36 +291,40 @@ public sealed class WorldSaturationRegistry
             state = new TraderSaturationState
             {
                 LastPos = pos.Copy(),
-                LastUpdatedTotalDays = currentTotalDays
+                MarketDay = currentTotalDays
             };
             _traders[traderId] = state;
+            Index(traderId, pos);
+        }
+        else if (!state.LastPos.Equals(pos))
+        {
+            _zones[Zone(state.LastPos)].Remove(traderId);
+            state.LastPos = pos.Copy();
+            Index(traderId, pos);
         }
         return state;
     }
 
-    private static void ApplyDailyRecovery(TraderSaturationState state, double currentTotalDays, ComerciantesConfig config)
-    {
-        double lastUpdated = state.LastUpdatedTotalDays;
-        ApplyDailyRecovery(state.VolumesByGroup, ref lastUpdated, currentTotalDays, config);
-        state.LastUpdatedTotalDays = lastUpdated;
-    }
-
     private static void ApplyDailyRecovery(
         Dictionary<string, double> volumes,
+        Dictionary<string, double> rates,
         ref double lastUpdatedTotalDays,
         double currentTotalDays,
         ComerciantesConfig config)
     {
         double elapsedDays = currentTotalDays - lastUpdatedTotalDays;
-        if (elapsedDays <= 0.001) return;
+        if (!double.IsFinite(elapsedDays) || elapsedDays <= 0) return;
 
-        double recovery = elapsedDays * config.SaturationRecoveryPerDay;
+        double ordinary = config.SaturationRecoveryPerDay * config.RecoveryMultiplier;
         foreach (string key in volumes.Keys.ToList())
         {
+            if (!rates.ContainsKey(key)) SetDeadline(key, volumes[key], rates, config);
+            double recovery = elapsedDays * Math.Max(ordinary, rates.GetValueOrDefault(key));
             double next = Math.Max(0.0, volumes[key] - recovery);
-            if (next <= 0.0001)
+            if (next <= 0)
             {
                 volumes.Remove(key);
+                rates.Remove(key);
             }
             else
             {

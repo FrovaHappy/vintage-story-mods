@@ -1,40 +1,47 @@
-# Publisher Metadata — Traders Overhaul (`tradersoverhaul`)
+# Traders Overhaul (`tradersoverhaul`)
 
-## Ficha ModDB
-- **Nombre público:** Traders Overhaul
-- **`modid`:** `tradersoverhaul`
-- **Autor:** `FrovaHappy`
-- **Origen / Desarrollo:** Impulsado con IA · Hecho en Argentina
-- **Versión actual:** `0.3.0`
-- **Estado de desarrollo:** Etapa temprana de desarrollo (puede contener bugs)
-- **Lado (`Side`):** `Universal`
-- **Versión de Vintage Story:** `1.22.0`
-- **Categoría sugerida:** Economy / Gameplay
-- **Tags sugeridos:** `Traders`, `Economy`, `QoL`, `UI`, `Settings`
-- **Dependencias obligatorias:** `game` (`1.22.0`), `survival` (`1.22.0`)
-- **Idiomas soportados:** `en`, `es-es`, `es-419`, `ru`
-- **Interfaz y diagnóstico:** controles vanilla integrados, sin mod de interfaz adicional. `EnableDebugLogging` en los ajustes del servidor activa los diagnósticos de comercio en el log, sin eco al chat. Para desarrollo, `VSMODS_DEV_MODE=1` al arrancar.
-- **Canales de configuración:** `ModConfig/tradersoverhaul.json` (cliente), `ModConfig/tradersoverhaul-server.json` (reglas de servidor incluyendo `ItemValueOverrides`, `SaturationGroups`, `SaturationCaps` y multiplicadores de compra/venta), overrides de partida en `SaveGame.StoreData` y ajustes locales aislados por servidor/mundo en multijugador mediante el diálogo de settings compartido (`Ctrl+Alt+O`); el directorio se abre con `K` o el botón de la ventana de comercio
+## ModDB listing
 
-## Short Description (ModDB Tagline, EN, ≤150 chars)
-> Trader economy: universal selling, archetype affinities, daily demand bonuses, anti-farm saturation, buy/sell multipliers, global trader directory.
+- **Author:** FrovaHappy · AI-Assisted · Made in Argentina
+- **Manifest version:** `0.3.0` · Early development
+- **Side:** Universal. Install the same release on clients and server.
+- **Dependencies:** Vintage Story `game` and `survival` 1.22.0. See [moddb.json](moddb.json) for the publishing targets.
+- **Category:** Economy / Gameplay
+- **Suggested tags:** Traders, Economy, QoL, UI, Settings
+- **Languages:** English (`en`), Spanish (`es-es`), Latin American Spanish (`es-419`), Russian (`ru`)
+- **ModDB and source URLs:** Pending
 
-## Estado de Media y Templates
-- [x] `publisher/description.html` (HTML TinyMCE-safe, línea de diseño vigente: frase corta + `Details`, What's New rolling de máx. 4 cards; ver `docs/mod-publisher-guide.md` §3)
-- [x] `publisher/images/modicon.png` (`256x256` PNG — enlazado a raíz del `.zip`)
-- [x] `publisher/images/moddb-logo.jpg` (`480x480` JPG — ModDB Logo)
-- [x] `publisher/images/external-logo.jpg` (`480x320` JPG — External Logo / social embeds)
-- [x] `publisher/images/icon.jpg` (`1024x1024` JPG)
-- [x] `publisher/images/cover.jpg` (`1376x768` JPG)
-- [x] `publisher/screenshots/` (4 capturas añadidas: ventana de comercio, tasación detallada, directorio global y diálogo de configuración)
+### Short description
 
-## URLs y Placeholders pendientes antes de publicar
-- **URL ModDB asignada:** `TBD`
-- **Repositorio / Source URL:** `TBD`
+> Trade with regional markets, grow a favorite trader's business, compare offers and review your net payment before each delivery.
 
-## Checklist de Release (`0.1.0`)
-- [x] `modinfo.json` con `iconPath: "modicon.png"`
-- [x] `Comerciantes.csproj` empaqueta `modicon.png` en la raíz del `.zip`
-- [x] Generar `publisher/images/icon.jpg` y `publisher/images/cover.jpg`
-- [x] Capturas limpias añadidas en `publisher/screenshots/`
-- [ ] Prueba en juego con `-DeployToGame -IsolateMods`
+## Player guide
+
+Visit a trader, put up to five stacks in the sale area and choose up to five purchase lines. Review the accepted quantities and final payment. Leave room for every purchased item and any change. Confirm while the quote is current. Trader funds and inventory are shared, so another sale may require a new review.
+
+- **Markets:** Nine professions, seasonal prices, nearby supply, finite orders and regional events. On Normal and easier presets, default orders can use the full family allowance. Rotation clears excess stock down to at most 10% above target on Normal. Hover over a quote for limits and recovery.
+- **Recovery:** Sleep and calendar advances restore demand and funds even when the trader is unloaded. Automatic local demand recovery takes at most 16 game days on Hard after sales stop. The open trade refreshes at day and rotation boundaries outside confirmation. Custom rules and diagnostics are under Advanced.
+- **Prosperity:** Two or three qualifying families can earn up to three points per seven days. At 6, 18 and 36 points, target capital and capacity increase, up to ×2 and ×1.5. `PreserveProsperityOnInactivity` starts on. Turn it off to deduct one point per complete idle cycle from the next cycle onward.
+- **Resale:** Eligible items retain their attributes on a separate four-stack shelf for one cycle. The shelf takes one unit in four, beginning with the first non-stackable item.
+- **Directory:** Press `K` or use the trade window. `LastVisitedSnapshot` is historical; `LiveKnownTraders` shows available current records. Reliable shared stock is required to buy remotely.
+- **Transport:** Physical delivery within six blocks is free. `EnableInstantTrade` starts off. When enabled, remote orders require a known trader in the same dimension. Freight counts both directions at 0.01 gear per weighted unit per 1,000 blocks, rounded up to at least one gear.
+
+## Configuration and compatibility
+
+Open `Ctrl+Alt+O` for the built-in settings dialog. Multiplayer administrators set world rules. Client options are stored separately from server defaults. Use `ModConfig/tradersoverhaul.json` and `ModConfig/tradersoverhaul-server.json` for direct edits. Optional base-value inventory hints and server diagnostics are off by default. Diagnostics go to the game log.
+
+Select Very Easy, Easy, Normal (default), Hard, Extreme or Custom. Change prices, margin, durability, capital, capacity, regional influence and recovery independently. `MaxDemandRecoveryDays` sets an optional world or family deadline. The extra unit cap defaults to zero. Orders, events, prosperity and verified recipe inference start enabled.
+
+The default buyback reference is half the trader's original price for the same pack before market adjustments. Copper, bronze, iron and steel have distinct tiers. Twenty raw nuggets count as one ingot of supply and earn less than the processed metal.
+
+The catalog covers the 17 vanilla nugget variants, graded and crystallized ores, fuels, minerals, powders, alloys, wood, hides, textiles, metal parts and equipment. Ore prices follow recoverable metal. Material, workmanship and condition affect equipment prices. The server logs unpriced variants in known vanilla material families when the world loads.
+
+For mod integration, use [the sample definition](../examples/economy.json) under `assets/<domain>/config/traderseconomy/`. Server overrides take precedence. Unverified goods, currency, bound items and containers with unverifiable contents cannot generate payouts. See [market rules, simulation results and migration details](../balance.md).
+
+**Before upgrading:** stop the world and back up the entire save, settings and matching mod versions. Update all clients and the server for trade protocol 2. The first load backs up original market records and converts them to schema 3. Old visits remain available. Revisit the trader if shared stock is unavailable. The old general two-unit limit is reset; reapply it if desired. A damaged or unsupported snapshot locks trading. To restore, stop the world and restore the complete matching backup together.
+
+## Publishing assets
+
+- [Public description](description.html) and [unreleased changes](../changelogs/unreleased.md)
+- `images/modicon.png` (256×256, linked to the package root), `images/moddb-logo.jpg` (480×480), `images/external-logo.jpg` (480×320), `images/icon.jpg` (1024×1024), `images/cover.jpg` (1376×768)
+- The four existing screenshots predate the updated interface. Replace them during the [manual game check](screenshots/README.md) before publishing.

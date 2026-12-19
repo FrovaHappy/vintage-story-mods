@@ -38,28 +38,47 @@ public sealed class TraderAffinityMatrix
 
     public void Load(TraderAffinitiesFile parsed)
     {
-        _defaultMultiplier = parsed.DefaultMultiplier;
+        _defaultMultiplier = parsed.DefaultMultiplier is >= 0 and <= 10 ? parsed.DefaultMultiplier : 1;
         _archetypes.Clear();
-        foreach ((string archetype, Dictionary<string, double> map) in parsed.Archetypes)
+        foreach ((string archetype, Dictionary<string, double> map) in parsed.Archetypes ?? [])
         {
-            _archetypes[archetype] = new Dictionary<string, double>(map, StringComparer.OrdinalIgnoreCase);
+            if (map == null || string.IsNullOrWhiteSpace(archetype)) continue;
+            var entries = _archetypes[archetype] = new(StringComparer.OrdinalIgnoreCase);
+            foreach (var (category, multiplier) in map)
+                if (multiplier is >= 0 and <= 10) entries[category] = multiplier;
         }
     }
 
-    public double GetAffinityMultiplier(string traderArchetype, CollectibleObject collectible)
+    internal void Set(string job, string category, double value)
+    {
+        if (!_archetypes.TryGetValue(job, out var entries)) _archetypes[job] = entries = new(StringComparer.OrdinalIgnoreCase);
+        entries[category] = value;
+    }
+
+    public double Affinity(string traderArchetype, string category, string? fallback = null)
     {
         if (!_archetypes.TryGetValue(traderArchetype, out Dictionary<string, double>? categories))
         {
             return _defaultMultiplier;
         }
 
-        string category = ClassifyItemCategory(collectible);
-        return categories.TryGetValue(category, out double mult) ? mult : _defaultMultiplier;
+        return categories.TryGetValue(category, out double mult) ? mult :
+            fallback != null ? categories.GetValueOrDefault(fallback, _defaultMultiplier) : _defaultMultiplier;
     }
 
-    public static string ClassifyItemCategory(CollectibleObject collectible)
+    public static string ClassifyItemCategory(CollectibleObject collectible) => ClassifyPath(collectible.Code?.Path ?? "");
+
+    public static string ClassifyPath(string path)
     {
-        string path = collectible.Code?.Path ?? string.Empty;
+        if (path is "firewood" or "agedfirewood" or "charcoal" or "peatbrick" or "coke" or "coal-contaminated"
+            or "ore-lignite" or "ore-bituminouscoal" or "ore-anthracite") return "fuel";
+        if (path is "ore-alum" or "ore-lapislazuli" or "ore-corundum" or "ore-borax" or "ore-cinnabar"
+            or "ore-sylvite" or "ore-quartz" or "ore-olivine" or "ore-sulfur" or "ore-fluorite"
+            or "ore-graphite" or "ore-kernite" or "ore-phosphorite" or "saltpeter" or "flint"
+            || path.StartsWith("powder-", StringComparison.Ordinal) || path.StartsWith("crushed-", StringComparison.Ordinal))
+            return "artisan_raw";
+        if (path.StartsWith("grain-", StringComparison.Ordinal)) return "grain";
+        if (path.StartsWith("jewelry-", StringComparison.Ordinal)) return "jewelry";
 
         if (path.StartsWith("axe-", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("knife-", StringComparison.OrdinalIgnoreCase)
@@ -86,6 +105,8 @@ public sealed class TraderAffinityMatrix
         if (path.StartsWith("ingot-", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("nugget-", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("metalplate-", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("metalbit-", StringComparison.OrdinalIgnoreCase)
+            || path is "ironbloom" or "stone-meteorite-iron"
             || path.StartsWith("anvil-", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("ore-", StringComparison.OrdinalIgnoreCase))
         {
@@ -136,6 +157,8 @@ public sealed class TraderAffinityMatrix
         }
 
         if (path.StartsWith("leather-", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("hide-", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("cloth-", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("linen-", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("flaxtwine", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("pelt-", StringComparison.OrdinalIgnoreCase))
@@ -162,9 +185,7 @@ public sealed class TraderAffinityMatrix
 
         if (path.StartsWith("clay-", StringComparison.OrdinalIgnoreCase)
             || path.Equals("fat", StringComparison.OrdinalIgnoreCase)
-            || path.Equals("beeswax", StringComparison.OrdinalIgnoreCase)
-            || path.Equals("charcoal", StringComparison.OrdinalIgnoreCase)
-            || path.Equals("peatbrick", StringComparison.OrdinalIgnoreCase))
+            || path.Equals("beeswax", StringComparison.OrdinalIgnoreCase))
         {
             return "artisan_raw";
         }

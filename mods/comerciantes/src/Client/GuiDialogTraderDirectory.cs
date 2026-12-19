@@ -13,7 +13,7 @@ namespace Comerciantes;
 public sealed class GuiDialogTraderDirectory : UiDialogBase
 {
     private const int SellCols = 10;
-    private const int SellRows = 2;
+    private const int SellRows = 3;
     private const int SellSlotTotal = SellCols * SellRows;
     private const int WantedCols = 5;
     private const int WantedRows = 2;
@@ -21,8 +21,8 @@ public sealed class GuiDialogTraderDirectory : UiDialogBase
 
     private const double ListViewportWidth = 819;
     private const double ListViewportHeight = 460;
-    private const double FullCardHeight = 214;
-    private const double CompactCardHeight = 44;
+    private const double FullCardHeight = 314;
+    private const double CompactCardHeight = 94;
     private const double CardGap = 12;
 
     private readonly ITraderClientGateway _mod;
@@ -201,7 +201,7 @@ public sealed class GuiDialogTraderDirectory : UiDialogBase
                 Theme,
                 $"btnInspect_{idx}",
                 iconSize: 16,
-                enabled: instantTrade,
+                enabled: instantTrade && trader.CanTrade,
                 leftPadding: 10);
 
             composer.AddIconActionButton(
@@ -240,6 +240,8 @@ public sealed class GuiDialogTraderDirectory : UiDialogBase
                     .Bold(seenStr)
                     .Text(ComerciantesLang.Get("gui-dir-meta-distance"))
                     .Bold($"~{dist:0}m");
+                if (instantTrade && trader.TransportRatePerUnit > 0)
+                    metaRb.Muted(ComerciantesLang.Get("gui-dir-freight", $"{trader.TransportRatePerUnit:0.####}"));
 
                 composer.AddRichTextBlock(metaRb.Build(), ElementBounds.Fixed(12, y + 40, ListViewportWidth - 24, 22), $"dirMeta_{idx}");
 
@@ -283,8 +285,7 @@ public sealed class GuiDialogTraderDirectory : UiDialogBase
                 }
                 _wantedDisplayInvs.Add(wantInv);
 
-                // Grilla izquierda: Vendo (10x2)
-                composer.AddDynamicPanelCard(10, y + 66, 523, 138, Theme, $"dirSellCardBg_{idx}");
+                composer.AddDynamicPanelCard(10, y + 66, 523, 188, Theme, $"dirSellCardBg_{idx}");
                 composer.AddStockSlotGridSection(
                     ComerciantesLang.Get("gui-dir-sell-title"),
                     sellInv,
@@ -318,6 +319,10 @@ public sealed class GuiDialogTraderDirectory : UiDialogBase
                     $"dirWantGrid_{idx}");
             }
 
+            if (trader.Progress is { } progress)
+                composer.AddRichTextBlock(new UiRichTextBuilder(capi, Theme)
+                    .Muted(TraderUiHelpers.Progress(progress, isLive ? currentDays : trader.LastSeenTotalDays)).Build(),
+                    ElementBounds.Fixed(12, y + cardH - 50, ListViewportWidth - 24, 48), $"dirProgress_{idx}");
             if (idx < _filteredTraders.Count - 1)
             {
                 composer.AddDynamicDivider(4, y + cardH + (CardGap / 2.0) - 1, ListViewportWidth - 8, Theme, $"dirDivider_{idx}");

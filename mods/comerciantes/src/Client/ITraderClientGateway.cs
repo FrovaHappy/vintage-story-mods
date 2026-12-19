@@ -7,7 +7,7 @@ public interface ITraderClientGateway
 {
     void OpenDirectoryFromClient();
     void RequestInspectTrader(long entityId);
-    void RequestSellQuotes(long entityId);
+    void RequestSellQuotes(long entityId, bool refresh = false);
     void SendTradeRequest(TradeRequestPacket packet);
     void SendCloseTradeSession(long entityId);
 }

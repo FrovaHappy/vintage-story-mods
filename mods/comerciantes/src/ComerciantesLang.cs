@@ -27,7 +27,7 @@ public static class ComerciantesLang
     {
         if (string.IsNullOrWhiteSpace(modeCodeOrLabel))
         {
-            return Get("mode-balanced");
+            return Get("mode-normal");
         }
 
         string key = $"mode-{modeCodeOrLabel.Trim().ToLowerInvariant()}";

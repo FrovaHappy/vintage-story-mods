@@ -7,6 +7,10 @@ public sealed class SaturationCapOverride
 {
     public int? MaxUnits { get; set; }
     public double? MaxVolumeGev { get; set; }
+    public double? MaxDemandRecoveryDays { get; set; }
+    internal bool Valid => (MaxUnits.HasValue || MaxVolumeGev.HasValue || MaxDemandRecoveryDays.HasValue)
+        && MaxUnits is null or >= 0 and <= 20 && MaxVolumeGev is null or >= 0 and <= 1e9
+        && MaxDemandRecoveryDays is null or >= 0 and <= 365;
 }
 
 public sealed class SaturationCapsFile
@@ -18,7 +22,7 @@ public sealed class SaturationCapsFile
 public readonly record struct SaturationCapLimits(
     int MaxUnits,
     double MaxVolumeGev,
-    bool HasExplicitVolumeCap);
+    bool HasExplicitVolumeCap, double? RecoveryDays = null, bool HasExplicitUnits = false);
 
 /// <summary>
 /// Resuelve los limites de unidades y GEV por item o patron. Los overrides del ModConfig
@@ -50,10 +54,23 @@ public sealed class SaturationCapRegistry
         Rebuild();
     }
 
+    internal void Merge(Dictionary<string, SaturationCapOverride> limits)
+    {
+        foreach (var (key, value) in limits) _assetCaps[key] = value;
+        Rebuild();
+    }
+
     public void ApplyConfigCaps(IReadOnlyDictionary<string, SaturationCapOverride>? caps)
     {
         _configCaps = NormalizeCaps(caps);
         Rebuild();
+    }
+
+    internal SaturationCapRegistry Configure(ComerciantesConfig cfg)
+    {
+        var next = new SaturationCapRegistry { _assetCaps = _assetCaps };
+        next.ApplyConfigCaps(cfg.SaturationCaps);
+        return next;
     }
 
     public SaturationCapLimits Resolve(string? itemCode, ComerciantesConfig config)
@@ -84,7 +101,8 @@ public sealed class SaturationCapRegistry
         int maxUnits = matched.MaxUnits ?? defaultUnits;
         bool hasExplicitGev = matched.MaxVolumeGev.HasValue;
         double maxGev = hasExplicitGev ? matched.MaxVolumeGev!.Value : 0.0;
-        return new SaturationCapLimits(Math.Max(0, maxUnits), Math.Max(0, maxGev), hasExplicitGev);
+        return new(Math.Max(0, maxUnits), Math.Max(0, maxGev), hasExplicitGev,
+            matched.MaxDemandRecoveryDays, matched.MaxUnits.HasValue);
     }
 
     private void Rebuild()
@@ -117,7 +135,7 @@ public sealed class SaturationCapRegistry
         _wildcards.Sort(static (a, b) => b.Prefix.Length.CompareTo(a.Prefix.Length));
     }
 
-    private static Dictionary<string, SaturationCapOverride> NormalizeCaps(
+    internal static Dictionary<string, SaturationCapOverride> NormalizeCaps(
         IReadOnlyDictionary<string, SaturationCapOverride>? source)
     {
         var result = new Dictionary<string, SaturationCapOverride>(StringComparer.OrdinalIgnoreCase);
@@ -144,10 +162,12 @@ public sealed class SaturationCapRegistry
             var clean = new SaturationCapOverride
             {
                 MaxUnits = maxUnits,
-                MaxVolumeGev = maxGev
+                MaxVolumeGev = maxGev,
+                MaxDemandRecoveryDays = cap.MaxDemandRecoveryDays is double days && double.IsFinite(days)
+                    ? Math.Clamp(days, 0, 365) : null
             };
 
-            if (clean.MaxUnits.HasValue || clean.MaxVolumeGev.HasValue)
+            if (clean.MaxUnits.HasValue || clean.MaxVolumeGev.HasValue || clean.MaxDemandRecoveryDays.HasValue)
             {
                 result[pattern.Trim()] = clean;
             }

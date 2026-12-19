@@ -1,6 +1,6 @@
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.MathTools;
-using Vintagestory.API.Server;
 
 namespace Comerciantes;
 
@@ -10,9 +10,11 @@ public sealed class KnownTraderRecord
     public string TraderName { get; set; } = string.Empty;
     public string Archetype { get; set; } = string.Empty;
     public BlockPos Position { get; set; } = new(0, 0, 0);
+    public double[]? ExactPosition { get; set; }
     public double LastSeenTotalDays { get; set; }
     public double NextRefreshTotalDays { get; set; }
     public int TraderMoney { get; set; }
+    public MarketProgress? Progress { get; set; }
     public double TraderRewardBonusPct { get; set; }
     public List<WantedItemEntry> WantedItems { get; set; } = [];
     public List<StockOfferEntry> SellingOffers { get; set; } = [];
@@ -23,43 +25,37 @@ public sealed class KnownTraderRecord
 /// </summary>
 public sealed class KnownTradersRegistry
 {
-    private const string SaveKey = "tradersoverhaul_known_traders";
-
     private Dictionary<string, Dictionary<long, KnownTraderRecord>> _byPlayer = new();
+    private readonly Dictionary<long, KnownTraderRecord> _markets = new();
 
-    public void Load(ICoreServerAPI sapi)
-    {
-        byte[]? raw = sapi.WorldManager.SaveGame.GetData(SaveKey);
-        if (raw == null || raw.Length == 0)
-        {
-            _byPlayer = new();
-            return;
-        }
-
-        ImportStateJson(System.Text.Encoding.UTF8.GetString(raw));
-    }
-
-    public void Save(ICoreServerAPI sapi)
-    {
-        string json = ExportStateJson();
-        sapi.WorldManager.SaveGame.StoreData(SaveKey, System.Text.Encoding.UTF8.GetBytes(json));
-    }
-
-    public string ExportStateJson() => JsonConvert.SerializeObject(_byPlayer);
+    public string ExportStateJson() => JsonConvert.SerializeObject(new { SchemaVersion = 2, Players = _byPlayer, Markets = _markets });
 
     public void ImportStateJson(string? json)
     {
+        _markets.Clear();
         _byPlayer = new();
         if (string.IsNullOrWhiteSpace(json)) return;
 
         try
         {
-            var parsed = JsonConvert.DeserializeObject<Dictionary<string, Dictionary<long, KnownTraderRecord>>>(json);
-            _byPlayer = Sanitize(parsed);
+            var root = JObject.Parse(json);
+            if (root["SchemaVersion"] == null)
+            {
+                // A legacy visit is evidence of discovery only. Reconcile with the entity before trading.
+                _byPlayer = Sanitize(root.ToObject<Dictionary<string, Dictionary<long, KnownTraderRecord>>>());
+                return;
+            }
+            if (root.Value<int>("SchemaVersion") != 2) return;
+            _byPlayer = Sanitize(root["Players"]?.ToObject<Dictionary<string, Dictionary<long, KnownTraderRecord>>>());
+            var markets = root["Markets"]?.ToObject<Dictionary<long, KnownTraderRecord>>();
+            if (markets != null)
+                foreach (var record in Sanitize(new() { ["shared"] = markets }).Values.SelectMany(m => m.Values))
+                    _markets[record.EntityId] = record;
         }
         catch (Exception)
         {
             // Save data is external input: keep an empty directory instead of failing world load.
+            _markets.Clear();
             _byPlayer = new();
         }
     }
@@ -78,6 +74,7 @@ public sealed class KnownTradersRegistry
             foreach ((long entityId, KnownTraderRecord record) in records)
             {
                 if (record == null) continue;
+                record.EntityId = entityId;
 
                 record.TraderName ??= string.Empty;
                 record.Archetype ??= string.Empty;
@@ -143,7 +140,32 @@ public sealed class KnownTradersRegistry
             map = new Dictionary<long, KnownTraderRecord>();
             _byPlayer[playerUid] = map;
         }
-        map[snapshot.EntityId] = snapshot;
+        IndexMarket(snapshot);
+        map[snapshot.EntityId] = JObject.FromObject(snapshot).ToObject<KnownTraderRecord>()!;
+    }
+
+    public void Retire(long id) => _markets.Remove(id);
+    public bool HasMarket(long id) => _markets.ContainsKey(id);
+
+    public void RefreshMarket(KnownTraderRecord record) => IndexMarket(record);
+
+    private void IndexMarket(KnownTraderRecord snapshot)
+    {
+        foreach (var offer in snapshot.SellingOffers.Where(o => o.SellingSlotIndex < 1000))
+            offer.Stock = ReconcileStock(snapshot.EntityId, snapshot.LastSeenTotalDays,
+                offer.SellingSlotIndex, offer.ItemCode, offer.StackSize, offer.Stock);
+        _markets[snapshot.EntityId] = snapshot;
+    }
+
+    public KnownTraderRecord? MarketFor(string uid, long id) =>
+        GetKnownTrader(uid, id) == null ? null : _markets.GetValueOrDefault(id);
+
+    public int ReconcileStock(long id, double day, int slot, string code, int size, int physical)
+    {
+        if (!_markets.TryGetValue(id, out var market) || day >= market.NextRefreshTotalDays) return physical;
+        var offer = market.SellingOffers.FirstOrDefault(o =>
+            o.SellingSlotIndex == slot && o.ItemCode == code && o.StackSize == size);
+        return offer == null ? physical : Math.Min(physical, offer.Stock);
     }
 
     public IReadOnlyCollection<KnownTraderRecord> GetKnownTraders(string playerUid)

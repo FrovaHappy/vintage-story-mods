@@ -11,7 +11,7 @@ namespace Comerciantes;
 public sealed class GuiDialogCustomTrader : UiDialogBase
 {
     private const int BuyOfferCols = 5;
-    private const int BuyOfferRows = 4;
+    private const int BuyOfferRows = 5;
     private const int BuyOfferCount = BuyOfferCols * BuyOfferRows;
     private const int WantedSlotCount = 9;
     private const int CartSlotCount = 5;
@@ -69,7 +69,7 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
     }
 
     protected override double DialogWidth => 780;
-    protected override double DialogHeight => 500;
+    protected override double DialogHeight => 554;
 
     private InventoryGeneric EnsureSellInventory()
     {
@@ -97,9 +97,10 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
         return _gearIconStack;
     }
 
-    public void UpdateState(TraderStateSyncPacket state, string? statusMessage = null, bool isError = false)
+    public void UpdateState(TraderStateSyncPacket state, string? statusMessage = null, bool isError = false, bool completed = false)
     {
-        if (_state != null && _state.EntityId != state.EntityId)
+        if (completed || _state != null && (_state.EntityId != state.EntityId ||
+            _state.CurrentTotalDays < _state.NextRefreshTotalDays && state.CurrentTotalDays >= _state.NextRefreshTotalDays))
         {
             _buyCartPacks.Clear();
         }
@@ -142,6 +143,7 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
     public void UpdateSellQuotes(long entityId, List<SellSlotValuationEntry> quotes)
     {
         if (_state == null || _state.EntityId != entityId) return;
+        CancelReview();
         _sellQuotes = quotes;
         UpdateDynamicSummaries();
     }
@@ -167,8 +169,7 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
         double rightX = 290;
         double rightCardW = 490;
 
-        // Tarjeta 1 (Izq): Vendo (5x4 = 20 slots)
-        composer.AddPanelCard(leftX, topY, leftCardW, 248, Theme);
+        composer.AddPanelCard(leftX, topY, leftCardW, 298, Theme);
         composer.AddStockSlotGridSection(
             ComerciantesLang.Get("gui-trade-section-buy"),
             _buyOfferInv,
@@ -183,7 +184,7 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
             leftCardW - 20);
 
         // Tarjeta 2 (Izq): Carrito (5x1)
-        double cartY = topY + 258;
+        double cartY = topY + 308;
         composer.AddPanelCard(leftX, cartY, leftCardW, 96, Theme);
         composer.AddStockSlotGridSection(
             ComerciantesLang.Get("gui-trade-section-cart"),
@@ -235,7 +236,11 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
             "sellSummary");
 
         // Pie de ventana en 3 columnas: info izquierda, resumen central, botones derecha
-        double footerY = topY + 366;
+        if (_state.Progress is { } progress)
+            composer.AddRichTextBlock(new UiRichTextBuilder(capi, Theme)
+                .Muted(TraderUiHelpers.Progress(progress, _state.CurrentTotalDays)).Build(),
+                ElementBounds.Fixed(rightX + 10, topY + 362, rightCardW - 20, 48), "progress");
+        double footerY = topY + 416;
 
         composer.AddRichTextBlock(
             BuildHeaderRichText(),
@@ -266,6 +271,7 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
             () =>
             {
                 _buyCartPacks.Clear();
+                CancelReview();
                 RefreshCartDisplay();
                 UpdateDynamicSummaries();
                 return true;
@@ -275,7 +281,7 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
             "btnClearCart");
 
         composer.AddIconActionButton(
-            ComerciantesLang.Get("gui-trade-btn-trade"),
+            ComerciantesLang.Get(_state.OperationId == 0 ? "gui-trade-btn-review" : "gui-trade-btn-trade"),
             new AssetLocation(ComerciantesLang.Domain, "textures/icons/close-deal.svg"),
             OnExecuteTradeClicked,
             ElementBounds.Fixed(548, footerY + 72, 232, 28),
@@ -288,14 +294,33 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
             "statusMsg");
     }
 
+    private long _calendarListener;
+    private double _lastRefreshRequest;
+
+    public void RefreshCalendar(TraderStateSyncPacket state)
+    {
+        if (!IsOpened() || _state == null || _state.OperationId != 0 ||
+            _state.EntityId != state.EntityId || state.CurrentTotalDays < _state.CurrentTotalDays) return;
+        UpdateState(state);
+    }
+
     public override void OnGuiOpened()
     {
         capi.World.Player.InventoryManager.OpenInventory(EnsureSellInventory());
         base.OnGuiOpened();
+        _lastRefreshRequest = double.NegativeInfinity;
+        _calendarListener = capi.Event.RegisterGameTickListener(_ =>
+        {
+            double day = capi.World.Calendar.TotalDays;
+            if (_state == null || !_state.NeedsRefresh(day) || day - _lastRefreshRequest < .005) return;
+            _lastRefreshRequest = day;
+            _mod.RequestSellQuotes(_state.EntityId, true);
+        }, 1000);
     }
 
     public override void OnGuiClosed()
     {
+        capi.Event.UnregisterGameTickListener(_calendarListener);
         _buyCartPacks.Clear();
         if (_sellOfferInv != null)
         {
@@ -319,12 +344,26 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
     private void OnSellOfferSlotModified(int _)
     {
         if (_state == null) return;
+        CancelReview();
         _mod.RequestSellQuotes(_state.EntityId);
+    }
+
+    private void CancelReview()
+    {
+        if (_state == null || _state.OperationId == 0) return;
+        _state.OperationId = 0;
+        _statusMessage = "";
+        if (IsOpened()) ComposeDialog();
     }
 
     private bool OnExecuteTradeClicked()
     {
         if (_state == null) return true;
+        if (_state.Protocol != TradeReview.Protocol)
+        {
+            SetStatusMessage(ComerciantesLang.Get("msg-protocol"), true);
+            return true;
+        }
 
         List<BuyCartLine> lines = _buyCartPacks
             .Where(kv => kv.Value > 0)
@@ -334,6 +373,9 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
         _mod.SendTradeRequest(new TradeRequestPacket
         {
             EntityId = _state.EntityId,
+            Protocol = TradeReview.Protocol,
+            OperationId = _state.OperationId,
+            Revision = _state.Revision,
             BuyCart = lines
         });
         return true;
@@ -368,6 +410,7 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
             }
         }
 
+        CancelReview();
         RefreshCartDisplay();
         UpdateDynamicSummaries();
     }
@@ -391,6 +434,7 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
             _buyCartPacks.Remove(offerKey);
         }
 
+        CancelReview();
         RefreshCartDisplay();
         UpdateDynamicSummaries();
     }
@@ -451,27 +495,28 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
         SingleComposer.UpdateRichTextBlock("statusMsg", BuildStatusRichText());
     }
 
-    private int ComputeBuyTotal()
+    private long ComputeBuyTotal()
     {
         if (_state == null) return 0;
-        int total = 0;
+        long total = 0;
         foreach ((int slotIdx, int packs) in _buyCartPacks)
         {
             StockOfferEntry? offer = _state.SellingOffers.FirstOrDefault(o => o.SellingSlotIndex == slotIdx);
-            if (offer != null) total += offer.PriceGears * packs;
+            if (offer != null) total += offer.Subtotal(packs, _state.OperationId > 0);
         }
         return total;
     }
 
-    private int ComputeSellTotal() =>
-        _sellQuotes.Where(q => q.IsTradeable && q.ConsumedUnits > 0 && q.TotalPayoutGears > 0).Sum(q => q.TotalPayoutGears);
+    private long ComputeSellTotal() =>
+        _sellQuotes.Where(q => q.IsTradeable && q.ConsumedUnits > 0).Sum(q => (long)q.TotalPayoutGears);
 
     private RichTextComponentBase[] BuildWantedHeaderRichText()
     {
-        return new UiRichTextBuilder(capi, Theme)
-            .Text(ComerciantesLang.Get("gui-trade-section-wanted-prefix"), Theme.TitleFont())
-            .Positive(ComerciantesLang.Get("gui-trade-section-wanted-bonus", $"{_state?.TraderRewardBonusPct ?? 0:0}"), detail: false, bold: false)
-            .Build();
+        var header = new UiRichTextBuilder(capi, Theme)
+            .Text(ComerciantesLang.Get("gui-trade-section-wanted-prefix"), Theme.TitleFont());
+        if (_state is { TraderRewardBonusPct: > 0 })
+            header.Positive(ComerciantesLang.Get("gui-trade-section-wanted-bonus", $"{_state.TraderRewardBonusPct:0}"), detail: false, bold: false);
+        return header.Build();
     }
 
     private RichTextComponentBase[] BuildHeaderRichText()
@@ -513,21 +558,23 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
             if (!q.IsTradeable)
             {
                 rb.Bold("0 ").ItemIcon(gear, 16, 4).Text($"• {itemName} ")
-                    .Negative(ComerciantesLang.Get(q.IsOverstocked ? "gui-trade-sell-overstocked" : "gui-trade-sell-untradeable"), detail: true, bold: false);
+                    .Negative(TraderUiHelpers.Reason(q), detail: true, bold: false);
+                if (q.NextSaleDays > 0)
+                    rb.Muted(" ~" + TraderUiHelpers.FormatRotationRemaining(q.NextSaleDays));
                 continue;
             }
 
             int lotSize = Math.Max(1, q.CurrentLotSize);
-            if (q.TotalPayoutGears <= 0)
+            if (q.ConsumedUnits <= 0)
             {
-                int missing = Math.Max(1, lotSize - q.QuantityInSlot);
+                int missing = Math.Max(1, lotSize - q.GroupQuantity);
                 rb.Bold("0 ").ItemIcon(gear, 16, 4).Text($"• {itemName} ")
                     .Warning(ComerciantesLang.Get("gui-trade-sell-missing", missing), detail: true, bold: false)
                     .Muted(ComerciantesLang.Get("gui-trade-sell-lot-rate", lotSize, q.LotGearPayout));
                 continue;
             }
 
-            rb.Bold($"{q.TotalPayoutGears} ").ItemIcon(gear, 16, 4).Text($"• {itemName} ");
+            rb.Bold(q.TotalPayoutGears == 0 ? "↳ " : $"{q.TotalPayoutGears} ").ItemIcon(gear, 16, 4).Text($"• {itemName} ");
 
             if (lotSize > 1 && q.ConsumedLots > 0 && q.ConsumedUnits == lotSize * q.ConsumedLots)
             {
@@ -538,6 +585,8 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
                 rb.Bold($"×{q.ConsumedUnits} ");
             }
 
+            if (q.QuantityInSlot > q.ConsumedUnits)
+                rb.Warning($"({q.QuantityInSlot - q.ConsumedUnits} ↩) ");
             if (Math.Abs(q.DeltaPct) <= 0.5)
             {
                 rb.Muted("0%");
@@ -552,9 +601,10 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
 
     private RichTextComponentBase[] BuildBalanceRichText()
     {
-        int buy = ComputeBuyTotal();
-        int sell = ComputeSellTotal();
-        int net = sell - buy;
+        long buy = ComputeBuyTotal();
+        long sell = ComputeSellTotal();
+        bool reviewed = _state is { OperationId: > 0 };
+        long net = reviewed ? _state!.PlayerDelta : sell - buy;
         ItemStack? gear = GetGearIconStack();
 
         var rb = new UiRichTextBuilder(capi, Theme)
@@ -569,7 +619,7 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
 
         rb.ItemIcon(gear, 18, 2)
             .NewLine()
-            .Muted("─────────────────────────")
+            .Muted(reviewed ? ComerciantesLang.Get("gui-trade-freight", _state!.TransportFee) : ComerciantesLang.Get("gui-trade-estimate"))
             .NewLine()
             .Text(ComerciantesLang.Get("gui-trade-balance-net"), Theme.TitleFont());
 
@@ -606,21 +656,25 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
                 $"{q.CapWindowDays:0.#}"));
         }
 
-        string capText = capLines.Count > 0 ? $"\n{string.Join('\n', capLines)}" : string.Empty;
-        if (!q.IsTradeable)
-        {
-            string status = q.IsUnitCapped || q.IsVolumeCapped
-                ? ComerciantesLang.Get("tooltip-sell-cap-reached")
-                : ComerciantesLang.Get(q.IsOverstocked ? "tooltip-sell-overstocked" : "tooltip-sell-untradeable");
-            return $"{status}{capText}";
-        }
-
-        int lotSize = Math.Max(1, q.CurrentLotSize);
-        string payoutLine = q.TotalPayoutGears > 0
-            ? ComerciantesLang.Get("tooltip-sell-payout", q.TotalPayoutGears, q.ConsumedUnits, q.QuantityInSlot)
-            : ComerciantesLang.Get("tooltip-sell-missing", Math.Max(1, lotSize - q.QuantityInSlot), q.LotGearPayout);
-
-        return $"{payoutLine}{capText}";
+        if (q.ConsumedUnits > 0)
+            capLines.Insert(0, ComerciantesLang.Get("tooltip-sell-payout", q.TotalPayoutGears, q.ConsumedUnits, q.QuantityInSlot));
+        if (q.Reason == "lot")
+            capLines.Add(ComerciantesLang.Get("tooltip-sell-missing", Math.Max(1, q.MinLotSize - q.GroupQuantity), q.LotGearPayout));
+        else if (q.IsUnitCapped || q.IsVolumeCapped) capLines.Add(ComerciantesLang.Get("tooltip-sell-cap-reached"));
+        else if (q.IsOverstocked || q.Reason == "unknown")
+            capLines.Add(ComerciantesLang.Get(q.IsOverstocked ? "tooltip-sell-overstocked" : "tooltip-sell-untradeable"));
+        else if (q.Reason.Length > 0) capLines.Add(TraderUiHelpers.Reason(q));
+        if (q.EquilibriumDays > 0)
+            capLines.Add(ComerciantesLang.Get("market-equilibrium", TraderUiHelpers.FormatRotationRemaining(q.EquilibriumDays)));
+        if (q.NextSaleDays > 0)
+            capLines.Add(ComerciantesLang.Get("market-next", TraderUiHelpers.FormatRotationRemaining(q.NextSaleDays)));
+        if (q.NextSaleDays < 0) capLines.Add(ComerciantesLang.Get("market-external"));
+        if (q.EventDays > 0) capLines.Add(ComerciantesLang.Get("market-event", TraderUiHelpers.FormatRotationRemaining(q.EventDays)));
+        if (q.Source.Length > 0)
+            capLines.Add(ComerciantesLang.Get("market-base", $"{q.BaseValue:0.####}", ComerciantesLang.Get("market-" + q.Source),
+                ComerciantesLang.Get("market-" + q.Confidence), $"{q.AffinityMod:0.##}", $"{q.DemandMod:0.##}", $"{q.SaturationMod:0.##}"));
+        if (q.Rule.Length > 0) capLines.Add($"{q.Rule} → {q.SaturationKey}");
+        return string.Join('\n', capLines) + TraderUiHelpers.Credit(q.Credit);
     }
 
     private bool IsBuyOfferOutOfStock(int index)
@@ -643,7 +697,8 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
         if (index < 0 || index >= entries.Count || _state == null) return string.Empty;
         StockOfferEntry? offer = _state.SellingOffers.FirstOrDefault(o => o.SellingSlotIndex == entries[index].Key);
         if (offer == null) return string.Empty;
-        return ComerciantesLang.Get("tooltip-cart-slot", entries[index].Value, offer.PriceGears * entries[index].Value);
+        return ComerciantesLang.Get("tooltip-cart-slot", entries[index].Value,
+            offer.Subtotal(entries[index].Value, _state.OperationId > 0)) + TraderUiHelpers.Credit(offer.Credit);
     }
 
     private string GetWantedTooltip(int index)
