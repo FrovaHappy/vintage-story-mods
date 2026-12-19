@@ -2,6 +2,9 @@
 
 ## Added
 
+- **Settings review (`Settings`)**: Track unsaved changes by section, discard edits, check server permissions and choose whether to inherit or promote single-player values.
+- **Settings (`Settings`)**: Hover over a name for help. A gold globe indicates a global match, gold ≈ marks a non-default value, and a dot marks unsaved changes. In single-player, click a section globe to link the entire group to global values on save.
+
 - **Inventory rotation (`WorldSaturationRegistry`)**: Reduce excess stock and release family budgets once per recorded rotation. Normal and easier presets use full default orders across all nine professions, with a family allowance of at least 90% of base capital before capacity scaling.
 
 - **Luxury orders (`MarketRequest`)**: Default gem orders can use the full family allowance. Existing active orders scale their remaining share once. Valuation logs include the family and limiting rule.

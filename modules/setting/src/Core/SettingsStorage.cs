@@ -20,7 +20,7 @@ public interface ISettingsStorage
     void SaveIsolatedClient(string modId, string worldId, JObject data);
 }
 
-public sealed class InMemorySettingsStorage : ISettingsStorage
+public class InMemorySettingsStorage : ISettingsStorage
 {
     private readonly Dictionary<string, JObject> _data = new(StringComparer.OrdinalIgnoreCase);
 
@@ -35,7 +35,7 @@ public sealed class InMemorySettingsStorage : ISettingsStorage
     public JObject? LoadWorldOverride(string worldId, string modId) =>
         Get(Key("world-override", modId, worldId));
 
-    public void SaveWorldOverride(string worldId, string modId, JObject data) =>
+    public virtual void SaveWorldOverride(string worldId, string modId, JObject data) =>
         Set(Key("world-override", modId, worldId), data);
 
     public JObject? LoadServerConfig(string modId, string worldId) =>
@@ -154,7 +154,8 @@ public sealed class VsSettingsStorage : ISettingsStorage
 
     private void WriteStoreData(string key, JObject data)
     {
-        WorldManager?.SaveGame?.StoreData(key, System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(data, Formatting.None)));
+        var save = WorldManager?.SaveGame ?? throw new IOException("World storage is unavailable.");
+        save.StoreData(key, System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(data, Formatting.None)));
     }
 }
 

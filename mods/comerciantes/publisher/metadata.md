@@ -30,6 +30,8 @@ Visit a trader, put up to five stacks in the sale area and choose up to five pur
 
 Open `Ctrl+Alt+O` for the built-in settings dialog. Multiplayer administrators set world rules. Client options are stored separately from server defaults. Use `ModConfig/tradersoverhaul.json` and `ModConfig/tradersoverhaul-server.json` for direct edits. Optional base-value inventory hints and server diagnostics are off by default. Diagnostics go to the game log.
 
+Hover over a name for saved values and permissions. A gold dot marks unsaved changes. Reset (≈) turns gold for non-default values. In single-player, globes turn gold when values match global settings. Click a section globe to inherit global values for the entire group, then Save or Discard. Individual globes also allow confirmed global changes.
+
 Select Very Easy, Easy, Normal (default), Hard, Extreme or Custom. Change prices, margin, durability, capital, capacity, regional influence and recovery independently. `MaxDemandRecoveryDays` sets an optional world or family deadline. The extra unit cap defaults to zero. Orders, events, prosperity and verified recipe inference start enabled.
 
 The default buyback reference is half the trader's original price for the same pack before market adjustments. Copper, bronze, iron and steel have distinct tiers. Twenty raw nuggets count as one ingot of supply and earn less than the processed metal.

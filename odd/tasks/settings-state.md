@@ -1,7 +1,7 @@
 # Task: Cambios pendientes, ámbito y herencia
 
 - **Origen:** Settings compartido · Comerciantes y Seraph QoL.
-- **Estado:** `in-progress` · planificación · P1.
+- **Estado:** `completed` · P1.
 - **Archivos clave:** `modules/setting/src/Core/SettingManager.cs`, `modules/setting/src/UI/GuiDialogSettings.cs`, `tests/Setting.Tests/Engine/`.
 
 ## Objetivo y alcance
@@ -17,7 +17,9 @@ Mostrar qué opciones cambiaron, dónde se guardan y quién puede modificarlas. 
 
 ## Checklist
 
-- [ ] Probar cambios revertidos, valores iguales en capas distintas, colecciones, normalización y permisos con `SettingsDraft.DirtyKeys`, `IsDirty` y `SettingsWorkspace`.
-- [ ] Implementar el modelo de estado y enlazar filas, navegación y pie. Recalcular tras edición, descarte, guardado o actualización del servidor.
-- [ ] Verificar que cancelar conserva los cambios previos, que un guardado fallido mantiene las marcas y que un guardado confirmado actualiza la referencia.
-- [ ] Completar la [verificación común](index.md#settings).
+- [x] Probar cambios revertidos, valores iguales en capas distintas, colecciones, normalización y permisos con `SettingsDraft.DirtyKeys`, `IsDirty` y `SettingsWorkspace`.
+- [x] Implementar el modelo de estado y enlazar filas, navegación y pie. Recalcular tras edición, descarte, guardado o actualización del servidor.
+- [x] Usar `#D9A35C` para el globo y ≈ activos. En un jugador, vincular los ajustes editables de una sección con su globo y aplicar la herencia al guardar.
+- [x] Verificar en el motor que preparar y abandonar una acción conserva los cambios previos, que un guardado fallido mantiene las marcas y que un guardado confirmado actualiza la referencia.
+- [x] Validar con el usuario la presentación en juego: ayuda sobre el nombre, contador junto al título y globo al borde derecho.
+- [x] Completar las pruebas automatizadas, la compilación y la documentación de ambos mods. Dejar la renovación de capturas en las guías de publicación.

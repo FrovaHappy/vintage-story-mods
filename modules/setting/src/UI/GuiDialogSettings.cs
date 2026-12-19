@@ -30,13 +30,21 @@ public sealed class GuiDialogSettings : UiDialogBase
 
     private const int FloatSliderSteps = 1000;
 
-    private const double SettingLabelWidth = 220;
+    private const double SettingLabelWidth = 254;
+    private static readonly double[] PendingGold = [0.94, 0.65, 0.06, 1];
+    private static readonly Vec4f ActiveIconTint = new(0xd9 / 255f, 0xa3 / 255f, 0x5c / 255f, 1f);
+    private static Vec4f IconTint(double[] color) =>
+        new((float)color[0], (float)color[1], (float)color[2], (float)color[3]);
 
     private readonly SettingModuleRuntime _system;
     private string _selectedTabId = string.Empty;
     private string _selectedSubTabId = string.Empty;
     private SettingsDraft? _draft;
-    private bool _confirmDiscard;
+    private enum DiscardTarget { Stay, Home, Close }
+    private DiscardTarget? _discard;
+    private GlobalActionPreview? _globalAction;
+    private readonly List<Action> _updateState = [];
+    private bool _composing;
     private bool _forceClose;
     private string? _statusKey;
 
@@ -87,12 +95,20 @@ public sealed class GuiDialogSettings : UiDialogBase
         _selectedTabId = string.Empty;
         _selectedSubTabId = string.Empty;
         _draft = null;
-        _confirmDiscard = false;
+        _discard = null;
+        _globalAction = null;
         _statusKey = null;
         _scrollPos = 0f;
         _sidebarScrollPos = 0f;
         _pendingScrollToId = null;
         _subTabScrollY.Clear();
+    }
+
+    public void ShowRejection(string modId)
+    {
+        if (!IsOpened() || SelectedModId != modId) return;
+        _statusKey = "failed";
+        RefreshView();
     }
 
     public void RefreshFromExternal()
@@ -108,6 +124,7 @@ public sealed class GuiDialogSettings : UiDialogBase
             }
             else if (_draft == null || !_draft.IsDirty)
             {
+                if (_statusKey == "waiting") _statusKey = "saved";
                 _draft = workspace.CreateDraft();
             }
         }
@@ -116,9 +133,14 @@ public sealed class GuiDialogSettings : UiDialogBase
 
     public override bool TryClose()
     {
+        if (!_forceClose && (_discard != null || _globalAction != null))
+        {
+            CancelModal();
+            return false;
+        }
         if (!_forceClose && _draft is { IsDirty: true })
         {
-            _confirmDiscard = true;
+            _discard = DiscardTarget.Close;
             RefreshView();
             return false;
         }
@@ -133,6 +155,8 @@ public sealed class GuiDialogSettings : UiDialogBase
 
     protected override void ComposeContent(GuiComposer composer, ElementBounds contentBounds)
     {
+        _composing = true;
+        _updateState.Clear();
         _clipBounds = null;
         _scrollContainerBounds = null;
         _sidebarClipBounds = null;
@@ -145,7 +169,12 @@ public sealed class GuiDialogSettings : UiDialogBase
 
         double topY = contentBounds.fixedY;
 
-        if (_confirmDiscard)
+        if (_globalAction != null)
+        {
+            ComposeGlobalModal(composer, _globalAction, topY);
+            return;
+        }
+        if (_discard != null)
         {
             ComposeDiscardModal(composer, topY);
             return;
@@ -170,6 +199,7 @@ public sealed class GuiDialogSettings : UiDialogBase
 
     protected override void OnComposed(GuiComposer composer)
     {
+        _composing = false;
         foreach (string key in _disabledControlKeys)
         {
             if (composer.GetElement(key) is GuiElementControl control) control.Enabled = false;
@@ -308,6 +338,50 @@ public sealed class GuiDialogSettings : UiDialogBase
 
     // ---- Discard Confirmation ----
 
+    private bool CancelModal()
+    {
+        _discard = null;
+        _globalAction = null;
+        RefreshView();
+        return true;
+    }
+
+    private void ComposeGlobalModal(GuiComposer composer, GlobalActionPreview preview, double topY)
+    {
+        var descriptor = preview.Descriptor;
+        string id = descriptor.EffectiveId;
+        double x = (DialogWidth - 760) / 2;
+        string message = Text("global-info", Preview(descriptor, preview.Global), Preview(descriptor, preview.Value));
+        double height = MeasureRichTextHeight(message, Theme.BodyFont(), 720) + 140;
+        double y = topY + (DialogHeight - height) / 2;
+        double buttonY = y + height - 52;
+        composer.AddPanelCard(x, y, 760, height, Theme);
+        composer.AddStaticText(GetLabel(descriptor), Theme.HighlightFont(detail: false, bold: true),
+            ElementBounds.Fixed(x + 20, y + 16, 720, 46));
+        composer.AddRichTextBlock(new UiRichTextBuilder(capi, Theme).Text(message, Theme.BodyFont()).Build(),
+            ElementBounds.Fixed(x + 20, y + 66, 720, height - 130), "globalInfo");
+        composer.AddActionButton(Text("inherit"), () =>
+        {
+            _statusKey = _draft!.InheritGlobal(id) ? null : "invalid";
+            return CancelModal();
+        }, ElementBounds.Fixed(x + 20, buttonY, 260, 30), "inheritBtn");
+        composer.AddActionButton(Text("promote"), () =>
+        {
+            try
+            {
+                _statusKey = _draft!.PromoteToGlobal(id) ? "saved" : "failed";
+            }
+            catch (Exception ex)
+            {
+                SettingLog.Write("Settings", $"Global promotion failed: {ex.Message}");
+                _statusKey = "failed";
+            }
+            return CancelModal();
+        }, ElementBounds.Fixed(x + 290, buttonY, 270, 30), "promoteBtn");
+        composer.AddActionButton(Text("cancel"), CancelModal,
+            ElementBounds.Fixed(x + 570, buttonY, 170, 30), "globalCancelBtn");
+    }
+
     private void ComposeDiscardModal(GuiComposer composer, double topY)
     {
         const double modalW = 440;
@@ -334,11 +408,16 @@ public sealed class GuiDialogSettings : UiDialogBase
             Text("discard-confirm"),
             () =>
             {
-                _confirmDiscard = false;
-                _forceClose = true;
-                DiscardAndReturnHome();
-                TryClose();
-                _forceClose = false;
+                var target = _discard;
+                _discard = null;
+                if (target == DiscardTarget.Stay)
+                {
+                    _draft = _draft!.Workspace.CreateDraft();
+                    _statusKey = null;
+                }
+                else DiscardAndReturnHome();
+                if (target == DiscardTarget.Close) TryClose();
+                else RefreshView();
                 return true;
             },
             ElementBounds.Fixed(mx + inset, my + buttonY, buttonWidth, buttonHeight),
@@ -346,12 +425,7 @@ public sealed class GuiDialogSettings : UiDialogBase
 
         composer.AddActionButton(
             Text("cancel"),
-            () =>
-            {
-                _confirmDiscard = false;
-                RefreshView();
-                return true;
-            },
+            CancelModal,
             ElementBounds.Fixed(mx + modalW - inset - buttonWidth, my + buttonY, buttonWidth, buttonHeight),
             "discardCancelBtn");
     }
@@ -430,7 +504,7 @@ public sealed class GuiDialogSettings : UiDialogBase
         {
             if (_draft is { IsDirty: true })
             {
-                _confirmDiscard = true;
+                _discard = DiscardTarget.Home;
                 RefreshView();
             }
             else
@@ -454,7 +528,7 @@ public sealed class GuiDialogSettings : UiDialogBase
         NormalizeSelection(workspace);
         ComposeSidebar(composer, workspace, bodyY, bodyH);
         ComposeRightPanel(composer, workspace, bodyY, bodyH);
-        ComposeFooter(composer, workspace, bodyY + bodyH + 10);
+        ComposeFooter(composer, bodyY + bodyH + 10);
 
         // Single shared hover tooltip outside BeginClip so it never leaks or overlaps.
         composer.AddHoverText(
@@ -530,7 +604,8 @@ public sealed class GuiDialogSettings : UiDialogBase
 
             string tabLabel = ShortenIndexLabel(ModText(SelectedModId, tab.LabelKey));
             string capturedTabId = tab.Id;
-            ElementBounds tabBounds = ElementBounds.Fixed(0, sy, contentW, 22);
+            ElementBounds tabBounds = ElementBounds.Fixed(0, sy, contentW - 36, 22);
+            AddCount(composer, contentW - 35, sy, tab.Id);
             composer.AddButton(
                 tabLabel,
                 () =>
@@ -555,10 +630,11 @@ public sealed class GuiDialogSettings : UiDialogBase
 
                 string fullLabel = ModText(SelectedModId, subTab.LabelKey);
                 string shortLabel = ShortenIndexLabel(fullLabel);
-                string displayLabel = shortLabel.Length > 34 ? shortLabel[..31] + "..." : shortLabel;
+                string displayLabel = shortLabel.Length > 28 ? shortLabel[..25] + "..." : shortLabel;
 
                 string capturedSubId = subTab.Id;
-                ElementBounds btnBounds = ElementBounds.Fixed(10, sy, contentW - 10, 21);
+                ElementBounds btnBounds = ElementBounds.Fixed(10, sy, contentW - 46, 21);
+                AddCount(composer, contentW - 35, sy, tab.Id, subTab.Id);
                 composer.AddButton(
                     displayLabel,
                     () =>
@@ -649,7 +725,7 @@ public sealed class GuiDialogSettings : UiDialogBase
     {
         double panelX = SidebarWidth + SidebarGap;
         double viewportW = DialogWidth - panelX - ScrollbarGap - ScrollbarWidth;
-        double textWidth = viewportW - 4;
+        double textWidth = viewportW - (workspace.IsMultiplayer ? 48 : 84);
         var schema = workspace.Schema;
 
         // Continuous documentation-style flow: every tab, subtab and section shares one
@@ -740,6 +816,11 @@ public sealed class GuiDialogSettings : UiDialogBase
                     measureY += sectionHeadingHeight + 6;
                 }
 
+                if (!workspace.IsMultiplayer)
+                {
+                    double headingY = sectionHeadingY ?? (firstBlockOfPair ? subHeadingY ?? tabHeadingY : null) ?? measureY;
+                    measureY = Math.Max(measureY, headingY + 28);
+                }
                 double boxY = measureY;
                 double boxH = 12;
                 foreach (SettingDescriptor descriptor in sectionDescriptors)
@@ -791,28 +872,41 @@ public sealed class GuiDialogSettings : UiDialogBase
 
         foreach (SectionBlock block in layoutBlocks)
         {
+            double headingY = block.SectionHeadingY ?? block.SubTabHeadingY ?? block.TabHeadingY
+                ?? (workspace.IsMultiplayer ? block.BoxY : block.BoxY - 28);
+            void AddHeading(string title, CairoFont font, double y, double height, string key)
+            {
+                if (y == headingY)
+                {
+                    AddCount(composer, 2, y, block.TabId, block.SubTabId, block.SectionId,
+                        title, font, textWidth + 36, Math.Max(20, height));
+                    return;
+                }
+                composer.AddRichTextBlock(new UiRichTextBuilder(capi, Theme).Text(title, font).Build(),
+                    ElementBounds.Fixed(2, y, textWidth, Math.Max(20, height)), key);
+            }
             if (block.TabHeading != null && block.TabHeadingY.HasValue)
             {
-                composer.AddRichTextBlock(
-                    new UiRichTextBuilder(capi, Theme).Text(block.TabHeading, Theme.Font(Theme.AccentColor, detail: false, bold: true)).Build(),
-                    ElementBounds.Fixed(2, block.TabHeadingY.Value, textWidth, Math.Max(20, block.TabHeadingHeight)),
+                AddHeading(block.TabHeading, Theme.Font(Theme.AccentColor, detail: false, bold: true),
+                    block.TabHeadingY.Value, block.TabHeadingHeight,
                     $"tabHead_{block.TabId}_{block.SectionId}");
             }
             if (block.SubTabHeading != null && block.SubTabHeadingY.HasValue)
             {
-                composer.AddRichTextBlock(
-                    new UiRichTextBuilder(capi, Theme).Text(block.SubTabHeading, Theme.HighlightFont(detail: false, bold: true)).Build(),
-                    ElementBounds.Fixed(2, block.SubTabHeadingY.Value, textWidth, Math.Max(20, block.SubTabHeadingHeight)),
+                AddHeading(block.SubTabHeading, Theme.HighlightFont(detail: false, bold: true),
+                    block.SubTabHeadingY.Value, block.SubTabHeadingHeight,
                     $"subHead_{block.TabId}_{block.SubTabId}_{block.SectionId}");
             }
             if (block.SectionHeading != null && block.SectionHeadingY.HasValue)
             {
-                composer.AddRichTextBlock(
-                    new UiRichTextBuilder(capi, Theme).Text(block.SectionHeading, Theme.HighlightFont(detail: false, bold: false)).Build(),
-                    ElementBounds.Fixed(2, block.SectionHeadingY.Value, textWidth, Math.Max(20, block.SectionHeadingHeight)),
+                AddHeading(block.SectionHeading, Theme.HighlightFont(detail: false, bold: false),
+                    block.SectionHeadingY.Value, block.SectionHeadingHeight,
                     $"secHead_{block.TabId}_{block.SubTabId}_{block.SectionId}");
             }
 
+            if (block.SectionHeadingY == null && block.SubTabHeadingY == null && block.TabHeadingY == null)
+                AddCount(composer, 2, headingY, block.TabId, block.SubTabId, block.SectionId);
+            if (!workspace.IsMultiplayer) ComposeGroupGlobe(composer, block, viewportW, headingY);
             composer.AddDynamicPanelCard(
                 0,
                 block.BoxY,
@@ -857,7 +951,49 @@ public sealed class GuiDialogSettings : UiDialogBase
     private double MeasureRowHeight(SettingDescriptor descriptor)
     {
         double labelHeight = MeasureRichTextHeight(GetLabel(descriptor), Theme.BodyFont(), SettingLabelWidth);
-        return Math.Max(38, labelHeight + 12);
+        return Math.Max(38, labelHeight + 12) + (_draft!.Workspace.IsMultiplayer ? 19 : 0);
+    }
+
+    private void ComposeGroupGlobe(GuiComposer composer, SectionBlock block, double width, double y)
+    {
+        var draft = _draft!;
+        string[] ids = block.Descriptors.Select(d => d.EffectiveId).Where(id => !draft.IsReadOnly(id)).ToArray();
+        if (ids.Length == 0) return;
+        var bounds = ElementBounds.Fixed(width - 10 - 28, y - 3, 28, 26);
+        var button = AddTintedIconButton(composer, ResolveIconAsset("world"), true, () =>
+        {
+            _statusKey = draft.InheritGlobalGroup(ids) ? null : "invalid";
+            RefreshView();
+            return true;
+        }, bounds, $"groupGlobe_{block.TabId}_{block.SubTabId}_{block.SectionId}");
+        _hoverTargets.Add(new HoverTarget(bounds, Text("group-globe"), _clipBounds));
+        var inactive = IconTint(Theme.NeutralColor);
+        void Update() => button.IconTint = ids.All(draft.IsGlobeActive) ? ActiveIconTint : inactive;
+        Update();
+        _updateState.Add(Update);
+    }
+
+    private void AddCount(GuiComposer composer, double x, double y, string tab, string? sub = null, string? section = null,
+        string title = "", CairoFont? font = null, double width = 36, double height = 20)
+    {
+        string key = $"count_{tab}_{sub}_{section}";
+        int count = _draft!.PendingCount(tab, sub, section);
+        RichTextComponentBase[] Content()
+        {
+            var builder = new UiRichTextBuilder(capi, Theme).Text(title, font);
+            if (count > 0)
+                builder.Text((title.Length > 0 ? " " : "") + $"({count})", Theme.Font(Theme.DirtyColor, detail: true, bold: true));
+            else if (title.Length == 0) builder.Text(" ");
+            return builder.Build();
+        }
+        composer.AddRichTextBlock(Content(), ElementBounds.Fixed(x, y, width, height), key);
+        _updateState.Add(() =>
+        {
+            int next = _draft.PendingCount(tab, sub, section);
+            if (next == count) return;
+            count = next;
+            composer.UpdateRichTextBlock(key, Content());
+        });
     }
 
     private static List<(SettingTab? Tab, SettingSubTab? SubTab, string TabId, string SubTabId)> BuildTabPairs(
@@ -912,7 +1048,7 @@ public sealed class GuiDialogSettings : UiDialogBase
         bool readOnly = _draft!.IsReadOnly(id);
         bool readable = isActivator || sectionEnabled;
         bool enabled = readable && !readOnly;
-        bool isCodec = descriptor.PrimitiveKind == SettingPrimitiveKind.Codec;
+        bool singleplayer = !_draft.Workspace.IsMultiplayer;
         string label = GetLabel(descriptor);
 
         const double leftPad = 10;
@@ -920,37 +1056,56 @@ public sealed class GuiDialogSettings : UiDialogBase
         const double iconBtnH = 26;
         const double gap = 6;
 
-        double helpX = leftPad;
-        double labelX = helpX + iconBtnW + 8;
+        double labelX = leftPad + 18;
         double controlX = labelX + SettingLabelWidth + Theme.SectionGap;
         double resetX = panelW - leftPad - iconBtnW;
         double globeX = resetX - gap - iconBtnW;
-        double controlW = Math.Max(120, (isCodec ? resetX : globeX) - gap - controlX);
+        double controlW = Math.Max(120, (singleplayer ? globeX : resetX) - gap - controlX);
 
-        // Help (?) button with SVG + hover tooltip
-        ElementBounds helpBounds = ElementBounds.Fixed(helpX, rowY + 4, iconBtnW, iconBtnH);
-        composer.AddIconActionButton(
-            string.Empty,
-            ResolveIconAsset("info-square"),
-            () => true,
-            helpBounds,
-            Theme,
-            "help_" + id,
-            iconSize: 16,
-            enabled: true,
-            leftPadding: 6);
-        string help = GetHelp(descriptor);
-        if (!string.IsNullOrWhiteSpace(help))
+        ElementBounds labelBounds = ElementBounds.Fixed(labelX, rowY + 6, SettingLabelWidth, rowH - (singleplayer ? 6 : 25));
+        var state = _draft.GetState(id);
+        string origin = Text("origin-" + state.Origin.ToString().ToLowerInvariant());
+        string suffix = state.ReadOnly ? " · " + Text("read-only") : "";
+        bool pending = state.Pending;
+        RichTextComponentBase[] Status() => new UiRichTextBuilder(capi, Theme)
+            .Text((pending ? Text("pending") + " · " : "") + origin + suffix,
+                Theme.Font(pending ? Theme.DirtyColor : Theme.NeutralColor, detail: true, bold: pending)).Build();
+        RichTextComponentBase[] Marker() => new UiRichTextBuilder(capi, Theme)
+            .Text(pending ? "●" : " ", Theme.Font(PendingGold, detail: true, bold: true)).Build();
+        string markerKey = "pending_" + id;
+        composer.AddRichTextBlock(Marker(), ElementBounds.Fixed(leftPad, rowY + 8, 18, 22), markerKey);
+        string stateKey = "state_" + id;
+        if (!singleplayer)
+            composer.AddRichTextBlock(Status(), ElementBounds.Fixed(labelX, rowY + rowH - 20, panelW - labelX - 10, 20), stateKey);
+        int helpIndex = _hoverTargets.Count;
+        _hoverTargets.Add(new HoverTarget(labelBounds, StateHelp(descriptor, state, origin), _clipBounds));
+        UiIconTextButton? globe = null;
+        UiIconTextButton? reset = null;
+        void UpdateIcons()
         {
-            _hoverTargets.Add(new HoverTarget(helpBounds, help, _clipBounds));
+            if (globe != null) globe.IconTint = _draft.IsGlobeActive(id) ? ActiveIconTint : IconTint(Theme.NeutralColor);
+            if (reset != null) reset.IconTint = _draft.IsResetActive(id) ? ActiveIconTint : IconTint(Theme.MutedColor);
         }
+        _updateState.Add(() =>
+        {
+            bool next = _draft.IsPending(id);
+            if (!next && !pending) return;
+            if (next != pending)
+            {
+                pending = next;
+                composer.UpdateRichTextBlock(markerKey, Marker());
+                if (!singleplayer) composer.UpdateRichTextBlock(stateKey, Status());
+            }
+            UpdateIcons();
+            _hoverTargets[helpIndex] = _hoverTargets[helpIndex] with { Text = StateHelp(descriptor, _draft.GetState(id), origin) };
+        });
 
         // Label (RichText so it scrolls and clips inside BeginClip)
         composer.AddRichTextBlock(
             new UiRichTextBuilder(capi, Theme)
                 .Text(label, enabled ? Theme.BodyFont() : Theme.MutedFont(detail: false))
                 .Build(),
-            ElementBounds.Fixed(labelX, rowY + 6, SettingLabelWidth, rowH - 6),
+            labelBounds,
             "lbl_" + id);
 
         // Control
@@ -967,45 +1122,34 @@ public sealed class GuiDialogSettings : UiDialogBase
         }
 
         // Globe + Reset buttons
-        if (!isCodec)
+        if (singleplayer)
         {
-            bool globeEditable = enabled && _draft.Workspace.Environment == SettingsEnvironment.Singleplayer &&
-                                 descriptor.SupportsWorldOverride;
-            bool globeActive = _draft.IsGlobeActive(id);
-            double[] globeColor = globeEditable
-                ? (globeActive ? Theme.PositiveColor : Theme.NeutralColor)
-                : Theme.MutedColor;
-
+            bool globeEditable = enabled && descriptor.SupportsWorldOverride;
             ElementBounds globeBounds = ElementBounds.Fixed(globeX, rowY + 4, iconBtnW, iconBtnH);
-            AddTintedIconButton(
+            globe = AddTintedIconButton(
                 composer,
                 ResolveIconAsset("world"),
-                globeColor,
                 globeEditable,
                 () =>
                 {
-                    if (_draft.PromoteToGlobal(id))
-                    {
-                        _statusKey = "saved";
-                        RefreshView();
-                    }
+                    _globalAction = _draft.PrepareGlobalAction(id);
+                    RefreshView();
                     return true;
                 },
                 globeBounds,
                 "globe_" + id);
             _hoverTargets.Add(new HoverTarget(globeBounds, Text("globe"), _clipBounds));
-
-            bool isDefault = IsDefaultValue(descriptor);
-            double[] resetColor = enabled && !isDefault ? Theme.DirtyColor : Theme.MutedColor;
+        }
+        {
             ElementBounds resetBounds = ElementBounds.Fixed(resetX, rowY + 4, iconBtnW, iconBtnH);
-            AddTintedIconButton(
+            reset = AddTintedIconButton(
                 composer,
                 ResolveIconAsset("book-2"),
-                resetColor,
                 enabled,
                 () =>
                 {
                     _draft.ResetToDefault(id);
+                    _statusKey = null;
                     RefreshView();
                     return true;
                 },
@@ -1013,6 +1157,7 @@ public sealed class GuiDialogSettings : UiDialogBase
                 "reset_" + id);
             _hoverTargets.Add(new HoverTarget(resetBounds, Text("reset-tooltip"), _clipBounds));
         }
+        UpdateIcons();
     }
 
     /// <summary>
@@ -1038,17 +1183,14 @@ public sealed class GuiDialogSettings : UiDialogBase
         return library;
     }
 
-    private void AddTintedIconButton(
+    private UiIconTextButton AddTintedIconButton(
         GuiComposer composer,
         AssetLocation iconAsset,
-        double[] color,
         bool enabled,
         ActionConsumable onClick,
         ElementBounds bounds,
         string key)
     {
-        if (composer.Composed) return;
-        int iconColor = ColorUtil.FromRGBADoubles(color);
         var button = new UiIconTextButton(
             composer.Api,
             string.Empty,
@@ -1057,12 +1199,12 @@ public sealed class GuiDialogSettings : UiDialogBase
             Theme.PressedFont(),
             onClick,
             bounds,
-            EnumButtonStyle.Normal,
-            iconSize: 16,
-            iconColor: iconColor,
-            leftPadding: 6);
+            EnumButtonStyle.None,
+            iconSize: 24,
+            leftPadding: 2);
         button.Enabled = enabled;
         composer.AddInteractiveElement(button, key);
+        return button;
     }
 
     private void ComposeControl(
@@ -1091,8 +1233,7 @@ public sealed class GuiDialogSettings : UiDialogBase
                             on =>
                             {
                                 if (!CanEdit(id)) return;
-                                _draft.SetValue(id, SettingRawValue.From(on));
-                                if (isActivator) RefreshView();
+                                if (Edit(id, SettingRawValue.From(on)) && isActivator) RefreshView();
                             },
                             ElementBounds.Fixed(x + Math.Max(0, width - 28), y + 1, 24, 24),
                             24,
@@ -1127,7 +1268,7 @@ public sealed class GuiDialogSettings : UiDialogBase
                             (code, isSelected) =>
                             {
                                 if (!isSelected || !CanEdit(id)) return;
-                                if (_draft.SetValue(id, SettingRawValue.From(code)))
+                                if (Edit(id, SettingRawValue.From(code)))
                                 {
                                     RefreshView();
                                 }
@@ -1168,7 +1309,7 @@ public sealed class GuiDialogSettings : UiDialogBase
                             _syncingControl = true;
                             try
                             {
-                                _draft.SetValue(id, SettingRawValue.From(val));
+                                Edit(id, SettingRawValue.From(val));
                                 SingleComposer?.GetNumberInput(numKey)?.SetValue(val);
                             }
                             finally
@@ -1196,7 +1337,7 @@ public sealed class GuiDialogSettings : UiDialogBase
                                     _syncingControl = true;
                                     try
                                     {
-                                        _draft.SetValue(id, SettingRawValue.From(clamped));
+                                        Edit(id, SettingRawValue.From(clamped));
                                         if (_sliders.TryGetValue(sliderKey, out SettingSliderElement? s)) s.SetValue(clamped);
                                     }
                                     finally
@@ -1250,7 +1391,7 @@ public sealed class GuiDialogSettings : UiDialogBase
                             try
                             {
                                 double mapped = FromSliderInt(sval);
-                                _draft.SetValue(id, SettingRawValue.From(mapped));
+                                Edit(id, SettingRawValue.From(mapped));
                                 SingleComposer?.GetNumberInput(numKey)?.SetValue(mapped);
                             }
                             finally
@@ -1278,7 +1419,7 @@ public sealed class GuiDialogSettings : UiDialogBase
                                     _syncingControl = true;
                                     try
                                     {
-                                        _draft.SetValue(id, SettingRawValue.From(clamped));
+                                        Edit(id, SettingRawValue.From(clamped));
                                         if (_sliders.TryGetValue(sliderKey, out SettingSliderElement? s)) s.SetValue(ToSliderInt(clamped));
                                     }
                                     finally
@@ -1315,7 +1456,7 @@ public sealed class GuiDialogSettings : UiDialogBase
                             text =>
                             {
                                 if (_syncingControl || !CanEdit(id)) return;
-                                _draft.SetValue(id, SettingRawValue.From(text ?? string.Empty));
+                                Edit(id, SettingRawValue.From(text ?? string.Empty));
                             },
                             Theme.BodyFont()),
                         key);
@@ -1334,28 +1475,50 @@ public sealed class GuiDialogSettings : UiDialogBase
         }
     }
 
-    private void ComposeFooter(GuiComposer composer, SettingsWorkspace workspace, double footerY)
+    private bool Edit(string id, SettingRawValue value)
     {
-        if (!IsFullyEditable(workspace))
-        {
-            composer.AddStaticText(
-                Text("read-only"),
-                Theme.MutedFont(detail: false),
-                ElementBounds.Fixed(0, footerY + 4, 420, 24));
-        }
-        else if (_statusKey != null)
-        {
-            composer.AddStaticText(
-                Text(_statusKey),
-                Theme.HighlightFont(detail: false, bold: false),
-                ElementBounds.Fixed(0, footerY + 4, 420, 24));
-        }
+        if (_composing || _draft == null || !_draft.SetValue(id, value)) return false;
+        _statusKey = null;
+        foreach (var update in _updateState) update();
+        return true;
+    }
 
-        const double btnW = 140;
+    private void ComposeFooter(GuiComposer composer, double footerY)
+    {
+        const double btnW = 166;
         const double btnH = 30;
         const double btnGap = 10;
-        double resetX = DialogWidth - 2 * btnW - btnGap;
+        double resetX = DialogWidth - 3 * btnW - 2 * btnGap;
         double saveX = DialogWidth - btnW;
+        int count = _draft!.PendingCount();
+        string SaveLabel() => $"{Text("save")} ({count})";
+        RichTextComponentBase[] Status() => new UiRichTextBuilder(capi, Theme)
+            .Text(_statusKey == null ? " " : Text(_statusKey), Theme.HighlightFont(detail: false, bold: false)).Build();
+        composer.AddRichTextBlock(Status(), ElementBounds.Fixed(0, footerY + 4, resetX - 10, 24), "status");
+        string? lastStatus = _statusKey;
+        _updateState.Add(() =>
+        {
+            if (lastStatus != _statusKey)
+            {
+                lastStatus = _statusKey;
+                composer.UpdateRichTextBlock("status", Status());
+            }
+            int next = _draft.PendingCount();
+            if (count == next) return;
+            count = next;
+            var button = composer.GetButton("saveBtn");
+            button.Text = SaveLabel();
+            // The vanilla button renders its label into its own textures.
+            button.ComposeElements(null!, null!);
+        });
+
+        composer.AddActionButton(Text("discard-confirm"), () =>
+        {
+            if (!_draft.IsDirty) return true;
+            _discard = DiscardTarget.Stay;
+            RefreshView();
+            return true;
+        }, ElementBounds.Fixed(resetX + btnW + btnGap, footerY, btnW, btnH), "discardBtn");
 
         composer.AddActionButton(
             Text("reset-all"),
@@ -1364,6 +1527,7 @@ public sealed class GuiDialogSettings : UiDialogBase
                 if (_draft != null)
                 {
                     _draft.ResetAll();
+                    _statusKey = null;
                     RefreshView();
                 }
                 return true;
@@ -1372,13 +1536,21 @@ public sealed class GuiDialogSettings : UiDialogBase
             "resetAllBtn");
 
         composer.AddActionButton(
-            Text("save"),
+            SaveLabel(),
             () =>
             {
-                if (_draft != null)
+                if (_draft is { IsDirty: true })
                 {
-                    var result = _system.SaveDraftAndSync(_draft);
-                    _statusKey = result.Success ? "saved" : "invalid";
+                    try
+                    {
+                        var result = _system.SaveDraftAndSync(_draft);
+                        _statusKey = !result.Success ? "failed" : result.ServerNeedsCommit ? "waiting" : "saved";
+                    }
+                    catch (Exception ex)
+                    {
+                        SettingLog.Write("Settings", $"Save failed: {ex.Message}");
+                        _statusKey = "failed";
+                    }
                     RefreshView();
                 }
                 return true;
@@ -1433,7 +1605,9 @@ public sealed class GuiDialogSettings : UiDialogBase
         if (workspace == null) return;
         SelectedModId = modId;
         _draft = workspace.CreateDraft();
-        _confirmDiscard = false;
+        _discard = null;
+        _globalAction = null;
+        _updateState.Clear();
         _statusKey = null;
         _scrollPos = 0f;
         SelectDefaultTab(workspace);
@@ -1446,7 +1620,9 @@ public sealed class GuiDialogSettings : UiDialogBase
         _selectedTabId = string.Empty;
         _selectedSubTabId = string.Empty;
         _draft = null;
-        _confirmDiscard = false;
+        _discard = null;
+        _globalAction = null;
+        _updateState.Clear();
         _statusKey = null;
         _scrollPos = 0f;
     }
@@ -1478,22 +1654,26 @@ public sealed class GuiDialogSettings : UiDialogBase
         }
     }
 
-    private static bool IsFullyEditable(SettingsWorkspace workspace) =>
-        workspace.VisibleDescriptors.All(d => !workspace.IsSettingReadOnly(d));
+    private bool CanEdit(string id) => !_composing && _draft != null && !_draft.IsReadOnly(id);
 
-    private bool CanEdit(string id) => _draft != null && !_draft.IsReadOnly(id);
-
-    private bool IsDefaultValue(SettingDescriptor descriptor)
+    private static string Preview(SettingDescriptor descriptor, SettingRawValue value)
     {
-        try
-        {
-            JToken current = _draft!.GetValue(descriptor.EffectiveId).Token ?? JValue.CreateNull();
-            return JToken.DeepEquals(current, descriptor.SerializeDefaultToken());
-        }
-        catch
-        {
-            return true;
-        }
+        string text = GetCurrentText(descriptor, value).ReplaceLineEndings(" ").Replace('<', '‹').Replace('>', '›');
+        return text.Length > 48 ? text[..47] + "…" : text;
+    }
+
+    private string StateHelp(SettingDescriptor descriptor, SettingState state, string origin)
+    {
+        string id = descriptor.EffectiveId;
+        var lines = new List<string> { GetHelp(descriptor), origin };
+        void Value(string key, SettingRawValue value) => lines.Add($"{Text(key)}: {Preview(descriptor, value)}");
+        Value("origin-default", descriptor.DefaultRaw);
+        if (state.Global.Token != null) Value("origin-global", state.Global);
+        if (state.World.Token != null) Value("origin-world", state.World);
+        if (state.SavedNonDefault) lines.Add(Text("custom"));
+        if (state.Pending) Value("pending", _draft!.GetValue(id));
+        if (state.ReadOnly) lines.Add(Text(_draft!.Workspace.IsMultiplayer ? "admin-only" : "global-only"));
+        return string.Join("\n", lines.Where(line => !string.IsNullOrWhiteSpace(line)));
     }
 
     private string GetLabel(SettingDescriptor descriptor) =>

@@ -209,7 +209,7 @@ public sealed class SettingModuleRuntime
     {
         SettingsWorkspace? workspace = GetLocalWorkspace(modId);
         if (workspace == null) return new SettingCommitResult { Success = false, Error = "Provider is not active." };
-        SettingsDraft draft = workspace.CreateDraft();
+        SettingsDraft draft = workspace.CreateDraft(track: false);
         foreach ((string key, SettingRawValue value) in values)
         {
             SettingDescriptor? descriptor = workspace.AllDescriptors
@@ -230,9 +230,10 @@ public sealed class SettingModuleRuntime
     public SettingCommitResult SaveDraftAndSync(SettingsDraft draft)
     {
         SettingCommitResult result = draft.Save();
-        if (result.Success && result.ServerNeedsCommit && result.ServerSnapshotJson != null &&
-            _capi != null && !_capi.IsSinglePlayer && _clientChannel != null)
+        if (result.Success && result.ServerNeedsCommit && result.ServerSnapshotJson != null)
         {
+            if (_capi == null || _capi.IsSinglePlayer || _clientChannel == null)
+                return new SettingCommitResult { Error = "Server connection unavailable." };
             _clientChannel.SendPacket(new SettingsCommitRequestPacket
             {
                 ModId = draft.Workspace.ModId,
@@ -400,7 +401,7 @@ public sealed class SettingModuleRuntime
         }
         if (_clientWorkspaces.TryGetValue(packet.ModId, out SettingsWorkspace? workspace))
         {
-            bool changed = workspace.ApplyServerSnapshot(json, packet.Version);
+            bool changed = workspace.ApplyServerSnapshot(json, packet.Version, packet.IsAdmin);
             if (changed)
             {
                 SettingsChanged?.Invoke();
@@ -420,7 +421,11 @@ public sealed class SettingModuleRuntime
 
     private void OnClientCommitResult(SettingsCommitResultPacket packet)
     {
-        if (!packet.Success) SettingLog.Write("Settings", $"Server rejected settings for '{packet.ModId}': {packet.Error}");
+        if (!packet.Success)
+        {
+            SettingLog.Write("Settings", $"Server rejected settings for '{packet.ModId}': {packet.Error}");
+            _capi?.Event.EnqueueMainThreadTask(() => _dialog?.ShowRejection(packet.ModId), "settings-rejected");
+        }
         SettingsChanged?.Invoke();
     }
 

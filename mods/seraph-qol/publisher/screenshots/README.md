@@ -8,5 +8,5 @@ Guarda aquí las capturas en formato 16:9 (`1920x1080` o `1376x768`, PNG o JPG, 
 3. `03-radial-tool-and-quickswap.jpg` — Menú radial de modos (`F`) y menú radial Quick-Swap (`Alt+F`).
 4. `04-entity-healthbars-and-livestock.jpg` — Barras de vida retro y distintivos de sexo/preñez/generación sobre animales al agacharse.
 5. `05-ground-highlight-and-particles.jpg` — Resaltado de ítems en el suelo y partículas de recursos (resina, Terra Preta, hierro meteórico).
-6. `06-settings-dialog.jpg` — Renovar con el diálogo vanilla (`Ctrl+Alt+O`): mostrar los títulos sin numeración y los grupos de Cliente y Servidor en la barra lateral. Abrir Reglas y permisos con el registro del servidor, la ayuda y las acciones de restablecer y guardar visibles.
+6. `06-settings-dialog.jpg` — Renovar con el diálogo vanilla (`Ctrl+Alt+O`): mostrar los títulos sin numeración y los grupos de Cliente y Servidor en la barra lateral. Abrir Reglas y permisos con el punto de un cambio pendiente, la ayuda al pasar sobre el nombre, los globos de sección y de fila, ≈, contadores, Descartar y Guardar (N). Mostrar los iconos activos en dorado (#D9A35C).
 7. `07-compass-hud.jpg` — Brújula dorada minimalista en la parte superior con marcas de diamante, un waypoint proyectado con su icono y la distancia del waypoint centrado (p. ej. `512m`).

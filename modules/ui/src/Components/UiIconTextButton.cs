@@ -17,6 +17,8 @@ public sealed class UiIconTextButton : GuiElementTextButton
     private readonly int _iconColor;
     private readonly double _leftPadding;
     private LoadedTexture? _iconTexture;
+    private static readonly Vec4f DisabledTint = new(1f, 1f, 1f, 0.45f);
+    public Vec4f? IconTint { get; set; }
 
     public UiIconTextButton(
         ICoreClientAPI capi,
@@ -74,7 +76,7 @@ public sealed class UiIconTextButton : GuiElementTextButton
         {
             float x = (float)(Bounds.renderX + scaled(_leftPadding));
             float y = (float)(Bounds.renderY + (Bounds.InnerHeight - _iconTexture.Height) / 2.0);
-            Vec4f? tint = Enabled ? null : new Vec4f(1f, 1f, 1f, 0.45f);
+            Vec4f? tint = Enabled ? IconTint : DisabledTint;
             api.Render.Render2DTexturePremultipliedAlpha(
                 _iconTexture.TextureId,
                 x,

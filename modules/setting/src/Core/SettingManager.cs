@@ -12,9 +12,9 @@ public enum SettingsEnvironment
 public static class SettingsVersion
 {
     public static readonly Version ApiVersion = new(1, 0, 0);
-    public static readonly Version ImplementationVersion = new(1, 0, 0);
+    public static readonly Version ImplementationVersion = new(1, 1, 0);
     public const string ApiVersionString = "1.0.0";
-    public const string ImplementationVersionString = "1.0.0";
+    public const string ImplementationVersionString = "1.1.0";
 
     public static bool IsCompatible(string requiredApiRange, Version? apiVersion = null)
     {
@@ -190,6 +190,8 @@ public sealed class SettingsWorkspace
     private JObject _serverExtras = new();
     private JObject _isolatedClientExtras = new();
     private long _serverVersion;
+    private bool _receivedSnapshot;
+    private Dictionary<string, JToken>? _effectiveGlobal;
     private SettingsDraft? _activeDraft;
 
     public string ModId => _runtime.Provider.ModId;
@@ -197,7 +199,7 @@ public sealed class SettingsWorkspace
     public string LogoAsset => _runtime.Provider.LogoAsset;
     public string WorldId { get; }
     public SettingsEnvironment Environment { get; }
-    public bool IsAdmin { get; }
+    public bool IsAdmin { get; private set; }
     public bool IsMultiplayer => Environment != SettingsEnvironment.Singleplayer;
     public long ServerVersion => _serverVersion;
     public SettingRegistry Schema => _runtime.Registry;
@@ -428,12 +430,13 @@ public sealed class SettingsWorkspace
 
     private Dictionary<string, JToken> ResolveGlobalEffective()
     {
+        if (_effectiveGlobal != null) return _effectiveGlobal;
         var global = new Dictionary<string, JToken>(StringComparer.OrdinalIgnoreCase);
         CopyInto(global, _defaults);
         ApplyLayer(global, _globalClient);
         ApplyLayer(global, _globalServer);
         NormalizeValues(global, null);
-        return global;
+        return _effectiveGlobal = global;
     }
 
     private void NormalizeValues(Dictionary<string, JToken> values, string? changedKey)
@@ -536,7 +539,9 @@ public sealed class SettingsWorkspace
         return false;
     }
 
-    public SettingsDraft CreateDraft()
+    public SettingsDraft CreateDraft() => CreateDraft(track: true);
+
+    internal SettingsDraft CreateDraft(bool track)
     {
         var draft = new SettingsDraft(this);
         foreach (SettingDescriptor descriptor in _runtime.Registry.Descriptors)
@@ -550,7 +555,7 @@ public sealed class SettingsWorkspace
                 : token.DeepClone();
             draft.Baseline[descriptor.EffectiveId] = baseToken;
         }
-        _activeDraft = draft;
+        if (track) _activeDraft = draft;
         return draft;
     }
 
@@ -576,13 +581,20 @@ public sealed class SettingsWorkspace
         NormalizeValues(draft.Values, changedKey);
     }
 
-    internal bool IsGlobalMatch(SettingsDraft draft, string id)
+    internal SettingState Describe(SettingsDraft draft, string id)
     {
-        if (Environment != SettingsEnvironment.Singleplayer) return false;
-        if (!_runtime.Descriptors.ContainsKey(id)) return false;
-        Dictionary<string, JToken> global = ResolveGlobalEffective();
-        if (!global.TryGetValue(id, out JToken? globalToken) || !draft.Values.TryGetValue(id, out JToken? draftToken)) return false;
-        return JToken.DeepEquals(globalToken, draftToken);
+        var descriptor = _runtime.Descriptors[id];
+        var origin = descriptor.Authority == SettingAuthority.Client ? SettingOrigin.Local : SettingOrigin.Server;
+        JToken? global = null, world = null;
+        if (!IsMultiplayer)
+        {
+            global = ResolveGlobalEffective()[id];
+            if (descriptor.SupportsWorldOverride) _worldOverrides.TryGetValue(id, out world);
+            origin = world != null ? SettingOrigin.World :
+                _globalClient.ContainsKey(id) || _globalServer.ContainsKey(id) ? SettingOrigin.Global : SettingOrigin.Default;
+        }
+        return new SettingState(origin, draft.IsPending(id), !JToken.DeepEquals(draft.Baseline[id], _defaults[id]),
+            IsSettingReadOnly(descriptor), SettingRawValue.From(global), SettingRawValue.From(world));
     }
 
     public JObject ExportServerSnapshotJson()
@@ -592,20 +604,25 @@ public sealed class SettingsWorkspace
 
     public SettingCommitResult SaveDraft(SettingsDraft draft)
     {
-        return Environment switch
+        try
         {
-            SettingsEnvironment.Singleplayer => SaveSingleplayer(draft),
-            SettingsEnvironment.MultiplayerServer => SaveMultiplayerServer(draft),
-            _ => SaveMultiplayerClient(draft)
-        };
+            return Environment switch
+            {
+                SettingsEnvironment.Singleplayer => SaveSingleplayer(draft),
+                SettingsEnvironment.MultiplayerServer => SaveMultiplayerServer(draft),
+                _ => SaveMultiplayerClient(draft)
+            };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SettingLog.Write("Settings", $"Could not save {ModId}: {ex.Message}");
+            return new SettingCommitResult { Error = ex.Message };
+        }
     }
 
     private List<string> ChangedIds(SettingsDraft draft)
     {
-        return draft.Values.Keys
-            .Where(id => !JToken.DeepEquals(draft.Values[id], draft.Baseline.TryGetValue(id, out JToken? b) ? b : _defaults[id]))
-            .OrderBy(id => id, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        return draft.DirtyKeys.ToList();
     }
 
     private SettingCommitResult SaveSingleplayer(SettingsDraft draft)
@@ -619,7 +636,12 @@ public sealed class SettingsWorkspace
         {
             if (!descriptor.SupportsWorldOverride) continue;
             if (!draft.Values.TryGetValue(descriptor.EffectiveId, out JToken? value)) continue;
-            if (!global.TryGetValue(descriptor.EffectiveId, out JToken? inherited) || !JToken.DeepEquals(value, inherited))
+            if (!draft.IsPending(descriptor.EffectiveId))
+            {
+                if (_worldOverrides.TryGetValue(descriptor.EffectiveId, out var existing))
+                    newOverrides[descriptor.EffectiveId] = existing.DeepClone();
+            }
+            else if (!global.TryGetValue(descriptor.EffectiveId, out JToken? inherited) || !JToken.DeepEquals(value, inherited))
             {
                 newOverrides[descriptor.EffectiveId] = value.DeepClone();
             }
@@ -630,6 +652,7 @@ public sealed class SettingsWorkspace
         _manager.Storage.SaveWorldOverride(WorldId, ModId, sparse);
 
         _worldOverrides.Clear(); CopyInto(_worldOverrides, newOverrides);
+        draft.Inherited.Clear();
         RebuildEffectiveSingleplayer();
         NormalizeValues(_values, null);
         UpdateBaselineFromValues();
@@ -695,7 +718,9 @@ public sealed class SettingsWorkspace
         if (IsAdmin && serverChanged)
         {
             JObject proposed = BuildProposedServerJson(draft.Values);
-            CopyInto(draft.Baseline, draft.Values);
+            // Only the isolated client file has been committed. Wait for the authoritative snapshot.
+            UpdateBaselineFromValues();
+            CopyInto(draft.Baseline, _baseline);
             InvokeCommitted(_values, SettingAuthority.Client, new SettingCommitContext
             {
                 ModId = ModId, IsMultiplayer = true, IsServer = false, IsAdmin = IsAdmin,
@@ -790,10 +815,14 @@ public sealed class SettingsWorkspace
         return new SettingCommitResult { Success = true, Version = _serverVersion, ServerSnapshotJson = snapshot };
     }
 
-    public bool ApplyServerSnapshot(JObject snapshot, long version)
+    public bool ApplyServerSnapshot(JObject snapshot, long version, bool? isAdmin = null)
     {
         if (Environment != SettingsEnvironment.MultiplayerClient) return false;
-        if (version <= _serverVersion) return false;
+        if (version < 0 || (_receivedSnapshot && version < _serverVersion)) return false;
+        bool permissionsChanged = isAdmin.HasValue && IsAdmin != isAdmin.Value;
+        if (isAdmin.HasValue) IsAdmin = isAdmin.Value;
+        if (_receivedSnapshot && version == _serverVersion && !permissionsChanged) return false;
+        _receivedSnapshot = true;
 
         bool snapshotChanged = false;
         LayerDocument doc = ParseLayer(snapshot, SettingAuthority.Server, ref snapshotChanged);
@@ -819,7 +848,8 @@ public sealed class SettingsWorkspace
             {
                 if (_values.TryGetValue(descriptor.EffectiveId, out JToken? token))
                 {
-                    _activeDraft.Values[descriptor.EffectiveId] = token.DeepClone();
+                    if (!IsAdmin || !_activeDraft.IsPending(descriptor.EffectiveId))
+                        _activeDraft.Values[descriptor.EffectiveId] = token.DeepClone();
                     _activeDraft.Baseline[descriptor.EffectiveId] = token.DeepClone();
                 }
             }
@@ -849,31 +879,35 @@ public sealed class SettingsWorkspace
         {
             if (candidate.TryGetValue(authDescriptor.EffectiveId, out JToken? token)) newGlobalLayer[authDescriptor.EffectiveId] = token.DeepClone();
         }
-        if (descriptor.Authority == SettingAuthority.Client)
-        {
-            _globalClient.Clear(); CopyInto(_globalClient, newGlobalLayer);
-            SaveGlobalFile(SettingAuthority.Client, new LayerDocument { Values = new Dictionary<string, JToken>(_globalClient, StringComparer.OrdinalIgnoreCase), Extras = _globalClientExtras });
-        }
-        else
-        {
-            _globalServer.Clear(); CopyInto(_globalServer, newGlobalLayer);
-            SaveGlobalFile(SettingAuthority.Server, new LayerDocument { Values = new Dictionary<string, JToken>(_globalServer, StringComparer.OrdinalIgnoreCase), Extras = _globalServerExtras });
-        }
-
+        bool client = descriptor.Authority == SettingAuthority.Client;
+        var layer = client ? _globalClient : _globalServer;
+        var extras = client ? _globalClientExtras : _globalServerExtras;
+        var remaining = new Dictionary<string, JToken>(_worldOverrides, StringComparer.OrdinalIgnoreCase);
         var changedIds = new List<string>();
         foreach (SettingDescriptor authDescriptor in _runtime.Registry.Descriptors.Where(d => d.Authority == descriptor.Authority))
         {
             if (!candidate.TryGetValue(authDescriptor.EffectiveId, out JToken? newValue)) continue;
             bool differedFromBefore = !inheritedBefore.TryGetValue(authDescriptor.EffectiveId, out JToken? oldValue) || !JToken.DeepEquals(oldValue, newValue);
-            if (!differedFromBefore) continue;
-            draft.Values[authDescriptor.EffectiveId] = newValue.DeepClone();
-            _worldOverrides.Remove(authDescriptor.EffectiveId);
+            if (!differedFromBefore && !string.Equals(authDescriptor.EffectiveId, id, StringComparison.OrdinalIgnoreCase)) continue;
+            remaining.Remove(authDescriptor.EffectiveId);
             changedIds.Add(authDescriptor.EffectiveId);
         }
 
-        JObject sparse = BuildSparseJson(_worldOverrides);
+        JObject sparse = BuildSparseJson(remaining);
         sparse[SchemaVersionKey] = _runtime.Provider.SchemaVersion;
-        _manager.Storage.SaveWorldOverride(WorldId, ModId, sparse);
+        SaveGlobalFile(descriptor.Authority, new LayerDocument { Values = newGlobalLayer, Extras = extras });
+        try
+        {
+            _manager.Storage.SaveWorldOverride(WorldId, ModId, sparse);
+        }
+        catch
+        {
+            SaveGlobalFile(descriptor.Authority, new LayerDocument { Values = layer, Extras = extras });
+            throw;
+        }
+        layer.Clear(); CopyInto(layer, newGlobalLayer);
+        _worldOverrides.Clear(); CopyInto(_worldOverrides, remaining);
+        _effectiveGlobal = null;
 
         // Recalcular estado efectivo preservando overrides no relacionados.
         Dictionary<string, JToken> inheritedAfter = ResolveGlobalEffective();
@@ -891,7 +925,11 @@ public sealed class SettingsWorkspace
         {
             if (_values.TryGetValue(changedId, out JToken? saved))
             {
-                draft.Values[changedId] = saved.DeepClone();
+                if (!draft.IsPending(changedId) || string.Equals(changedId, id, StringComparison.OrdinalIgnoreCase))
+                {
+                    draft.Values[changedId] = saved.DeepClone();
+                    draft.Inherited.Remove(changedId);
+                }
                 draft.Baseline[changedId] = saved.DeepClone();
             }
         }
@@ -937,6 +975,13 @@ public sealed class SettingsWorkspace
     }
 }
 
+public enum SettingOrigin { Default, Global, World, Local, Server }
+
+public sealed record SettingState(SettingOrigin Origin, bool Pending, bool SavedNonDefault, bool ReadOnly,
+    SettingRawValue Global, SettingRawValue World);
+
+public sealed record GlobalActionPreview(SettingDescriptor Descriptor, SettingRawValue Global, SettingRawValue Value);
+
 public sealed class SettingsDraft
 {
     internal Dictionary<string, JToken> Values { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -955,11 +1000,23 @@ public sealed class SettingsDraft
         return Values.TryGetValue(id, out JToken? token) ? new SettingRawValue(token.DeepClone()) : SettingRawValue.Null;
     }
 
-    public bool IsDirty => Values.Any(pair => !Baseline.TryGetValue(pair.Key, out JToken? baseToken) || !JToken.DeepEquals(pair.Value, baseToken));
+    internal HashSet<string> Inherited { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public IReadOnlyList<string> DirtyKeys => Values
-        .Where(pair => !Baseline.TryGetValue(pair.Key, out JToken? baseToken) || !JToken.DeepEquals(pair.Value, baseToken))
-        .Select(pair => pair.Key)
+    public SettingState GetState(string id) => _workspace.Describe(this, id);
+
+    internal bool IsPending(string id) => Inherited.Contains(id) || !JToken.DeepEquals(Values[id], Baseline[id]);
+
+    public int PendingCount(string? tab = null, string? subTab = null, string? section = null) =>
+        _workspace.AllDescriptors.Count(d => d.IsVisible
+            && (tab == null || string.Equals(tab, d.TabId, StringComparison.OrdinalIgnoreCase))
+            && (subTab == null || string.Equals(subTab, d.SubTabId, StringComparison.OrdinalIgnoreCase))
+            && (section == null || string.Equals(section, d.SectionId, StringComparison.OrdinalIgnoreCase))
+            && IsPending(d.EffectiveId));
+
+    public bool IsDirty => Values.Keys.Any(IsPending);
+
+    public IReadOnlyList<string> DirtyKeys => Values.Keys
+        .Where(IsPending)
         .OrderBy(k => k, StringComparer.OrdinalIgnoreCase)
         .ToList();
 
@@ -989,22 +1046,54 @@ public sealed class SettingsDraft
     {
         if (!_workspace.TryNormalizeForDescriptor(descriptor.EffectiveId, raw, out SettingRawValue normalized) || normalized.Token == null) return false;
         Values[descriptor.EffectiveId] = normalized.Token;
+        Inherited.Remove(descriptor.EffectiveId);
         _workspace.NormalizeDraft(this, descriptor.JsonKey);
         return true;
     }
 
-    public bool ResetToDefault(string id)
+    public GlobalActionPreview? PrepareGlobalAction(string id)
     {
-        SettingDescriptor? descriptor = _workspace.AllDescriptors.FirstOrDefault(d => d.EffectiveId == id);
-        if (descriptor == null || _workspace.IsSettingReadOnly(descriptor)) return false;
-        if (!_workspace.TryNormalizeForDescriptor(id, descriptor.DefaultRaw, out SettingRawValue normalized) || normalized.Token == null) return false;
-        Values[id] = normalized.Token;
-        _workspace.NormalizeDraft(this, descriptor.JsonKey);
+        if (_workspace.IsMultiplayer) return null;
+        var descriptor = _workspace.VisibleDescriptors.FirstOrDefault(d => d.EffectiveId == id);
+        if (descriptor == null || _workspace.IsSettingReadOnly(descriptor)) return null;
+        return new GlobalActionPreview(descriptor, GetState(id).Global, GetValue(id));
+    }
+
+    public bool InheritGlobal(string id)
+    {
+        if (_workspace.IsMultiplayer || IsReadOnly(id)) return false;
+        var state = GetState(id);
+        var candidate = new SettingsDraft(_workspace);
+        foreach (var pair in Values) candidate.Values[pair.Key] = pair.Value.DeepClone();
+        if (!candidate.SetValue(id, state.Global) || !JToken.DeepEquals(candidate.Values[id], state.Global.Token)) return false;
+        foreach (var pair in candidate.Values) Values[pair.Key] = pair.Value;
+        if (state.Origin == SettingOrigin.World) Inherited.Add(id);
         return true;
     }
+
+    public bool InheritGlobalGroup(IReadOnlyList<string> ids)
+    {
+        if (_workspace.IsMultiplayer || ids.Count == 0 || ids.Any(IsReadOnly)) return false;
+        var candidate = new SettingsDraft(_workspace);
+        foreach (var pair in Values) candidate.Values[pair.Key] = pair.Value.DeepClone();
+        var states = ids.Select(id => (Id: id, State: GetState(id))).ToArray();
+        foreach (var (id, state) in states)
+            candidate.Values[id] = state.Global.Token!.DeepClone();
+
+        // Normalize once so dependent settings see the whole group together.
+        _workspace.NormalizeDraft(candidate, null);
+        if (states.Any(s => !JToken.DeepEquals(candidate.Values[s.Id], s.State.Global.Token))) return false;
+        foreach (var pair in candidate.Values) Values[pair.Key] = pair.Value;
+        foreach (var (id, state) in states)
+            if (state.Origin == SettingOrigin.World) Inherited.Add(id);
+        return true;
+    }
+
+    public bool ResetToDefault(string id) => SetValue(id, _workspace.GetDefaultValue(id));
 
     public bool ResetAll()
     {
+        Inherited.Clear();
         foreach (SettingDescriptor descriptor in _workspace.VisibleDescriptors)
         {
             if (_workspace.IsSettingReadOnly(descriptor)) continue;
@@ -1017,7 +1106,11 @@ public sealed class SettingsDraft
         return true;
     }
 
-    public bool IsGlobeActive(string id) => _workspace.IsGlobalMatch(this, id);
+    public bool IsResetActive(string id) => Values.TryGetValue(id, out var value)
+        && !JToken.DeepEquals(value, _workspace.GetDefaultValue(id).Token);
+
+    public bool IsGlobeActive(string id) => !_workspace.IsMultiplayer && Values.TryGetValue(id, out var value)
+        && JToken.DeepEquals(value, GetState(id).Global.Token);
 
     public bool PromoteToGlobal(string id) => _workspace.PromoteToGlobal(this, id);
 

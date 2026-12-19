@@ -24,7 +24,7 @@
 - Fauna starts on the `Vanilla` preset: `EnableFaunaRebalance` is off and all health/drop multipliers are `1.0`. Animal balance only changes after selecting another preset or editing multipliers manually.
 - Stack sizes, backpack capacity, AutoLoot and loot profiles remain opt-in and disabled by default, so a fresh install keeps vanilla inventory and loot behavior until those modules are enabled.
 - Los límites de stack se calculan desde una base original inmutable por collectible: las resincronizaciones de política no duplican el máximo, por lo que los merges del cliente coinciden con el servidor y no dejan stacks fantasma. En single-player solo el servidor integrado aplica la política sobre los collectibles compartidos, evitando que el cliente vuelva a duplicar la base; la capacidad de mochila sigue la misma regla.
-- The settings dialog (`Ctrl+Alt+O`) uses vanilla controls and needs no extra UI mod. The sidebar groups 21 sections into six client topics and four server topics. Each setting has help and reset controls, with a globe button for single-player global promotion, plus Reset All and Save.
+- The settings dialog (`Ctrl+Alt+O`) uses vanilla controls and needs no extra UI mod. The sidebar groups 21 sections into six client topics and four server topics. Hover over a name for saved values and permissions. A gold dot marks unsaved changes. Reset (≈) turns gold for non-default values. In single-player, globes turn gold when values match global settings. Click a section globe to inherit global values for the entire group, then Save or Discard. Individual globes also allow confirmed global changes.
 
 ## Favorites and Locked Slots
 

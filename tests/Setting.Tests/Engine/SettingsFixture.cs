@@ -12,6 +12,7 @@ internal static class SettingsFixture
         public double Scale { get; set; } = 1.5;
         public string Label { get; set; } = "alpha";
         public string ClientFlag { get; set; } = "one";
+        public List<string> Tags { get; set; } = [];
     }
 
     internal class TestProvider : SettingsProvider<TestConfig>

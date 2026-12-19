@@ -17,7 +17,6 @@ La integración de Item Activity por jugador (6B) depende del rediseño de `Item
 
 | Prioridad | Título |
 | :--- | :--- |
-| **P1** | [Cambios pendientes, ámbito y herencia](odd/tasks/settings-state.md) |
 | **P1** | [Búsqueda y filtros rápidos](odd/tasks/settings-search.md) |
 | **P2** | [Editor visual de JSON en árbol](odd/settings-json-tree-editor.md) |
 | **P2** | [Revisión de cambios, deshacer y rehacer](odd/tasks/settings-history.md) |
@@ -48,6 +47,7 @@ Peticiones de usuarios (ModDB), sin ODD todavía. Misma plantilla: `| <petición
 
 ## Hecho
 
+- 2026-12-19 · Settings: [Cambios pendientes, ámbito y herencia](odd/tasks/settings-state.md)
 - 2026-12-18 · Estado por jugador: favoritos y bloqueos — [`player-state-authority.md`](odd/tasks/archive/player-state-authority.md)
 - 2026-12-18 · Diagnóstico por lado, tema SystemUI vanilla y compatibilidad de parches — [`vanilla-technical-debt.md`](odd/tasks/vanilla-technical-debt.md)
 - 2026-12-11 · Cierre documental de `modules/utils` — [`shared-utils-extraction.md`](odd/tasks/shared-utils-extraction.md)

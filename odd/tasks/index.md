@@ -29,7 +29,7 @@ to-migration.md (inventario histórico)
 
 ### Settings
 
-El [tablero de Settings](../../roadmap.md#settings) reúne los títulos, prioridades y enlaces a los ocho ODD. Cada entrega sigue el siguiente criterio de cierre:
+El [tablero de Settings](../../roadmap.md#settings) reúne los ODD pendientes. Cada entrega sigue el siguiente criterio de cierre:
 
 - [ ] Aplicar Red → Green → Refactor en `tests/Setting.Tests/` y las pruebas del mod afectado. Para cambios de metadatos, cubrir el puente entre proveedores y compatibilidad con versiones anteriores.
 - [ ] Componer con `modules/ui`, conservar el estilo vanilla y validar en juego teclado, escalado, textos largos, permisos y cierre del diálogo. Localizar en `en`, `es-es`, `es-419` y `ru`.
@@ -90,6 +90,8 @@ El [tablero de Settings](../../roadmap.md#settings) reúne los títulos, priorid
 - **Siguiente paso:** ninguno; se conserva como referencia.
 
 ## Referencias cerradas relacionadas
+
+- [Settings: cambios pendientes, ámbito y herencia](./settings-state.md) · P1 · `completed`.
 
 Se conservan en `odd/tasks/` porque documentan decisiones que los ODD activos reutilizan:
 
