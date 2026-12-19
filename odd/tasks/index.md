@@ -1,6 +1,6 @@
 # Índice de tareas ODD
 
-- **Última actualización:** 2026-12-18
+- **Última actualización:** 2026-12-19
 - **Convención:** P0 = regresión activa; P1 = base transversal; P2 = reemplazo estructural; P3 = feature pendiente; P4 = cierre visual (sin tareas activas); P5 = cierre documental.
 - **Regla:** cada tarea pendiente vive en su ODD. Los ODD cerrados y no relacionados se conservan en `archive/`.
 
@@ -26,6 +26,16 @@ to-migration.md (inventario histórico)
 - [`item-pickup-and-drop-history.md`](./item-pickup-and-drop-history.md): ODD anterior, marcado `superseded`; se conserva como referencia de la iteración 2 y de la QA visual.
 
 ## Prioridades
+
+### Settings
+
+El [tablero de Settings](../../roadmap.md#settings) reúne los títulos, prioridades y enlaces a los ocho ODD. Cada entrega sigue el siguiente criterio de cierre:
+
+- [ ] Aplicar Red → Green → Refactor en `tests/Setting.Tests/` y las pruebas del mod afectado. Para cambios de metadatos, cubrir el puente entre proveedores y compatibilidad con versiones anteriores.
+- [ ] Componer con `modules/ui`, conservar el estilo vanilla y validar en juego teclado, escalado, textos largos, permisos y cierre del diálogo. Localizar en `en`, `es-es`, `es-419` y `ru`.
+- [ ] Revisar código muerto, actualizar documentación, capturas y changelogs de los mods afectados y recomendar versión. Ejecutar `dotnet test VintageStoryMods.sln --no-restore -m:1` y `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly` tras la última edición.
+
+### Otras tareas
 
 | Prioridad | Tarea | ODD | Estado | Depende de |
 |---|---|---|---|---|

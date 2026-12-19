@@ -13,6 +13,19 @@ Ideas futuras en orden; el detalle vive en los ODD ([`odd/tasks/index.md`](odd/t
 
 La integración de Item Activity por jugador (6B) depende del rediseño de `ItemEvent`.
 
+### Settings
+
+| Prioridad | Título |
+| :--- | :--- |
+| **P1** | [Cambios pendientes, ámbito y herencia](odd/tasks/settings-state.md) |
+| **P1** | [Búsqueda y filtros rápidos](odd/tasks/settings-search.md) |
+| **P2** | [Editor visual de JSON en árbol](odd/settings-json-tree-editor.md) |
+| **P2** | [Revisión de cambios, deshacer y rehacer](odd/tasks/settings-history.md) |
+| **P2** | [Dependencias, ayuda y aplicación de cambios](odd/tasks/settings-guidance.md) |
+| **P3** | [Selector de objetos y patrones](odd/tasks/settings-item-picker.md) |
+| **P3** | [Favoritos y modos básico y avanzado](odd/tasks/settings-preferences.md) |
+| **P3** | [Perfiles, importación y exportación](odd/tasks/settings-profiles.md) |
+
 ## Ideas
 
 Sin ODD todavía. Al añadir una: `| <idea> | <origen/ámbito> | <primer paso> |`

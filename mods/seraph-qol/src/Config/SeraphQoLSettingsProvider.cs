@@ -22,35 +22,26 @@ public sealed class SeraphQoLSettingsProvider : ISettingsProvider, ISettingHook
         registry.AddTab("client", "config-tab-client", 0);
         registry.AddTab("server", "config-tab-server", 1);
 
-        var sections = new (string Tab, string Id, string Label, int Order)[]
+        void Group(string tab, int order, string id, params string[] sections)
         {
-            ("client", "inventory", "config-section-inventory", 100),
-            ("client", "ui", "config-section-ui", 200),
-            ("client", "slot-indicators", "config-section-slot-indicators", 300),
-            ("client", "item-activity", "config-section-item-activity", 400),
-            ("client", "refill", "config-section-refill", 500),
-            ("client", "radial-menus", "config-section-radial-menus", 600),
-            ("client", "alloy-calculator", "config-section-alloy-calculator", 700),
-            ("client", "handbook", "config-section-handbook", 800),
-            ("client", "exploration", "config-section-exploration", 900),
-            ("client", "resource-particles", "config-section-resource-particles", 1000),
-            ("client", "animal-indicators", "config-section-animal-indicators", 1100),
-            ("client", "health-bars", "config-section-health-bars", 1200),
-            ("client", "beehive-alert", "config-section-beehive-alert", 1300),
-            ("client", "compass", "config-section-compass", 1395),
-            ("server", "server-policy", "config-section-server-policy", 1400),
-            ("server", "bloomery", "config-section-bloomery", 1495),
-            ("server", "fauna", "config-section-fauna", 1500),
-            ("server", "stack-sizes", "config-section-stack-sizes", 1600),
-            ("server", "backpacks", "config-section-backpacks", 1700),
-            ("server", "loot", "config-section-loot", 1800),
-            ("client", "debug", "config-section-debug", 1900),
-        };
-        foreach ((string tab, string id, string label, int order) in sections)
-        {
+            string label = sections.Length == 0 ? $"config-section-{id}" : $"config-group-{id}";
             registry.AddSubTab(tab, id, label, order);
-            registry.AddSection(tab, id, id, label, order);
+            if (sections.Length == 0) sections = [id];
+            for (int i = 0; i < sections.Length; i++)
+                registry.AddSection(tab, id, sections[i], $"config-section-{sections[i]}", i);
         }
+
+        Group("client", 0, "inventory", "inventory", "ui", "slot-indicators", "item-activity");
+        Group("client", 1, "controls", "refill", "radial-menus");
+        Group("client", 2, "crafting", "handbook", "alloy-calculator");
+        Group("client", 3, "exploration", "compass", "exploration", "resource-particles");
+        Group("client", 4, "entities", "health-bars", "animal-indicators", "beehive-alert");
+        Group("client", 5, "debug");
+
+        Group("server", 0, "server-policy");
+        Group("server", 1, "storage", "stack-sizes", "backpacks", "loot");
+        Group("server", 2, "fauna");
+        Group("server", 3, "bloomery");
 
         Add<SeraphQoLClientConfig, SortOrder>(registry, "client", "inventory", "SortOrder", SettingAuthority.Client, 1100,
             new EnumSettingPrimitive<SortOrder>(), SortOrder.Category, SettingConstraints.Choice(Enum.GetNames<SortOrder>()), "config-sort-order", "config-sort-order-comment",
@@ -568,14 +559,15 @@ public sealed class SeraphQoLSettingsProvider : ISettingsProvider, ISettingHook
         registry.AddHook(this);
     }
 
-    private static void Add<TConfig, T>(
+    private void Add<TConfig, T>(
         ISettingRegistry registry, string tab, string section, string id, SettingAuthority authority, int order,
         ISettingPrimitive<T> primitive, T defaultValue, SettingConstraints constraints, string labelKey, string helpKey,
         Func<TConfig, T> get, Action<TConfig, T> set)
     {
         registry.AddDescriptor(new SettingDescriptor<TConfig, T>
         {
-            Id = id, JsonKey = id, TabId = tab, SubTabId = section, SectionId = section, Authority = authority,
+            Id = id, JsonKey = id, TabId = tab, SectionId = section, Authority = authority,
+            SubTabId = _registry.Sections.Single(s => s.TabId == tab && s.Id == section).SubTabId,
             Order = order, LabelKey = labelKey, HelpKey = helpKey, Primitive = primitive, Default = defaultValue,
             Constraints = constraints, Get = get, Set = set
         });

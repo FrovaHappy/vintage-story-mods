@@ -14,6 +14,8 @@
 
 ## Changed
 
+- **Settings navigation (`Ctrl+Alt+O`)**: The sidebar now groups 21 sections under ten topics with shorter, unnumbered headings.
+
 - **Vanilla interface (`SystemUI`)**: Settings, inventory controls, radial menus and HUD indicators share a consistent visual theme without requiring a separate UI mod.
 - **Debug output (`ModDebug`)**: Client and server diagnostics now go to their respective debug logs without cluttering chat.
 

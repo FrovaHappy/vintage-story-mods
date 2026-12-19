@@ -82,6 +82,33 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void SettingsNavigation_GroupsSectionsByTopicWithoutNumberedHeadings()
+    {
+        var registry = new SettingRegistry();
+        new SeraphQoLSettingsProvider().Register(registry);
+
+        foreach (var lang in LoadAllLangFiles().Values)
+        {
+            foreach (string key in registry.Tabs.Select(t => t.LabelKey)
+                .Concat(registry.SubTabs.Select(t => t.LabelKey))
+                .Concat(registry.Sections.Select(s => s.LabelKey)))
+                Assert.False(Regex.IsMatch(lang[key], @"^\s*\d"), lang[key]);
+        }
+
+        Assert.Equal(21, registry.Sections.Count);
+        Assert.Equal(10, registry.SubTabs.Count);
+        foreach (var section in registry.Sections)
+        {
+            Assert.Single(registry.SubTabs, t => t.TabId == section.TabId && t.Id == section.SubTabId);
+            Assert.True(registry.Descriptors.Any(d => d.IsVisible && d.TabId == section.TabId &&
+                d.SubTabId == section.SubTabId && d.SectionId == section.Id), section.Id);
+        }
+        foreach (var d in registry.Descriptors)
+            Assert.True(registry.Sections.Any(s => s.TabId == d.TabId && s.SubTabId == d.SubTabId &&
+                s.Id == d.SectionId), d.EffectiveId);
+    }
+
+    [Fact]
     public void SettingsSchema_AllTranslationKeysExistInAllLanguages()
     {
         Dictionary<string, Dictionary<string, string>> langs = LoadAllLangFiles();
