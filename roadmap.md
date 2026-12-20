@@ -9,9 +9,7 @@ Ideas futuras en orden; el detalle vive en los ODD ([`odd/tasks/index.md`](odd/t
 
 | Pri | Tarea | Estado | ODD | Siguiente paso |
 | :--- | :--- | :--- | :--- | :--- |
-| **P2** | Rediseño desde cero de `ItemEvent`/historial | Bloqueada (`defective`) | [`item-event-history.md`](odd/tasks/item-event-history.md) | Decidir el rediseño; no seguir corrigiendo el pipeline actual |
-
-La integración de Item Activity por jugador (6B) depende del rediseño de `ItemEvent`.
+| **P0** | AutoLoot deja inaccesible el cuerpo | Abierta | [`autoloot-inaccessible-corpse.md`](odd/tasks/autoloot-inaccessible-corpse.md) | Trazar la interacción y la respuesta al cliente |
 
 ### Settings
 
@@ -31,8 +29,9 @@ Sin ODD todavía. Al añadir una: `| <idea> | <origen/ámbito> | <primer paso> |
 
 | Idea | Origen | Siguiente paso |
 | :--- | :--- | :--- |
+| Autoridad por jugador para Item Activity (fase 9/6B) | `seraphqol` | Al retomarla, definir el contrato de red y verificar con dos jugadores |
 | Reputación personal por jugador y comerciante: fidelidad, pedidos, ofertas especiales y descuentos limitados | `tradersoverhaul` | Diseñar después de la economía regional; separar de la prosperidad compartida y respetar el margen de reventa |
-| Seguimiento de crafteo: una fila canónica por crafteo (receta, entradas/salidas, devoluciones) sobre el ledger `ItemEvent` | `seraphqol` | Aparcado hasta el rediseño de `ItemEvent`; al retomarlo, crear ODD nuevo |
+| Seguimiento de crafteo: una fila por crafteo (receta, entradas/salidas, devoluciones) sobre `ItemActivityJournal` | `seraphqol` | Aparcado; al retomarlo, crear ODD nuevo |
 
 ## Peticiones
 
@@ -47,6 +46,7 @@ Peticiones de usuarios (ModDB), sin ODD todavía. Misma plantilla: `| <petición
 
 ## Hecho
 
+- 2026-12-20 · [Item Activity V2: historial y notificaciones locales](odd/tasks/archive/item-event-history.md) · [Verificación SP/MP](odd/tasks/archive/item-activity-containers.md)
 - 2026-12-19 · Settings: [Cambios pendientes, ámbito y herencia](odd/tasks/settings-state.md)
 - 2026-12-18 · Estado por jugador: favoritos y bloqueos — [`player-state-authority.md`](odd/tasks/archive/player-state-authority.md)
 - 2026-12-18 · Diagnóstico por lado, tema SystemUI vanilla y compatibilidad de parches — [`vanilla-technical-debt.md`](odd/tasks/vanilla-technical-debt.md)

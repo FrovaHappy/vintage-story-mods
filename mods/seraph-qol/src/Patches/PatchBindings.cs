@@ -24,6 +24,7 @@ internal interface IServerPatchHooks : ICommonPatchHooks
 
 internal interface IClientPatchHooks : ICommonPatchHooks
 {
+    Client.ItemTrackingMonitor? ActivityMonitor { get; }
     SeraphQoLClientConfig ClientConfig { get; }
     HandbookRecipeService? HandbookService { get; }
     bool ShouldSuppressCreatureContents(EntityBehaviorHarvestable behavior, EntityAgent byEntity);
@@ -73,6 +74,7 @@ internal static class PatchBindings
             client.CreateClassProcessor(typeof(SeraphQoLClientPatches)).Patch();
             client.CreateClassProcessor(typeof(SeraphQoLHandbookPatches)).Patch();
             client.CreateClassProcessor(typeof(SeraphQoLItemActivityPatches)).Patch();
+            client.CreateClassProcessor(typeof(BlockTransferPatches)).Patch();
             client.CreateClassProcessor(typeof(SeraphQoLResourceParticlePatches)).Patch();
             if (SeraphQoLCompassPatches.CanPatch(api))
             {

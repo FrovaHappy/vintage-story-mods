@@ -6,7 +6,7 @@ namespace SeraphQoL.Inventory.ItemEvents;
 /// decisions; grouping observations into a batch (settle delay) belongs to
 /// the tracking system (Phase 2).
 ///
-/// Rules (odd/tasks/item-event-history.md):
+/// Rules (odd/tasks/archive/item-event-history.md):
 /// - No credible pair means no event. Structural changes are discarded,
 ///   never turned into probable events.
 /// - Legs pair only with the same stable <see cref="ItemKey"/> and agreeing
@@ -314,20 +314,25 @@ public static class ItemEventReconciler
 
     private static void AddPairEvent(List<ItemEvent> events, ItemObservation source, ItemObservation destination)
     {
+        if (CreatePair(source, destination) is { } activity) events.Add(activity);
+    }
+
+    internal static ItemEvent? CreatePair(ItemObservation source, ItemObservation destination)
+    {
         // Same-endpoint pair: GUI rewrite/no-op, consumed without an event.
         if (source.Endpoint.Equals(destination.Endpoint))
         {
-            return;
+            return null;
         }
 
         var classified = Classify(source.Endpoint, destination.Endpoint);
         if (classified is null)
         {
-            return;
+            return null;
         }
 
         var (kind, visible) = classified.Value;
-        events.Add(new ItemEvent(
+        return new ItemEvent(
             Guid.NewGuid(),
             destination.TimestampMs,
             destination.Item,
@@ -340,7 +345,7 @@ public static class ItemEventReconciler
             FirstNonEmpty(destination.TransactionId, source.TransactionId),
             RecipeId: null,
             AudienceId: null,
-            Visible: visible));
+            Visible: visible);
     }
 
     private static (ItemEventKind Kind, bool Visible)? Classify(ItemEndpoint source, ItemEndpoint destination)

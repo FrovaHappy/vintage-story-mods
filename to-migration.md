@@ -124,7 +124,7 @@ Los ítems de esta sección se cerraron con `odd/tasks/shared-policy-authority.m
 ## 6. Referencias
 
 - `odd/tasks/shared-policy-authority.md`: fuente única de política, `SettingsService` y fachada read-only.
-- `odd/tasks/item-event-history.md`: historial de ítems, marcado `defective` y pendiente de rediseño independiente.
+- [Item Activity V2](odd/tasks/archive/item-event-history.md): entrega local completada el 2026-12-20 con [trazas SP/MP](odd/tasks/archive/item-activity-containers.md). [Referencia V1](odd/tasks/archive/item-event-history-v1.md).
 - `odd/tasks/archive/seraphqol-inventory-and-particle-bugfixes.md`: regresiones de cantidades y partículas (cerrado); comparte la verificación de stacks y el cierre visual de partículas.
 - `odd/tasks/item-pickup-and-drop-history.md`: ODD anterior, conservado como referencia de la iteración 2 y de la QA visual.
 

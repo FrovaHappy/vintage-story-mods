@@ -1,10 +1,7 @@
 namespace SeraphQoL.Inventory.ItemEvents;
 
 /// <summary>
-/// Holds the possession baseline: total quantity per <see cref="ItemKey"/>
-/// at the moment tracking started (or history was cleared). Projections use
-/// this baseline plus the ledger events to compute running totals; the
-/// ledger itself never stores totals.
+/// Live possession, updated exclusively by slot observations and silent seeds.
 /// </summary>
 public sealed class PossessionTracker
 {
@@ -27,8 +24,7 @@ public sealed class PossessionTracker
     }
 
     /// <summary>
-    /// Advances the baseline by a signed delta, e.g. when an aged event is
-    /// pruned from the ledger. Entries that reach zero or below are removed
+    /// Applies a slot change. Entries that reach zero or below are removed
     /// (absent totals read as zero). Invalid keys and zero deltas are ignored.
     /// </summary>
     public void ApplyDelta(ItemKey item, int delta)

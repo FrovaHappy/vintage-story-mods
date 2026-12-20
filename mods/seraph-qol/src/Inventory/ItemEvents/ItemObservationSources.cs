@@ -81,7 +81,7 @@ public static class ItemObservationSources
         return totals;
     }
 
-    private static void DiffSlot(
+    internal static void DiffSlot(
         ObservedSlot? before,
         ObservedSlot? after,
         long timestampMs,

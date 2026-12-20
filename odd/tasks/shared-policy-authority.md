@@ -302,7 +302,7 @@ public interface ISharedStateReader
 ## Relaciones
 
 - `to-migration.md`: inventario de debug/UI heredados y de las dependencias que esta migración debe retirar (ConfigLib bidireccional, service locator, `EffectiveServerPolicy`).
-- `odd/tasks/item-event-history.md`: historial canónico de ítems; la Fase 6 de ese ODD reutiliza `SettingsService`/`NetworkGateway` y la identidad estable.
+- [Item Activity V2](archive/item-event-history.md): historial local completado. La futura fase 9 prevé reutilizar `SettingsService`/`NetworkGateway` y la identidad estable.
 - `odd/tasks/archive/seraphqol-inventory-and-particle-bugfixes.md`: regresiones de stacks/mochilas (cerrado) que validan la idempotencia y el ownership de la Fase 2.
 
 ## Notas

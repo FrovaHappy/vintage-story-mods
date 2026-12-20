@@ -1,5 +1,7 @@
 # Task: `ItemEvent` e historial canónico de ítems
 
+> **Archivo histórico (2026-12-19).** Sustituido por [Item Activity V2](item-event-history.md). Las decisiones y tareas pendientes de este documento pertenecen a la implementación defectuosa.
+
 - **Origen:** `mods/seraph-qol` (`seraphqol`).
 - **Estado:** `defective` — módulo marcado defectuoso por decisión del usuario (2026-12-11): no seguir corrigiendo este pipeline; se rediseñará desde cero más adelante y el código actual queda como base desechable/referencia. Historial previo `in-progress`: (Fase 0 completada 2026-12-10: modelos, `ItemEventReconciler` puro y fixtures/pruebas sintéticas en verde; Fase 1 completada 2026-12-10: `ItemKey` estable sin atributos mutables, `ItemStackState` separado en `ItemIdentityResolver` y `ItemEventLedger` append-only; Fases 2-4 completadas 2026-12-10: fuentes/tracking con monitor cliente, historial y notificaciones adaptados y wiring nuevo en `ModSystem`/drop hook; Fase 5 de código completada 2026-12-11: sistema viejo eliminado (tracker/monitor/slot state/reconciler/cache/correlador), config/publisher actualizados y Zero Dead Code verificado; smoke SP/MP nunca confirmado en juego; tras fixes posteriores el usuario decidió marcar el módulo defectuoso y rediseñarlo desde cero).
 - **Tamaño:** Sustancial / multi-módulo (`mods/seraph-qol`, `tests/SeraphQoL.Tests`).
@@ -358,7 +360,7 @@ public sealed record ItemNotification(
   - [x] `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly` (0 advertencias, 0 errores, 2026-12-11)
   - [ ] Smoke SP y MP dedicado (pendiente de la prueba del usuario en juego)
 - [ ] **Fase 6 — Servidor (posterior)**
-  - [ ] Retomar [6B de P1](./archive/player-state-authority.md): definir la integración de Item Activity por jugador con `NetworkGateway` y el versionado tras el rediseño.
+  - [ ] Retomar [6B de P1](./player-state-authority.md): definir la integración de Item Activity por jugador con `NetworkGateway` y el versionado tras el rediseño.
   - [ ] Eventos autoritativos de trade/contenedor/multijugador
   - [ ] `NetworkGateway` reutilizado
   - [ ] Cliente solo como pista

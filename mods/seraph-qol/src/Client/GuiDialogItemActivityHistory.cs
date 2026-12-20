@@ -20,10 +20,15 @@ public enum ActivityHistoryFilter
 /// </summary>
 public sealed class GuiDialogItemActivityHistory : UiDialogBase
 {
-    private readonly ItemTrackingSystem _tracking;
-    private readonly ItemHistoryProjection _projection;
-    private readonly Func<IReadOnlyDictionary<ItemKey, int>> _currentTotals;
-    private readonly SeraphQoLClientConfig _config;
+    private readonly ActivityResolver _tracking;
+    private readonly HistoryService _projection;
+    private bool _dirty;
+    private SeraphQoLClientConfig _config;
+    internal void ApplySettings(SeraphQoLClientConfig config)
+    {
+        _config = config;
+        _dirty = true;
+    }
     private readonly ModDebug _diagnostics;
     private readonly ItemActivityCardRenderer _cards;
     private ActivityHistoryFilter _currentFilter = ActivityHistoryFilter.All;
@@ -36,24 +41,28 @@ public sealed class GuiDialogItemActivityHistory : UiDialogBase
     public GuiDialogItemActivityHistory(
         ICoreClientAPI capi,
         SeraphQoLClientConfig config,
-        ItemTrackingSystem tracking,
-        ItemHistoryProjection projection,
-        Func<IReadOnlyDictionary<ItemKey, int>> currentTotals,
+        ActivityResolver tracking,
+        HistoryService projection,
         ModDebug diagnostics,
         SystemUITheme? theme = null) : base(capi, theme)
     {
         _config = config;
         _tracking = tracking;
         _projection = projection;
-        _currentTotals = currentTotals;
         _diagnostics = diagnostics;
         _cards = new ItemActivityCardRenderer(capi, Theme);
-        _tracking.EventsAppended += OnEventsAppended;
-        _tracking.EventsPruned += OnEventsAppended;
-        _tracking.HistoryCleared += RefreshIfOpen;
+        _tracking.Journal.ActivityCommitted += OnActivity;
+        _tracking.Journal.Cleared += RefreshIfOpen;
     }
 
-    private void OnEventsAppended(IReadOnlyList<ItemEvent> _) => RefreshIfOpen();
+    private void OnActivity(JournalEntry _) => _dirty = true;
+
+    internal void RefreshPending()
+    {
+        if (!_dirty) return;
+        _dirty = false;
+        RefreshIfOpen();
+    }
 
     private void RefreshIfOpen()
     {
@@ -121,8 +130,7 @@ public sealed class GuiDialogItemActivityHistory : UiDialogBase
 
     private bool OnClearHistory()
     {
-        _tracking.ClearHistory(_currentTotals());
-        RefreshView();
+        _tracking.ClearHistory();
         return true;
     }
 
@@ -140,9 +148,8 @@ public sealed class GuiDialogItemActivityHistory : UiDialogBase
 
     public override void Dispose()
     {
-        _tracking.EventsAppended -= OnEventsAppended;
-        _tracking.EventsPruned -= OnEventsAppended;
-        _tracking.HistoryCleared -= RefreshIfOpen;
+        _tracking.Journal.ActivityCommitted -= OnActivity;
+        _tracking.Journal.Cleared -= RefreshIfOpen;
         _cards.Dispose();
         base.Dispose();
     }

@@ -3,7 +3,7 @@ using Xunit;
 
 namespace SeraphQoL.Tests;
 
-/// <summary>Regression scenarios from odd/tasks/item-event-history.md, exercised through synthetic fixtures.</summary>
+/// <summary>Regression scenarios from odd/tasks/archive/item-event-history.md, exercised through synthetic fixtures.</summary>
 public class ItemEventRegressionTests
 {
     [Fact]

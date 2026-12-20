@@ -88,6 +88,24 @@ public sealed class ItemActivityInventoryTrackingTests
         Assert.True(ItemTrackingMonitor.IsExternalContainerInventory(inventory));
     }
 
+    [Theory]
+    [InlineData("comerciantessell")]
+    [InlineData("COMERCIANTESBUY")]
+    [InlineData("comercianteswanted")]
+    [InlineData("comerciantescart")]
+    public void TemporaryTraderSlotsAreNeverContainers(string name)
+    {
+        Assert.False(ItemTrackingMonitor.IsExternalContainerInventory(new FakeInventory(name, 5)));
+    }
+
+    [Fact]
+    public void BloomeryInputsAreRealButResultIsPreviewOnly()
+    {
+        Assert.True(ItemTrackingMonitor.IsExternalContainerInventory(new FakeInventory("bloomerymenu", 5)));
+        Assert.False(ItemTrackingMonitor.IsExternalContainerInventory(
+            new InventoryGeneric(1, "seraphqol-bloomery-preview", null!, null)));
+    }
+
     private class FakeInventory : InventoryBase
     {
         private readonly ItemSlot[] _slots;

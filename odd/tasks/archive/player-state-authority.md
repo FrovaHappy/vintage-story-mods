@@ -3,7 +3,7 @@
 - **Origen:** Fase 6 de [`shared-policy-authority.md`](../shared-policy-authority.md).
 - **Estado:** `completed` (2026-12-18). SP confirmado por el usuario; MP simulado.
 - **Tamaño:** Sustancial (`mods/seraph-qol`, `tests/SeraphQoL.Tests`).
-- **Cierre:** 6A verificada. El seguimiento de 6B pasa a [P2](../item-event-history.md).
+- **Cierre:** 6A verificada. 6B queda como extensión de [Item Activity V2](item-event-history.md).
 - **Alcance:** el servidor es autoritativo del estado por jugador; el cliente mantiene una réplica read-only versionada. Los comandos del cliente son intenciones validadas en servidor.
 
 ## Objetivo
@@ -25,7 +25,7 @@ Cerrar la deuda que quedó fuera de la Fase 6 original: favoritos, slots bloquea
 
 ### 6B — Item activity
 
-- El rediseño de [`item-event-history.md`](../item-event-history.md) determinará la integración de Item Activity.
+- El [ODD de Item Activity](item-event-history.md) describe la integración prevista.
 - Cuando ese ODD cierre sus Fases 0-5, esta tarea solo conectará la proyección resultante al mismo `NetworkGateway` y al versionado por jugador; no se duplica el ledger ni el reconciliador actuales.
 
 ## Modelo de tipos
@@ -125,5 +125,5 @@ public sealed class PlayerStateRegistry
 ## Relaciones
 
 - [`shared-policy-authority.md`](../shared-policy-authority.md): autoridad de política compartida y `NetworkGateway` que esta tarea reutiliza.
-- [`item-event-history.md`](../item-event-history.md): dueño del futuro pipeline de item activity.
+- [`item-event-history.md`](item-event-history.md): entrega local completada y propuesta de autoridad futura.
 - [`security-performance-hardening.md`](../security-performance-hardening.md): límites de entrada y validación de red.

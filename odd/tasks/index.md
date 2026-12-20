@@ -1,6 +1,6 @@
 # Índice de tareas ODD
 
-- **Última actualización:** 2026-12-19
+- **Última actualización:** 2026-12-20
 - **Convención:** P0 = regresión activa; P1 = base transversal; P2 = reemplazo estructural; P3 = feature pendiente; P4 = cierre visual (sin tareas activas); P5 = cierre documental.
 - **Regla:** cada tarea pendiente vive en su ODD. Los ODD cerrados y no relacionados se conservan en `archive/`.
 
@@ -15,14 +15,14 @@ to-migration.md (inventario histórico)
         │           │
         │           ├── archive/player-state-authority.md (favoritos/locks por jugador)
         │           │
-        │           └── item-event-history.md (historial canónico)
+        │           └── archive/item-event-history.md (historial local completado)
 ```
 
 - [`to-migration.md`](../../to-migration.md): inventario histórico cerrado por los ODD de deuda vanilla y de política compartida.
 - [`vanilla-technical-debt.md`](./vanilla-technical-debt.md): diagnóstico por mod y lado, tema vanilla compartido y accesos de compatibilidad.
 - [`shared-policy-authority.md`](./shared-policy-authority.md): fuente única de política, `SettingsService`, red versionada y fachada read-only.
-- [`player-state-authority.md`](./archive/player-state-authority.md): favoritos y bloqueos completados; Item Activity pasa a P2.
-- [`item-event-history.md`](./item-event-history.md): reemplazo del historial de ítems por `ItemObservation` → `ItemEvent` → proyecciones; marcado `defective`, a rediseñar desde cero.
+- [`player-state-authority.md`](./archive/player-state-authority.md): favoritos y bloqueos completados.
+- [`item-event-history.md`](./archive/item-event-history.md): Item Activity V2 completada. [Verificación SP/MP](archive/item-activity-containers.md) · [Referencia V1](archive/item-event-history-v1.md).
 - [`item-pickup-and-drop-history.md`](./item-pickup-and-drop-history.md): ODD anterior, marcado `superseded`; se conserva como referencia de la iteración 2 y de la QA visual.
 
 ## Prioridades
@@ -39,9 +39,10 @@ El [tablero de Settings](../../roadmap.md#settings) reúne los ODD pendientes. C
 
 | Prioridad | Tarea | ODD | Estado | Depende de |
 |---|---|---|---|---|
+| **P0** | AutoLoot deja inaccesible el cuerpo | [`autoloot-inaccessible-corpse.md`](./autoloot-inaccessible-corpse.md) | `open` | Reproducción SP |
 | **P1** | Política compartida y autoridad cliente/servidor | [`shared-policy-authority.md`](./shared-policy-authority.md) | `completed`, 0 abiertos; MP dedicado verificado 2026-12-10 | — |
 | **P1** | Estado por jugador (favoritos y bloqueos) | [`player-state-authority.md`](./archive/player-state-authority.md) | `completed` | Política compartida |
-| **P2** | `ItemEvent` e historial canónico | [`item-event-history.md`](./item-event-history.md) | `defective` (Fases 0-5 implementadas; rediseño desde cero pendiente) | — |
+| **P2** | Item Activity V2: historial y notificaciones | [`item-event-history.md`](./archive/item-event-history.md) | `completed`, 2026-12-20 | Entrega local SP/MP |
 | **P5** | Cierre documental de utilidades compartidas | [`shared-utils-extraction.md`](./shared-utils-extraction.md) | `completed`, 0 abiertos | — |
 
 ## P1 — Base transversal
@@ -51,7 +52,7 @@ El [tablero de Settings](../../roadmap.md#settings) reúne los ODD pendientes. C
 - **ODD:** [`shared-policy-authority.md`](./shared-policy-authority.md)
 - **Abiertos:** ninguno; Fases 0-5 y 7 cerradas, Fase 6 trasladada a [`player-state-authority.md`](./archive/player-state-authority.md).
 - **Smoke MP dedicado (2026-12-10):** cliente real conectado al servidor local; el admin confirmó cambios desde ConfigLib (políticas v2/v3), el servidor reaplicó assets y el cliente dedicado recibió/aplicó el snapshot versionado. Sin errores de SeraphQoL. El rechazo a no-admin queda cubierto por la validación de `controlserver`, no probado en runtime.
-- **Por qué primero:** elimina la superposición cliente/servidor, el push bidireccional de ConfigLib y la aplicación no idempotente de assets. Es la base para el estado por jugador y para la Fase 6 de `ItemEvent`.
+- **Por qué primero:** elimina la superposición cliente/servidor, el push bidireccional de ConfigLib y la aplicación no idempotente de assets. Es la base para el estado por jugador y para la fase 9 de Item Activity V2.
 - **Relación:** cierra ítems de [`to-migration.md`](../../to-migration.md) (ConfigLib, service locator, `EffectiveServerPolicy`) y valida la idempotencia que menciona el ODD de bugfixes.
 - **Siguiente paso:** ninguno.
 
@@ -59,19 +60,15 @@ El [tablero de Settings](../../roadmap.md#settings) reúne los ODD pendientes. C
 
 - **ODD:** [`player-state-authority.md`](./archive/player-state-authority.md)
 - **Alcance inicial:** favoritos y slots bloqueados autoritativos en servidor, réplica read-only versionada en cliente.
-- **Cierre:** SP confirmado por el usuario y MP simulado. Item Activity (6B) pasa a P2.
+- **Cierre:** SP confirmado por el usuario y MP simulado. La autoridad de Item Activity (6B) se conserva como extensión futura.
 
 ## P2 — Reemplazo estructural del historial
 
-### 3. `ItemEvent` e historial canónico
+### 3. Item Activity V2: historial y notificaciones
 
-- **ODD:** [`item-event-history.md`](./item-event-history.md)
-- **Estado:** `defective` (2026-12-11). Las Fases 0-5 se implementaron, pero el módulo quedó defectuoso en juego (pickups sin notificaciones fiables pese a varios fixes); no se sigue corrigiendo este pipeline y se rediseñará desde cero más adelante. El código actual se conserva como referencia desechable.
-- **Alcance inicial:** Fases 0-5, cliente primero (histórico; supersedido por el rediseño).
-- **Por qué después de P1:** reutiliza la disciplina de config/red y, en Fase 6, `SettingsService`/`NetworkGateway`. La Fase 0 puede empezar en paralelo sin tocar el pipeline de política.
-- **Reemplaza:** [`item-pickup-and-drop-history.md`](./item-pickup-and-drop-history.md), conservado como referencia.
-- **Relación:** corrige el historial repetido y las cantidades infladas; la identidad estable se apoya en `ItemStackResolver` y en la deuda documentada en [`to-migration.md`](../../to-migration.md).
-- **Siguiente paso:** ninguno hasta el rediseño desde cero que decida el usuario (incluye redefinir si la autoridad de servidor/Fase 6 sigue aplicando).
+- **Cierre:** [`completed` · 2026-12-20](archive/item-event-history.md). Fases 0–8: captura, resolución local, `ItemActivityJournal`, historial y notificaciones independientes.
+- **Verificación:** 977 pruebas aprobadas y [trazas SP/MP de comederos, bajo horno y recogidas rápidas](archive/item-activity-containers.md).
+- **Extensión futura:** autoridad por jugador (fase 9/6B) y prueba con dos jugadores.
 
 ## P5 — Cierre documental
 

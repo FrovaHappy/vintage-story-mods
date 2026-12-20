@@ -2,6 +2,11 @@
 
 ## Added
 
+- **Item Activity**: Hide on-screen notifications while keeping history enabled. Each confirmed transfer gets its own history row. Notifications group bursts and wait for a free slot before their display timer starts. Unknown possession totals are omitted.
+- **Rapid pickups**: In single-player and multiplayer, count nearby tracked items reported as out of range when a matching inventory gain remains after other transfers and no other player is nearby.
+- **Troughs and bloomeries**: Match feed accepted by vanilla troughs even when the stored stack has different attributes. Track cursor quantity changes during container deposits, including creative-mode clicks.
+- **Item Activity containers**: Record matching player and block inventory changes during direct interactions with troughs, bloomeries, crates and ground storage. Track multiple open inventories and exclude temporary Comerciantes slots and the bloomery result preview.
+
 - **Settings review (`Settings`)**: Track unsaved changes by section, discard edits, check server permissions and choose whether to inherit or promote single-player values.
 - **Settings (`Settings`)**: Hover over a name for help. A gold globe indicates a global match, gold ≈ marks a non-default value, and a dot marks unsaved changes. In single-player, click a section globe to link the entire group to global values on save.
 

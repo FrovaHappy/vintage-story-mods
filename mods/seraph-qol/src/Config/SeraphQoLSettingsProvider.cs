@@ -103,6 +103,9 @@ public sealed class SeraphQoLSettingsProvider : ISettingsProvider, ISettingHook
         Add<SeraphQoLClientConfig, bool>(registry, "client", "item-activity", "ItemActivityNotifierEnabled", SettingAuthority.Client, 1100,
             new BoolSettingPrimitive(), true, SettingConstraints.None, "config-item-activity-enabled", "config-item-activity-enabled-comment",
             v => v.ItemActivityNotifierEnabled, (v, val) => v.ItemActivityNotifierEnabled = val);
+        Add<SeraphQoLClientConfig, bool>(registry, "client", "item-activity", "ItemActivityOverlayEnabled", SettingAuthority.Client, 1150,
+            new BoolSettingPrimitive(), true, SettingConstraints.None, "config-item-activity-overlay", "config-item-activity-overlay-comment",
+            v => v.ItemActivityOverlayEnabled, (v, val) => v.ItemActivityOverlayEnabled = val);
         Add<SeraphQoLClientConfig, bool>(registry, "client", "item-activity", "ItemActivityTrackDrops", SettingAuthority.Client, 1200,
             new BoolSettingPrimitive(), true, SettingConstraints.None, "config-item-activity-track-drops", "config-item-activity-track-drops-comment",
             v => v.ItemActivityTrackDrops, (v, val) => v.ItemActivityTrackDrops = val);

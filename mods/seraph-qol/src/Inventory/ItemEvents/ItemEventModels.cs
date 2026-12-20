@@ -95,13 +95,13 @@ public sealed record ItemObservation(
     ItemObservationDirection Direction,
     ItemObservationOrigin Origin,
     string? CorrelationId,
-    string? TransactionId);
+    string? TransactionId,
+    int? PossessionAfter = null,
+    long ContainerScope = 0,
+    bool NearbyDespawn = false);
 
 /// <summary>
-/// Canonical ledger event. <see cref="Quantity"/> is always positive.
-/// <see cref="RecipeId"/> and <see cref="AudienceId"/> are reserved for the
-/// crafting (Phase 7) and server (Phase 6) stages: the Phase 0 reconciler
-/// leaves them null. Totals are never stored here; projections compute them.
+/// Confirmed transfer. The journal freezes the corresponding possession revision.
 /// </summary>
 public sealed record ItemEvent(
     Guid EventId,
@@ -125,7 +125,7 @@ public sealed record ItemHistoryEntry(
     string DisplayName,
     int Quantity,
     ItemEventKind Kind,
-    int TotalAfter,
+    int? TotalAfter,
     ItemEndpoint Source,
     ItemEndpoint Destination,
     string Sign);
@@ -136,6 +136,7 @@ public sealed record ItemNotification(
     ItemKey Item,
     string DisplayName,
     int Quantity,
-    int TotalAfter,
+    int? TotalAfter,
     ItemEventKind Kind,
-    string Sign);
+    string Sign,
+    bool IsSummary = false);

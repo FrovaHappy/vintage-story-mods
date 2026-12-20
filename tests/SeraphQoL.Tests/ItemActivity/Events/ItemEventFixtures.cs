@@ -4,7 +4,7 @@ namespace SeraphQoL.Tests;
 
 /// <summary>
 /// Synthetic observation fixtures for the ItemEvent pipeline (Phase 0).
-/// These mirror the scenarios from odd/tasks/item-event-history.md without
+/// These mirror the scenarios from odd/tasks/archive/item-event-history.md without
 /// requiring the game runtime.
 /// </summary>
 public static class ItemEventFixtures

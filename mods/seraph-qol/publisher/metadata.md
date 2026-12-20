@@ -57,9 +57,9 @@ The server saves favorites and locked slots per player. Legacy lock imports resu
 
 ## Item Activity Behavior and Diagnostics
 
-- The master switch disables or resumes Item Activity monitoring, history, and the HUD overlay together.
+- The master switch controls Item Activity monitoring and history. Turn off the HUD overlay separately to keep recording history without showing cards. Cards can group rapid transfers; history keeps each confirmed operation separately for the current session.
 - Container transfers are tracked automatically whenever Item Activity is enabled; there is no separate container toggle. Older saved `ItemActivityTrackContainers` values are normalized to enabled.
-- Persistent player storages, including modded hotbars, hunter bags and pouches, are tracked as possession. Transient system inventories such as the creative catalogue and the `ground` drop-staging inventory are ignored. Before a drop or pickup is written to history, it is corroborated against a matching world item entity appearing or being collected near the player (`~8` blocks, `~1 s`). Internal moves, sorting, quick-swaps and modded inventory reshuffles therefore produce no phantom entries, and resizing a modded inventory silently re-baselines. Container transfers are unaffected.
+- Item Activity tracks player inventory and cursor changes, including deposits into troughs and bloomeries. It ignores the creative catalogue and the `ground` staging inventory. Direct drops use the completed drop action. Ground pickups require a matching inventory gain. During rapid pickups, a tracked item reported as out of range can count within four blocks and 350 ms when no container is open. Nearby players can make pickup attribution uncertain, so some pickups may be omitted.
 - Ruined, collapsed and other retrieve-only containers are not sorted by default. Server admins can opt in with the `AllowSortingRuinedContainers` policy setting (off by default).
 - The HUD defaults to 10 visible cards and supports all four screen corners plus X/Y offsets through the settings dialog.
 - `EnableDebugLogging` (client) and `EnableServerDebugLogging` (server) send diagnostics to their respective debug logs without posting to chat. Developers can enable diagnostics at startup with `VSMODS_DEV_MODE=1` or `SERAPHQOL_DEV_MODE=1`.

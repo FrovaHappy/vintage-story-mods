@@ -1,6 +1,6 @@
 # Task: Item Pickup & Drop Activity Notifier with History Log — Iteración 2
 
-- **Estado:** `superseded` por `odd/tasks/item-event-history.md` (se conserva como referencia de la iteración 2, decisiones Q1-Q15 y QA visual)
+- **Estado:** `superseded` por [Item Activity V2](archive/item-event-history.md) (se conserva como referencia de la iteración 2, decisiones Q1-Q15 y QA visual)
 - **Tamaño:** Sustancial / Multi-módulo
 - **Referencia visual:** captura adjunta en la conversación
   - Fila 1: `+3 (26) Bushmeat` con icono a la derecha.

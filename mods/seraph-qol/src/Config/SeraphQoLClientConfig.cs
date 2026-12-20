@@ -180,6 +180,7 @@ public sealed class SeraphQoLClientConfig
 
     // Fase 5: Item Activity & Pickup/Drop History
     public bool ItemActivityNotifierEnabled { get; set; } = true;
+    public bool ItemActivityOverlayEnabled { get; set; } = true;
     public bool ItemActivityTrackDrops { get; set; } = true;
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public bool ItemActivityTrackContainers { get; set; } = true;

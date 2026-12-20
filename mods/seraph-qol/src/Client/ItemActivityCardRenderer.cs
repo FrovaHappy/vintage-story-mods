@@ -88,6 +88,9 @@ public sealed class ItemActivityCardRenderer : IDisposable
         double maxRowWidth,
         string? leadingText = null)
     {
+        if (notification.IsSummary)
+            return MeasureCardCore(notification.DisplayName, "+", notification.Quantity, null, false,
+                maxRowWidth, leadingText, null, "activity-summary");
         ItemIdentity identity = ItemIdentityResolver.ToItemIdentity(notification.Item);
         string iconKey = BuildIconKey(identity);
         bool positive = notification.Sign == "+";
@@ -107,7 +110,7 @@ public sealed class ItemActivityCardRenderer : IDisposable
         string displayName,
         string sign,
         int quantity,
-        int totalAfter,
+        int? totalAfter,
         bool showTotal,
         double maxRowWidth,
         string? leadingText,
@@ -116,7 +119,7 @@ public sealed class ItemActivityCardRenderer : IDisposable
     {
         bool positive = sign == "+";
         string quantityText = sign.Length > 0 ? sign + quantity : quantity.ToString();
-        string? totalText = showTotal && totalAfter > 0
+        string? totalText = showTotal && totalAfter.HasValue
             ? $"({totalAfter})"
             : null;
 

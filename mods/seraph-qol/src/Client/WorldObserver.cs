@@ -9,16 +9,15 @@ using Vintagestory.API.Common.Entities;
 namespace SeraphQoL.Client;
 
 /// <summary>
-/// Client-side tracker of item entities near the player. It reports ground items
-/// collected by the local player as the world-side leg of a pickup observation for
-/// the canonical item-event pipeline.
+/// World evidence only. A nearby despawn alone never confirms a local pickup.
 /// </summary>
-public sealed class WorldItemLedger : IDisposable
+public sealed class WorldObserver : IDisposable
 {
     private const long PendingResolutionTimeoutMs = 2000;
 
     private readonly ICoreClientAPI _capi;
-    private readonly double _radius;
+    private double _radius;
+    internal void SetRadius(double radius) => _radius = radius;
     private readonly Dictionary<long, TrackedWorldItem> _liveItems = new();
     private readonly Dictionary<long, PendingWorldItem> _pendingItems = new();
     private readonly List<long> _stalePending = new();
@@ -27,13 +26,22 @@ public sealed class WorldItemLedger : IDisposable
     private bool _disposed;
 
     /// <summary>
-    /// Raised when a ground item entity was collected by the local player (or very close to them).
+    /// Despawn evidence only. The last argument marks a weaker proximity candidate.
     /// </summary>
-    public event Action<ItemKey, int>? ItemPickedUp;
+    public event Action<long, ItemKey, int, bool>? ItemPickedUp;
+
+    internal static bool IsNearbyCandidate(bool tracked, EnumDespawnReason reason) =>
+        tracked && reason == EnumDespawnReason.OutOfRange;
+
+    internal static bool CompetingPlayer(double distanceSquared, double radius, bool nearby)
+    {
+        double exclusion = nearby ? Math.Max(4, radius) : radius;
+        return distanceSquared <= exclusion * exclusion;
+    }
 
     private readonly ModDebug _diagnostics;
 
-    public WorldItemLedger(ICoreClientAPI capi, SeraphQoLClientConfig config, ModDebug diagnostics)
+    public WorldObserver(ICoreClientAPI capi, SeraphQoLClientConfig config, ModDebug diagnostics)
     {
         _diagnostics = diagnostics;
         _capi = capi;
@@ -160,15 +168,8 @@ public sealed class WorldItemLedger : IDisposable
                 $"world-despawn id={entity.EntityId} reason={reasonData.Reason} tracked={(tracked != null ? "yes" : "no")}");
         }
 
-        // The client can see a pickup as PickedUp, Removed or even Death (when the server
-        // clears the stack and the entity reaps itself). Only view/load reasons are excluded;
-        // the positive inventory delta is what ultimately confirms a pickup.
-        if (reasonData.Reason is EnumDespawnReason.OutOfRange
-            or EnumDespawnReason.Unload
-            or EnumDespawnReason.Disconnect)
-        {
-            return;
-        }
+        bool nearby = IsNearbyCandidate(tracked != null, reasonData.Reason);
+        if (!nearby && reasonData.Reason != EnumDespawnReason.PickedUp) return;
 
         ItemKey key = tracked?.Item
             ?? ItemIdentityResolver.ToItemKey(item.Itemstack);
@@ -183,26 +184,27 @@ public sealed class WorldItemLedger : IDisposable
         var pos = entity.Pos?.XYZ;
         if (pos == null) return;
 
-        int quantity = tracked?.Quantity
-            ?? item.Itemstack?.StackSize
-            ?? pending?.Item.Itemstack?.StackSize
-            ?? 1;
-        if (quantity <= 0) quantity = 1;
+        int quantity = item.Itemstack is { StackSize: > 0 } stack ? stack.StackSize : tracked?.Quantity ?? 0;
+        if (quantity <= 0) return;
 
+        if (!IsNearLocalPlayer(pos, nearby ? Math.Min(4, _radius) : _radius)) return;
+        foreach (var other in _capi.World.AllOnlinePlayers)
+        {
+            if (other.PlayerUID == _capi.World.Player.PlayerUID || other.Entity?.Pos?.XYZ is not { } p) continue;
+            double dx = pos.X - p.X, dy = pos.Y - p.Y, dz = pos.Z - p.Z;
+            if (CompetingPlayer(dx * dx + dy * dy + dz * dz, _radius, nearby)) return;
+        }
         if (_diagnostics.Enabled)
         {
             _diagnostics.Log(
                 "ItemActivity/World",
-                $"world-picked id={entity.EntityId} reason={reasonData.Reason} item={key.Code} qty={quantity} pos={pos.X:0.#},{pos.Y:0.#},{pos.Z:0.#} tick={_capi.World.ElapsedMilliseconds}");
+                $"world-{(nearby ? "candidate" : "picked")} id={entity.EntityId} reason={reasonData.Reason} item={key.Code} qty={quantity} pos={pos.X:0.#},{pos.Y:0.#},{pos.Z:0.#} tick={_capi.World.ElapsedMilliseconds}");
         }
 
-        if (reasonData.Reason == EnumDespawnReason.PickedUp && IsNearLocalPlayer(pos))
-        {
-            ItemPickedUp?.Invoke(key, quantity);
-        }
+        ItemPickedUp?.Invoke(entity.EntityId, key, quantity, nearby);
     }
 
-    private bool IsNearLocalPlayer(Vintagestory.API.MathTools.Vec3d pos)
+    private bool IsNearLocalPlayer(Vintagestory.API.MathTools.Vec3d pos, double radius)
     {
         var playerPos = _capi.World.Player?.Entity?.Pos?.XYZ;
         if (playerPos == null) return false;
@@ -210,7 +212,7 @@ public sealed class WorldItemLedger : IDisposable
         double dx = pos.X - playerPos.X;
         double dy = pos.Y - playerPos.Y;
         double dz = pos.Z - playerPos.Z;
-        return dx * dx + dy * dy + dz * dz <= _radius * _radius;
+        return dx * dx + dy * dy + dz * dz <= radius * radius;
     }
 
     private void QueueOrTrack(EntityItem item, bool recordSpawn)
@@ -224,6 +226,7 @@ public sealed class WorldItemLedger : IDisposable
             return;
         }
 
+        if (_pendingItems.Count >= ActivityResolver.PendingLimit) return;
         _pendingItems[entityId] = new PendingWorldItem
         {
             Item = item,

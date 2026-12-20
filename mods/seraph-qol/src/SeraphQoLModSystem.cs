@@ -91,10 +91,10 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
     private InventoryButtonsComposer? _buttonsComposer;
     private GuiDialogRadialToolMode? _radialToolModeDialog;
     private HandbookRecipeService? _handbookRecipeService;
-    private ItemEventLedger? _itemEventLedger;
-    private PossessionTracker? _possessionTracker;
-    private ItemTrackingSystem? _itemTracking;
+    private ActivityResolver? _itemTracking;
+    private readonly NotificationService _activityNotifications = new();
     private ItemTrackingMonitor? _itemTrackingMonitor;
+    ItemTrackingMonitor? IClientPatchHooks.ActivityMonitor => _itemTrackingMonitor;
     private ItemActivityOverlayRenderer? _itemActivityOverlay;
     private GuiDialogItemActivityHistory? _itemActivityHistoryDialog;
     private long _clientTickListenerId;
@@ -123,7 +123,7 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
     public FavoritesManager Favorites { get; } = new();
     public LockedSlotsService LockedSlots { get; } = new();
     public HandbookRecipeService? HandbookService => _handbookRecipeService;
-    public ItemTrackingSystem? ItemTracking => _itemTracking;
+    public ActivityResolver? ItemTracking => _itemTracking;
     public bool BeehiveAlertSuppressedByMod => _beehiveAlertBlockedByThirdParty;
 
     public override void Start(ICoreAPI api)
@@ -275,17 +275,16 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
         _animalSexRenderer = new AnimalSexIndicatorRenderer(api, this);
         api.Event.RegisterRenderer(_animalSexRenderer, EnumRenderStage.Opaque, "seraphqol-animal-sex");
 
-        _itemEventLedger = new ItemEventLedger(ClientConfig.ItemActivityHistoryCapacity);
-        _possessionTracker = new PossessionTracker();
-        _itemTracking = new ItemTrackingSystem(_itemEventLedger, _possessionTracker);
+        var journal = new ItemActivityJournal(ClientConfig.ItemActivityHistoryCapacity);
+        _itemTracking = new ActivityResolver(journal);
         _itemTrackingMonitor = new ItemTrackingMonitor(api, ClientConfig, _itemTracking, Diagnostics);
-        _itemTracking.NotificationNameResolver = _itemTrackingMonitor.ResolveDisplayName;
-        _itemActivityOverlay = new ItemActivityOverlayRenderer(api, ClientConfig, _itemTracking, ClientTheme);
+        journal.ActivityCommitted += OnActivityCommitted;
+        journal.Cleared += _activityNotifications.Clear;
+        _itemActivityOverlay = new ItemActivityOverlayRenderer(api, ClientConfig, _activityNotifications, ClientTheme);
         api.Event.RegisterRenderer(_itemActivityOverlay, EnumRenderStage.Ortho, "seraphqol-item-activity-overlay");
-        var historyProjection = new ItemHistoryProjection(
-            _itemEventLedger, _possessionTracker, _itemTrackingMonitor.ResolveDisplayName);
+        var historyProjection = new HistoryService(journal, _itemTrackingMonitor.ResolveDisplayName);
         _itemActivityHistoryDialog = new GuiDialogItemActivityHistory(
-            api, ClientConfig, _itemTracking, historyProjection, () => _itemTrackingMonitor!.CurrentTotals(), Diagnostics, ClientTheme);
+            api, ClientConfig, _itemTracking, historyProjection, Diagnostics, ClientTheme);
 
         _beehiveAlertRenderer = new BeehiveAlertRenderer(api, this);
         api.Event.RegisterRenderer(_beehiveAlertRenderer, EnumRenderStage.Ortho, "seraphqol-beehive-alert");
@@ -338,7 +337,6 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
             _projectileTrackerClient?.ClearAll();
             _itemTrackingMonitor?.Reset();
             _itemActivityOverlay?.Reset();
-            _itemTracking?.ClearHistory();
             _itemActivityHistoryDialog?.Reset();
             _itemActivityHistoryDialog?.TryClose();
             _beehiveAlertRenderer?.Reset();
@@ -353,6 +351,7 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
         {
             _hotbarRefillMonitor?.Tick();
             _itemTrackingMonitor?.Tick();
+            _itemActivityHistoryDialog?.RefreshPending();
             OnClientConfigDebounceTick();
             if (++_clientTickCounter >= 20)
             {
@@ -966,8 +965,9 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
     {
         if (packet.Items != null)
         {
-            foreach (AutoLootedItemPacket item in packet.Items)
+            for (int i = 0; i < packet.Items.Count; i++)
             {
+                var item = packet.Items[i];
                 if (item.Quantity <= 0 || item.ItemId <= 0) continue;
 
                 _itemTrackingMonitor?.RecordModPickup(
@@ -976,7 +976,7 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
                         item.ItemClass ?? string.Empty,
                         item.Code ?? string.Empty,
                         item.AttributesBase64 ?? string.Empty),
-                    item.Quantity);
+                    item.Quantity, string.IsNullOrEmpty(packet.OperationId) ? null : $"loot:{packet.OperationId}:{i}");
             }
         }
 
@@ -1071,6 +1071,7 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
             long entityId = behavior.entity?.EntityId ?? 0;
             var packet = new AutoLootCompletedPacket
             {
+                OperationId = Guid.NewGuid().ToString("N"),
                 EntityId = entityId,
                 HasLeftovers = !empty,
                 Items = attempt.Looted.Select(stack => new AutoLootedItemPacket
@@ -1210,11 +1211,25 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
         });
     }
 
+    private void OnActivityCommitted(Inventory.ItemEvents.JournalEntry entry)
+    {
+        if (Diagnostics.Enabled)
+        {
+            var activity = entry.Activity;
+            Diagnostics.Log("ItemActivity", $"commit seq={entry.Sequence} kind={activity.Kind} item={activity.Item.Code} qty={activity.Quantity} total={entry.PossessionAfter} source={activity.CorrelationId}");
+        }
+        if (_capi?.World == null || _itemTrackingMonitor == null || !ClientConfig.ItemActivityOverlayEnabled
+            || (!ClientConfig.ItemActivityTrackDrops && entry.Activity.Kind == ItemEventKind.Drop)) return;
+        _activityNotifications.Accept(entry, _capi.World.ElapsedMilliseconds,
+            ClientConfig.ItemActivityMaxVisibleEntries, ClientConfig.ItemActivityDisplayDurationMs,
+            _itemTrackingMonitor.ResolveDisplayName, SeraphQoLLang.Get("itemactivity-summary"));
+    }
+
     private void ApplyItemActivityMasterSwitch(bool enabled)
     {
         if (enabled)
         {
-            _itemTracking?.ClearHistory(_itemTrackingMonitor?.CurrentTotals());
+            _itemTracking?.ClearHistory();
             _itemActivityOverlay?.Reset();
             _itemActivityHistoryDialog?.Reset();
             if (_capi?.World?.Player != null)
@@ -1226,7 +1241,6 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
         else
         {
             _itemTrackingMonitor?.Reset();
-            _itemTracking?.ClearHistory();
             _itemActivityOverlay?.Reset();
             _itemActivityHistoryDialog?.Reset();
             _itemActivityHistoryDialog?.TryClose();
@@ -1286,7 +1300,9 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
             SettingConfigMapper.Write(new JObject(), schema, ServerConfig, SettingAuthority.Server),
             SettingConfigMapper.Write(new JObject(), schema, server, SettingAuthority.Server));
 
+        var previous = ClientConfig;
         ClientConfig = client;
+        ApplyActivitySettings(previous, client);
         ServerConfig = server;
 
         if (_capi != null) MarkClientConfigUiDirty();
@@ -1296,6 +1312,20 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
             if (_sapi != null) OnServerPolicyChanged(policy);
             else _sharedState.Publish(policy);
         }
+    }
+
+    private void ApplyActivitySettings(SeraphQoLClientConfig previous, SeraphQoLClientConfig next)
+    {
+        if (_itemTrackingMonitor == null) return;
+        _itemTrackingMonitor.ApplySettings(next);
+        _itemActivityOverlay?.ApplySettings(next);
+        _itemActivityHistoryDialog?.ApplySettings(next);
+        if (previous.ItemActivityOverlayEnabled != next.ItemActivityOverlayEnabled)
+            _activityNotifications.Clear();
+        if (previous.ItemActivityHistoryCapacity != next.ItemActivityHistoryCapacity)
+            _itemTracking?.Journal.Resize(next.ItemActivityHistoryCapacity);
+        if (previous.ItemActivityNotifierEnabled != next.ItemActivityNotifierEnabled)
+            ApplyItemActivityMasterSwitch(next.ItemActivityNotifierEnabled);
     }
 
     private void OnSettingsCommitted(SettingCommittedEventArgs args)
@@ -1327,10 +1357,7 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
             {
                 _alloyDepositService?.ClearScanCache();
             }
-            if (oldClient.ItemActivityNotifierEnabled != nextClient.ItemActivityNotifierEnabled)
-            {
-                ApplyItemActivityMasterSwitch(nextClient.ItemActivityNotifierEnabled);
-            }
+            ApplyActivitySettings(oldClient, nextClient);
             if (clientChanged) MarkClientConfigUiDirty();
         }
 
@@ -1408,13 +1435,18 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
         _lootProfileService?.Revert();
         _buttonsComposer?.Dispose();
         _handbookRecipeService?.Dispose();
-        _itemTrackingMonitor?.Dispose();
+        if (_itemTracking != null)
+        {
+            _itemTracking.Journal.ActivityCommitted -= OnActivityCommitted;
+            _itemTracking.Journal.Cleared -= _activityNotifications.Clear;
+        }
         if (_itemActivityOverlay != null)
         {
             _capi?.Event?.UnregisterRenderer(_itemActivityOverlay, EnumRenderStage.Ortho);
             _itemActivityOverlay.Dispose();
         }
         _itemActivityHistoryDialog?.Dispose();
+        _itemTrackingMonitor?.Dispose();
         base.Dispose();
     }
 }
