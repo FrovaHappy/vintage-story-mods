@@ -28,6 +28,12 @@ Visit a trader, put up to five stacks in the sale area and choose up to five pur
 
 ## Configuration and compatibility
 
+- Hover over a setting to see its source and any pending value.
+- Failed server updates trigger recovery. If recovery fails, further writes are blocked for that workspace.
+- The integrated server applies single-player world settings. Multiplayer admins can change economy rules live through the shared settings channel. Confirmed changes refresh active trading sessions. Review conflicts before saving again.
+- To trace a save, match the `[SeraphSettingLib:Sync]` request ID and revision in the client and server debug logs.
+- The base value table includes flint chisels, Crimson King maple seeds and numbered pig tusks. Trader eligibility rules still apply.
+
 Open `Ctrl+Alt+O` for the built-in settings dialog. Multiplayer administrators set world rules. Client options are stored separately from server defaults. Use `ModConfig/tradersoverhaul.json` and `ModConfig/tradersoverhaul-server.json` for direct edits. Optional base-value inventory hints and server diagnostics are off by default. Diagnostics go to the game log.
 
 Hover over a name for saved values and permissions. A gold dot marks unsaved changes. Reset (≈) turns gold for non-default values. In single-player, globes turn gold when values match global settings. Click a section globe to inherit global values for the entire group, then Save or Discard. Individual globes also allow confirmed global changes.

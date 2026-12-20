@@ -208,7 +208,8 @@ public sealed class SettingProviderBridge
             IsServer = obj.Value<bool?>("isServer") ?? true,
             IsAdmin = obj.Value<bool?>("isAdmin") ?? false,
             IsGlobalPromotion = obj.Value<bool?>("isGlobalPromotion") ?? false,
-            ChangedKey = obj.Value<string?>("changedKey")
+            ChangedKey = obj.Value<string?>("changedKey"),
+            ChangedKeys = obj["changedKeys"]?.ToObject<string[]>() ?? []
         };
     }
 
@@ -233,7 +234,8 @@ public sealed class SettingProviderBridge
             ["isServer"] = context.IsServer,
             ["isAdmin"] = context.IsAdmin,
             ["isGlobalPromotion"] = context.IsGlobalPromotion,
-            ["changedKey"] = context.ChangedKey
+            ["changedKey"] = context.ChangedKey,
+            ["changedKeys"] = new JArray(context.ChangedKeys)
         }, Formatting.None);
     }
 }

@@ -8,6 +8,19 @@ public sealed class MaterialCoverageTests
 
     public MaterialCoverageTests() => _registry.ApplyExplicitConfig(TestRepoPaths.LoadItemValuesFile());
 
+    [Fact]
+    public void StartupMaterialsMatchTheirFamilies()
+    {
+        Assert.Equal(Price("treeseed-maple"), Price("treeseed-crimsonkingmaple"));
+        Assert.Equal(Price("knife-generic-flint"), Price("chisel-flint"));
+        foreach (string variant in new[] { "eurasian-adult", "eurasian-elder", "redriver-adult", "warthog-adult" })
+        {
+            int count = variant == "warthog-adult" ? 4 : 5;
+            for (int i = 1; i <= count; i++)
+                Assert.Equal(Price($"tusk-pig-{variant}"), Price($"tusk-pig-{variant}-{i:00}"));
+        }
+    }
+
     private double Price(string path)
     {
         var result = _registry.Resolve($"game:{path}");

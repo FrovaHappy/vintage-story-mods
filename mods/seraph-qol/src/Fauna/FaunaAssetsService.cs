@@ -1,3 +1,4 @@
+using Modules.Setting;
 using Newtonsoft.Json.Linq;
 using SeraphQoL.Policy;
 using Vintagestory.API.Common;
@@ -13,6 +14,16 @@ namespace SeraphQoL.Fauna;
 /// </summary>
 public sealed class FaunaAssetsService : IPolicyModule
 {
+    internal SettingsApplication PrepareChange(ICoreServerAPI api, SharedPolicy before, SharedPolicy after)
+    {
+        void Update(SharedPolicy policy)
+        {
+            Apply(api, policy, PolicyOwnership.Server);
+            AdjustLoadedEntities(api, policy.Fauna);
+        }
+        return new(() => Update(after), () => Update(before));
+    }
+
     private readonly FaunaClassifier _classifier = new();
     private readonly FaunaBalanceCalculator _calculator = new();
     private readonly Dictionary<string, double> _baseMaxHealthByEntityCode = new(StringComparer.OrdinalIgnoreCase);

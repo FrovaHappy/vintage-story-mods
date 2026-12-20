@@ -19,9 +19,17 @@ public sealed class SharedStateRegistry : ISharedStateReader
             return false;
         }
 
+        var previous = Policy;
+        bool hadSnapshot = _hasSnapshot;
         _hasSnapshot = true;
         Policy = policy;
-        PolicyChanged?.Invoke(policy);
+        try { PolicyChanged?.Invoke(policy); }
+        catch
+        {
+            Policy = previous;
+            _hasSnapshot = hadSnapshot;
+            throw;
+        }
         return true;
     }
 

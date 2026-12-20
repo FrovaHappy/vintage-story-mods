@@ -29,6 +29,8 @@ to-migration.md (inventario histórico)
 
 ### Settings
 
+**P0 · [Sincronización en caliente en SP y MP](archive/settings-live-sync.md)** · `completed` · 2026-12-20. SeraphQoL y TradersOverhaul integrados. Nueve guardados de SeraphQoL confirmados en MP. [Incidencias y optimizaciones](../../track-isuess.md).
+
 El [tablero de Settings](../../roadmap.md#settings) reúne los ODD pendientes. Cada entrega sigue el siguiente criterio de cierre:
 
 - [ ] Aplicar Red → Green → Refactor en `tests/Setting.Tests/` y las pruebas del mod afectado. Para cambios de metadatos, cubrir el puente entre proveedores y compatibilidad con versiones anteriores.
@@ -39,7 +41,7 @@ El [tablero de Settings](../../roadmap.md#settings) reúne los ODD pendientes. C
 
 | Prioridad | Tarea | ODD | Estado | Depende de |
 |---|---|---|---|---|
-| **P0** | AutoLoot deja inaccesible el cuerpo | [`autoloot-inaccessible-corpse.md`](./autoloot-inaccessible-corpse.md) | `open` | Reproducción SP |
+| **P0** | AutoLoot deja inaccesible el cuerpo | [`autoloot-inaccessible-corpse.md`](./autoloot-inaccessible-corpse.md) | `in-progress`, corrección implementada | Verificación SP/MP |
 | **P1** | Política compartida y autoridad cliente/servidor | [`shared-policy-authority.md`](./shared-policy-authority.md) | `completed`, 0 abiertos; MP dedicado verificado 2026-12-10 | — |
 | **P1** | Estado por jugador (favoritos y bloqueos) | [`player-state-authority.md`](./archive/player-state-authority.md) | `completed` | Política compartida |
 | **P2** | Item Activity V2: historial y notificaciones | [`item-event-history.md`](./archive/item-event-history.md) | `completed`, 2026-12-20 | Entrega local SP/MP |

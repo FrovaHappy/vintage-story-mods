@@ -12,9 +12,9 @@ public enum SettingsEnvironment
 public static class SettingsVersion
 {
     public static readonly Version ApiVersion = new(1, 0, 0);
-    public static readonly Version ImplementationVersion = new(1, 1, 0);
+    public static readonly Version ImplementationVersion = new(1, 2, 1);
     public const string ApiVersionString = "1.0.0";
-    public const string ImplementationVersionString = "1.1.0";
+    public const string ImplementationVersionString = "1.2.1";
 
     public static bool IsCompatible(string requiredApiRange, Version? apiVersion = null)
     {
@@ -171,7 +171,7 @@ public sealed class SettingManager
     }
 }
 
-public sealed class SettingsWorkspace
+public sealed partial class SettingsWorkspace
 {
     private const string SchemaVersionKey = "__schemaVersion";
     private readonly SettingManager _manager;
@@ -220,9 +220,9 @@ public sealed class SettingsWorkspace
         }
     }
 
-    internal static SettingsWorkspace OpenSingleplayer(SettingManager manager, ProviderRuntime runtime, string worldId, bool isAdmin)
+    internal static SettingsWorkspace OpenSingleplayer(SettingManager manager, ProviderRuntime runtime, string worldId, bool isAdmin, bool replica = false)
     {
-        var ws = new SettingsWorkspace(manager, runtime, SettingsEnvironment.Singleplayer, worldId, isAdmin);
+        var ws = new SettingsWorkspace(manager, runtime, SettingsEnvironment.Singleplayer, worldId, isAdmin) { Replica = replica };
         ws.LoadSingleplayer();
         return ws;
     }
@@ -243,6 +243,7 @@ public sealed class SettingsWorkspace
 
     private void LoadSingleplayer()
     {
+        JObject? worldRaw = Replica ? null : Recover(_manager.Storage.LoadWorldOverride(WorldId, ModId));
         JObject? clientRaw = _manager.Storage.LoadGlobal(ModId, SettingAuthority.Client);
         JObject? serverRaw = _manager.Storage.LoadGlobal(ModId, SettingAuthority.Server);
         bool clientChanged = false, serverChanged = false;
@@ -268,15 +269,15 @@ public sealed class SettingsWorkspace
 
         LayerDocument clientDoc = ParseLayer(clientRaw, SettingAuthority.Client, ref clientChanged);
         LayerDocument serverDoc = ParseLayer(serverRaw, SettingAuthority.Server, ref serverChanged);
-        if (clientChanged && clientRaw != null) SaveGlobalFile(SettingAuthority.Client, clientDoc);
-        if (serverChanged && serverRaw != null) SaveGlobalFile(SettingAuthority.Server, serverDoc);
+        if (!Replica && clientChanged && clientRaw != null) SaveGlobalFile(SettingAuthority.Client, clientDoc);
+        if (!Replica && serverChanged && serverRaw != null) SaveGlobalFile(SettingAuthority.Server, serverDoc);
 
         _globalClient.Clear(); CopyInto(_globalClient, clientDoc.Values);
         _globalServer.Clear(); CopyInto(_globalServer, serverDoc.Values);
         _globalClientExtras = (JObject)clientDoc.Extras.DeepClone();
         _globalServerExtras = (JObject)serverDoc.Extras.DeepClone();
 
-        JObject? worldRaw = _manager.Storage.LoadWorldOverride(WorldId, ModId);
+        _serverVersion = worldRaw?.Value<long?>("__revision") ?? 0;
         bool worldChanged = false;
         LayerDocument worldDoc = ParseLayer(worldRaw, null, ref worldChanged);
         _worldOverrides.Clear(); CopyInto(_worldOverrides, worldDoc.Values);
@@ -289,12 +290,12 @@ public sealed class SettingsWorkspace
 
     private void LoadMultiplayerServer()
     {
-        JObject? raw = _manager.Storage.LoadServerConfig(ModId, WorldId);
+        JObject? raw = Recover(_manager.Storage.LoadServerConfig(ModId, WorldId));
         bool changed = false;
         LayerDocument doc = ParseLayer(raw, SettingAuthority.Server, ref changed);
         _serverValues.Clear(); CopyInto(_serverValues, doc.Values);
         _serverExtras = (JObject)doc.Extras.DeepClone();
-        _serverVersion = _manager.Storage.LoadServerVersion(ModId, WorldId);
+        _serverVersion = raw?.Value<long?>("__revision") ?? _manager.Storage.LoadServerVersion(ModId, WorldId);
 
         _values.Clear();
         CopyInto(_values, _defaults);
@@ -311,7 +312,7 @@ public sealed class SettingsWorkspace
         _isolatedClient.Clear(); CopyInto(_isolatedClient, doc.Values);
         _isolatedClientExtras = (JObject)doc.Extras.DeepClone();
 
-        _serverVersion = _manager.Storage.LoadServerVersion(ModId, WorldId);
+        _serverVersion = 0;
         _values.Clear();
         CopyInto(_values, _defaults);
         ApplyLayer(_values, _isolatedClient);
@@ -463,7 +464,7 @@ public sealed class SettingsWorkspace
         }
 
         if (tree.Count == 0) return;
-        var context = new SettingHookContext { ModId = ModId, IsMultiplayer = IsMultiplayer, IsAdmin = IsAdmin, WorldId = WorldId, IsServer = Environment != SettingsEnvironment.MultiplayerClient };
+        var context = new SettingHookContext { ModId = ModId, IsMultiplayer = IsMultiplayer, IsAdmin = IsAdmin, WorldId = WorldId, IsServer = !Replica && Environment != SettingsEnvironment.MultiplayerClient };
         foreach (ISettingHook hook in _runtime.Registry.Hooks)
         {
             tree = hook.Normalize(tree, changedKey, authority, context);
@@ -499,7 +500,7 @@ public sealed class SettingsWorkspace
 
     private JObject BuildSparseJson(Dictionary<string, JToken> overrides)
     {
-        var result = new JObject();
+        var result = (JObject)_worldExtras.DeepClone();
         foreach (KeyValuePair<string, JToken> pair in overrides.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
         {
             if (_runtime.Descriptors.TryGetValue(pair.Key, out SettingDescriptor? descriptor))
@@ -527,6 +528,7 @@ public sealed class SettingsWorkspace
 
     public bool IsSettingReadOnly(SettingDescriptor descriptor)
     {
+        if (Replica && (!IsMultiplayer || descriptor.Authority == SettingAuthority.Server) && (!_receivedSnapshot || !IsAdmin)) return true;
         if (Environment == SettingsEnvironment.Singleplayer)
         {
             return !descriptor.IsVisible || !descriptor.SupportsWorldOverride;
@@ -599,13 +601,23 @@ public sealed class SettingsWorkspace
 
     public JObject ExportServerSnapshotJson()
     {
-        return BuildFullJson(SettingAuthority.Server, _serverValues, _serverExtras, _serverVersion);
+        var snapshot = BuildFullJson(SettingAuthority.Server, _values, new JObject());
+        if (!IsMultiplayer)
+        {
+            snapshot["__globalClient"] = JObject.FromObject(_globalClient);
+            snapshot["__globalServer"] = JObject.FromObject(_globalServer);
+            snapshot["__world"] = JObject.FromObject(_worldOverrides);
+        }
+        return snapshot;
     }
 
     public SettingCommitResult SaveDraft(SettingsDraft draft)
     {
         try
         {
+            if (Blocked || _saving || draft.BaseRevision != _serverVersion && Environment != SettingsEnvironment.MultiplayerClient)
+                return new() { Error = "conflict" };
+            if (Replica && !IsMultiplayer) return Proposal(draft);
             return Environment switch
             {
                 SettingsEnvironment.Singleplayer => SaveSingleplayer(draft),
@@ -613,7 +625,7 @@ public sealed class SettingsWorkspace
                 _ => SaveMultiplayerClient(draft)
             };
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
             SettingLog.Write("Settings", $"Could not save {ModId}: {ex.Message}");
             return new SettingCommitResult { Error = ex.Message };
@@ -629,7 +641,9 @@ public sealed class SettingsWorkspace
     {
         NormalizeValues(draft.Values, null);
         List<string> changed = ChangedIds(draft);
-
+        bool policy = changed.Any(id => _runtime.Descriptors[id].Authority == SettingAuthority.Server);
+        bool local = changed.Any(id => _runtime.Descriptors[id].Authority == SettingAuthority.Client);
+        if (!local && !policy) return new() { Success = true, Version = _serverVersion };
         Dictionary<string, JToken> global = ResolveGlobalEffective();
         var newOverrides = new Dictionary<string, JToken>(StringComparer.OrdinalIgnoreCase);
         foreach (SettingDescriptor descriptor in _runtime.Registry.Descriptors)
@@ -649,7 +663,7 @@ public sealed class SettingsWorkspace
 
         JObject sparse = BuildSparseJson(newOverrides);
         sparse[SchemaVersionKey] = _runtime.Provider.SchemaVersion;
-        _manager.Storage.SaveWorldOverride(WorldId, ModId, sparse);
+        Persist(draft, sparse, policy);
 
         _worldOverrides.Clear(); CopyInto(_worldOverrides, newOverrides);
         draft.Inherited.Clear();
@@ -659,10 +673,14 @@ public sealed class SettingsWorkspace
         CopyInto(draft.Values, _values);
         CopyInto(draft.Baseline, _values);
 
-        var ctx = new SettingCommitContext { ModId = ModId, IsMultiplayer = false, IsServer = true, IsAdmin = IsAdmin, ChangedKey = changed.Count == 1 ? changed[0] : null };
-        InvokeCommitted(draft.Values, SettingAuthority.Client, ctx);
-        InvokeCommitted(draft.Values, SettingAuthority.Server, ctx);
-        return new SettingCommitResult { Success = true, Version = 0, ChangedKeys = changed };
+        foreach (var group in changed.GroupBy(id => _runtime.Descriptors[id].Authority))
+        {
+            var keys = group.ToArray();
+            InvokeCommitted(_values, group.Key, new SettingCommitContext { ModId = ModId,
+                IsMultiplayer = false, IsServer = true, IsAdmin = IsAdmin, ChangedKeys = keys,
+                ChangedKey = keys.Length == 1 ? keys[0] : null });
+        }
+        return new SettingCommitResult { Success = true, Version = _serverVersion, ChangedKeys = changed };
     }
 
     private SettingCommitResult SaveMultiplayerServer(SettingsDraft draft)
@@ -676,10 +694,9 @@ public sealed class SettingsWorkspace
         {
             if (draft.Values.TryGetValue(descriptor.EffectiveId, out JToken? token)) serverValues[descriptor.EffectiveId] = token.DeepClone();
         }
-        _serverVersion++;
-        JObject snapshot = BuildFullJson(SettingAuthority.Server, serverValues, _serverExtras, _serverVersion);
-        _manager.Storage.SaveServerConfig(ModId, WorldId, snapshot);
-        _manager.Storage.SaveServerVersion(ModId, WorldId, _serverVersion);
+        if (changed.Count == 0) return new() { Success = true, Version = _serverVersion };
+        JObject snapshot = BuildFullJson(SettingAuthority.Server, serverValues, _serverExtras);
+        Persist(draft, snapshot, true);
 
         _serverValues.Clear(); CopyInto(_serverValues, serverValues);
         _values.Clear(); CopyInto(_values, _defaults); ApplyLayer(_values, _serverValues);
@@ -691,6 +708,7 @@ public sealed class SettingsWorkspace
         InvokeCommitted(_values, SettingAuthority.Server, new SettingCommitContext
         {
             ModId = ModId, IsMultiplayer = true, IsServer = true, IsAdmin = IsAdmin,
+            ChangedKeys = changed.AsReadOnly(),
             ChangedKey = changed.Count == 1 ? changed[0] : null
         });
         return new SettingCommitResult { Success = true, Version = _serverVersion, ServerSnapshotJson = snapshot, ChangedKeys = changed };
@@ -707,33 +725,37 @@ public sealed class SettingsWorkspace
             if (draft.Values.TryGetValue(descriptor.EffectiveId, out JToken? token)) clientValues[descriptor.EffectiveId] = token.DeepClone();
         }
         JObject isolated = BuildFullJson(SettingAuthority.Client, clientValues, _isolatedClientExtras);
-        _manager.Storage.SaveIsolatedClient(ModId, WorldId, isolated);
+        bool local = changed.Any(id => _runtime.Descriptors[id].Authority == SettingAuthority.Client);
+        if (local) _manager.Storage.SaveIsolatedClient(ModId, WorldId, isolated);
         _isolatedClient.Clear(); CopyInto(_isolatedClient, clientValues);
         _values.Clear(); CopyInto(_values, _defaults);
         ApplyLayer(_values, _isolatedClient);
         ApplyLayer(_values, _serverValues);
         NormalizeValues(_values, null);
 
-        bool serverChanged = changed.Any(id => _runtime.Descriptors.TryGetValue(id, out SettingDescriptor? d) && d.Authority == SettingAuthority.Server);
-        if (IsAdmin && serverChanged)
+        if (local && _activeDraft != null && !ReferenceEquals(_activeDraft, draft))
         {
-            JObject proposed = BuildProposedServerJson(draft.Values);
+            foreach (var (key, value) in clientValues)
+            {
+                if (!_activeDraft.IsPending(key)) _activeDraft.Values[key] = value.DeepClone();
+                _activeDraft.Baseline[key] = value.DeepClone();
+            }
+        }
+        bool serverChanged = changed.Any(id => _runtime.Descriptors.TryGetValue(id, out SettingDescriptor? d) && d.Authority == SettingAuthority.Server);
+        if (serverChanged && (IsAdmin || Replica))
+        {
+            var proposal = IsAdmin ? Proposal(draft) : new SettingCommitResult { Error = "denied" };
+            if (!Replica && proposal.Success) Sent = proposal.ServerSnapshotJson;
             // Only the isolated client file has been committed. Wait for the authoritative snapshot.
             UpdateBaselineFromValues();
             CopyInto(draft.Baseline, _baseline);
-            InvokeCommitted(_values, SettingAuthority.Client, new SettingCommitContext
+            var localKeys = changed.Where(clientValues.ContainsKey).ToArray();
+            if (local) InvokeCommitted(_values, SettingAuthority.Client, new SettingCommitContext
             {
                 ModId = ModId, IsMultiplayer = true, IsServer = false, IsAdmin = IsAdmin,
-                ChangedKey = changed.Count == 1 ? changed[0] : null
+                ChangedKeys = localKeys, ChangedKey = localKeys.Length == 1 ? localKeys[0] : null
             });
-            return new SettingCommitResult
-            {
-                Success = true,
-                Version = _serverVersion,
-                ServerNeedsCommit = true,
-                ServerSnapshotJson = proposed,
-                ChangedKeys = changed
-            };
+            return local && !proposal.Success ? new() { Error = "partial" } : proposal;
         }
 
         // Los settings de servidor no se persisten localmente. Se restauran desde el snapshot vigente.
@@ -746,82 +768,55 @@ public sealed class SettingsWorkspace
         }
         UpdateBaselineFromValues();
         CopyInto(draft.Baseline, _baseline);
-        InvokeCommitted(_values, SettingAuthority.Client, new SettingCommitContext
+        if (local) InvokeCommitted(_values, SettingAuthority.Client, new SettingCommitContext
         {
             ModId = ModId, IsMultiplayer = true, IsServer = false, IsAdmin = IsAdmin,
+            ChangedKeys = changed.AsReadOnly(),
             ChangedKey = changed.Count == 1 ? changed[0] : null
         });
         return new SettingCommitResult { Success = true, Version = _serverVersion, ChangedKeys = changed };
     }
 
-    private JObject BuildProposedServerJson(Dictionary<string, JToken> values)
+    public SettingCommitResult CommitServerSettings(JObject proposedJson, bool isAdmin, string? promote = null)
     {
-        var serverValues = new Dictionary<string, JToken>(StringComparer.OrdinalIgnoreCase);
-        foreach (SettingDescriptor descriptor in _runtime.Registry.Descriptors.Where(d => d.Authority == SettingAuthority.Server))
-        {
-            if (values.TryGetValue(descriptor.EffectiveId, out JToken? token)) serverValues[descriptor.EffectiveId] = token.DeepClone();
-        }
-        return BuildFullJson(SettingAuthority.Server, serverValues, _serverExtras, _serverVersion);
-    }
-
-    public SettingCommitResult CommitServerSettings(JObject proposedJson, bool isAdmin)
-    {
-        if (Environment == SettingsEnvironment.Singleplayer || Environment == SettingsEnvironment.MultiplayerClient)
+        if (Replica || Environment == SettingsEnvironment.MultiplayerClient)
         {
             return new SettingCommitResult { Success = false, Error = "Server commit is only valid on the server workspace." };
         }
         if (!isAdmin || !IsAdmin) return new SettingCommitResult { Success = false, Error = "Privilege.controlserver required." };
 
-        var proposedValues = new Dictionary<string, JToken>(StringComparer.OrdinalIgnoreCase);
-        foreach (SettingDescriptor descriptor in _runtime.Registry.Descriptors.Where(d => d.Authority == SettingAuthority.Server))
+        var draft = CreateDraft(false);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var prop in proposedJson.Properties())
         {
-            JProperty? prop = FindProperty(proposedJson, descriptor.JsonKey);
-            if (prop == null) continue;
+            if (!seen.Add(prop.Name) || !_runtime.ByJsonKey.TryGetValue(prop.Name, out var descriptor)
+                || IsMultiplayer && (descriptor.Authority != SettingAuthority.Server || !descriptor.IsVisible)
+                || !IsMultiplayer && !descriptor.SupportsWorldOverride)
+                return new() { Error = "invalid" };
+            if (!IsMultiplayer && prop.Value.Type == JTokenType.Null)
+            {
+                if (!draft.InheritGlobal(descriptor.EffectiveId)) return new() { Error = "invalid" };
+                continue;
+            }
             if (!descriptor.TryNormalize(SettingRawValue.From(prop.Value), out SettingRawValue normalized) || normalized.Token == null)
             {
                 return new SettingCommitResult { Success = false, Error = $"Invalid value for '{descriptor.JsonKey}'." };
             }
-            proposedValues[descriptor.EffectiveId] = normalized.Token;
+            draft.Values[descriptor.EffectiveId] = normalized.Token;
         }
-
-        var full = new Dictionary<string, JToken>(StringComparer.OrdinalIgnoreCase);
-        CopyInto(full, _defaults);
-        ApplyLayer(full, _serverValues);
-        ApplyLayer(full, proposedValues);
-        NormalizeValues(full, null);
-
-        var serverValues = new Dictionary<string, JToken>(StringComparer.OrdinalIgnoreCase);
-        foreach (SettingDescriptor descriptor in _runtime.Registry.Descriptors.Where(d => d.Authority == SettingAuthority.Server))
-        {
-            if (full.TryGetValue(descriptor.EffectiveId, out JToken? token)) serverValues[descriptor.EffectiveId] = token.DeepClone();
-        }
-        _serverVersion++;
-        JObject snapshot = BuildFullJson(SettingAuthority.Server, serverValues, _serverExtras, _serverVersion);
-        _manager.Storage.SaveServerConfig(ModId, WorldId, snapshot);
-        _manager.Storage.SaveServerVersion(ModId, WorldId, _serverVersion);
-        _serverValues.Clear(); CopyInto(_serverValues, serverValues);
-        _values.Clear(); CopyInto(_values, _defaults); ApplyLayer(_values, _serverValues);
-        NormalizeValues(_values, null);
-        UpdateBaselineFromValues();
-        if (_activeDraft != null)
-        {
-            CopyInto(_activeDraft.Values, _values);
-            CopyInto(_activeDraft.Baseline, _values);
-        }
-        InvokeCommitted(_values, SettingAuthority.Server, new SettingCommitContext
-        {
-            ModId = ModId, IsMultiplayer = true, IsServer = true, IsAdmin = true
-        });
-        return new SettingCommitResult { Success = true, Version = _serverVersion, ServerSnapshotJson = snapshot };
+        if (!string.IsNullOrEmpty(promote))
+            return new() { Success = !Blocked && seen.Count == 1 && _runtime.Descriptors.TryGetValue(promote, out var d)
+                && seen.Contains(d.JsonKey) && PromoteToGlobal(draft, promote), Version = _serverVersion };
+        return SaveDraft(draft);
     }
 
     public bool ApplyServerSnapshot(JObject snapshot, long version, bool? isAdmin = null)
     {
-        if (Environment != SettingsEnvironment.MultiplayerClient) return false;
+        if (Environment == SettingsEnvironment.MultiplayerServer) return false;
         if (version < 0 || (_receivedSnapshot && version < _serverVersion)) return false;
         bool permissionsChanged = isAdmin.HasValue && IsAdmin != isAdmin.Value;
         if (isAdmin.HasValue) IsAdmin = isAdmin.Value;
-        if (_receivedSnapshot && version == _serverVersion && !permissionsChanged) return false;
+        if (IsMultiplayer && _receivedSnapshot && version == _serverVersion && !permissionsChanged && Sent == null && !RefreshPending) return false;
         _receivedSnapshot = true;
 
         bool snapshotChanged = false;
@@ -837,27 +832,41 @@ public sealed class SettingsWorkspace
         _serverValues.Clear(); CopyInto(_serverValues, newServer);
         _serverExtras = doc.Extras;
         _serverVersion = version;
-        _values.Clear(); CopyInto(_values, _defaults);
-        ApplyLayer(_values, _isolatedClient);
+        if (!IsMultiplayer)
+        {
+            _effectiveGlobal = null;
+            void Replace(string name, Dictionary<string, JToken> layer)
+            {
+                if (snapshot[name] is not JObject data) return;
+                layer.Clear();
+                foreach (var prop in data.Properties())
+                    if (_runtime.Descriptors.ContainsKey(prop.Name)) layer[prop.Name] = prop.Value.DeepClone();
+            }
+            Replace("__globalClient", _globalClient);
+            Replace("__globalServer", _globalServer);
+            Replace("__world", _worldOverrides);
+            RebuildEffectiveSingleplayer();
+        }
+        else
+        {
+            _values.Clear(); CopyInto(_values, _defaults);
+            ApplyLayer(_values, _isolatedClient);
+        }
         ApplyLayer(_values, _serverValues);
         NormalizeValues(_values, null);
+        var changed = _values.Where(pair => !_baseline.TryGetValue(pair.Key, out var old)
+            || !JToken.DeepEquals(old, pair.Value)).Select(pair => pair.Key).ToArray();
         UpdateBaselineFromValues();
         if (_activeDraft != null)
         {
-            foreach (SettingDescriptor descriptor in _runtime.Registry.Descriptors.Where(d => d.Authority == SettingAuthority.Server))
-            {
-                if (_values.TryGetValue(descriptor.EffectiveId, out JToken? token))
-                {
-                    if (!IsAdmin || !_activeDraft.IsPending(descriptor.EffectiveId))
-                        _activeDraft.Values[descriptor.EffectiveId] = token.DeepClone();
-                    _activeDraft.Baseline[descriptor.EffectiveId] = token.DeepClone();
-                }
-            }
+            Rebase(_activeDraft);
         }
-        InvokeCommitted(_values, SettingAuthority.Server, new SettingCommitContext
+        Sent = null;
+        RefreshPending = !InvokeCommitted(_values, SettingAuthority.Server, new SettingCommitContext
         {
-            ModId = ModId, IsMultiplayer = true, IsServer = false, IsAdmin = IsAdmin
-        });
+            ModId = ModId, IsMultiplayer = IsMultiplayer, IsServer = false, IsAdmin = IsAdmin,
+            ChangedKeys = changed, ChangedKey = changed.Length == 1 ? changed[0] : null
+        }, snapshot["__derived"]);
         return true;
     }
 
@@ -867,6 +876,7 @@ public sealed class SettingsWorkspace
         if (!_runtime.Descriptors.TryGetValue(id, out SettingDescriptor? descriptor)) return false;
         if (!descriptor.IsVisible || IsSettingReadOnly(descriptor)) return false;
         if (!draft.Values.TryGetValue(id, out JToken? current)) return false;
+        if (Replica) return PromoteRequest?.Invoke(draft, id) == true;
 
         Dictionary<string, JToken> inheritedBefore = ResolveGlobalEffective();
         var candidate = new Dictionary<string, JToken>(StringComparer.OrdinalIgnoreCase);
@@ -895,16 +905,11 @@ public sealed class SettingsWorkspace
 
         JObject sparse = BuildSparseJson(remaining);
         sparse[SchemaVersionKey] = _runtime.Provider.SchemaVersion;
-        SaveGlobalFile(descriptor.Authority, new LayerDocument { Values = newGlobalLayer, Extras = extras });
-        try
-        {
-            _manager.Storage.SaveWorldOverride(WorldId, ModId, sparse);
-        }
-        catch
-        {
-            SaveGlobalFile(descriptor.Authority, new LayerDocument { Values = layer, Extras = extras });
-            throw;
-        }
+        var promoted = CreateDraft(false);
+        foreach (var key in changedIds) promoted.Values[key] = candidate[key].DeepClone();
+        NormalizeValues(promoted.Values, null);
+        Persist(promoted, sparse, !client, descriptor.Authority, BuildFullJson(descriptor.Authority, newGlobalLayer, extras));
+        draft.BaseRevision = _serverVersion;
         layer.Clear(); CopyInto(layer, newGlobalLayer);
         _worldOverrides.Clear(); CopyInto(_worldOverrides, remaining);
         _effectiveGlobal = null;
@@ -937,7 +942,7 @@ public sealed class SettingsWorkspace
         InvokeCommitted(_values, descriptor.Authority, new SettingCommitContext
         {
             ModId = ModId, IsMultiplayer = false, IsServer = true, IsAdmin = IsAdmin,
-            IsGlobalPromotion = true, ChangedKey = descriptor.JsonKey
+            IsGlobalPromotion = true, ChangedKey = descriptor.JsonKey, ChangedKeys = changedIds.AsReadOnly()
         });
         return true;
     }
@@ -945,16 +950,12 @@ public sealed class SettingsWorkspace
     public bool ResetWorldOverridesForMod()
     {
         if (Environment != SettingsEnvironment.Singleplayer) return false;
-        _worldOverrides.Clear();
-        var sparse = new JObject { [SchemaVersionKey] = _runtime.Provider.SchemaVersion };
-        _manager.Storage.SaveWorldOverride(WorldId, ModId, sparse);
-        RebuildEffectiveSingleplayer();
-        NormalizeValues(_values, null);
-        UpdateBaselineFromValues();
-        return true;
+        if (Replica) return false;
+        var draft = CreateDraft(false);
+        return _worldOverrides.Keys.All(draft.InheritGlobal) && SaveDraft(draft).Success;
     }
 
-    private void InvokeCommitted(Dictionary<string, JToken> values, SettingAuthority authority, SettingCommitContext context)
+    private bool InvokeCommitted(Dictionary<string, JToken> values, SettingAuthority authority, SettingCommitContext context, JToken? derived = null)
     {
         var tree = new JObject();
         foreach (SettingDescriptor descriptor in _runtime.Registry.Descriptors.Where(d => d.Authority == authority))
@@ -963,14 +964,17 @@ public sealed class SettingsWorkspace
         }
         foreach (ISettingHook hook in _runtime.Registry.Hooks)
         {
-            hook.OnCommitted((JObject)tree.DeepClone(), authority, context);
+            try { hook.OnCommitted((JObject)tree.DeepClone(), authority, context); }
+            catch (Exception ex) { SettingLog.Write("Settings", $"Observer failed: {ex.Message}"); }
         }
-        SettingsEvents.Raise(new SettingCommittedEventArgs
+        var effective = ExportEffectiveJson();
+        if (derived != null) effective["__derived"] = derived.DeepClone();
+        return SettingsEvents.Raise(new SettingCommittedEventArgs
         {
             ModId = ModId,
             Authority = authority,
             Context = context,
-            EffectiveJson = ExportEffectiveJson()
+            EffectiveJson = effective
         });
     }
 }
@@ -991,7 +995,11 @@ public sealed class SettingsDraft
     internal SettingsDraft(SettingsWorkspace workspace)
     {
         _workspace = workspace;
+        BaseRevision = workspace.ServerVersion;
     }
+
+    internal long BaseRevision { get; set; }
+    internal HashSet<string> Conflicts { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public SettingsWorkspace Workspace => _workspace;
 
@@ -1046,6 +1054,7 @@ public sealed class SettingsDraft
     {
         if (!_workspace.TryNormalizeForDescriptor(descriptor.EffectiveId, raw, out SettingRawValue normalized) || normalized.Token == null) return false;
         Values[descriptor.EffectiveId] = normalized.Token;
+        Conflicts.Remove(descriptor.EffectiveId);
         Inherited.Remove(descriptor.EffectiveId);
         _workspace.NormalizeDraft(this, descriptor.JsonKey);
         return true;
@@ -1068,6 +1077,7 @@ public sealed class SettingsDraft
         if (!candidate.SetValue(id, state.Global) || !JToken.DeepEquals(candidate.Values[id], state.Global.Token)) return false;
         foreach (var pair in candidate.Values) Values[pair.Key] = pair.Value;
         if (state.Origin == SettingOrigin.World) Inherited.Add(id);
+        Conflicts.Remove(id);
         return true;
     }
 
@@ -1085,7 +1095,10 @@ public sealed class SettingsDraft
         if (states.Any(s => !JToken.DeepEquals(candidate.Values[s.Id], s.State.Global.Token))) return false;
         foreach (var pair in candidate.Values) Values[pair.Key] = pair.Value;
         foreach (var (id, state) in states)
+        {
             if (state.Origin == SettingOrigin.World) Inherited.Add(id);
+            Conflicts.Remove(id);
+        }
         return true;
     }
 
@@ -1100,6 +1113,7 @@ public sealed class SettingsDraft
             if (_workspace.TryNormalizeForDescriptor(descriptor.EffectiveId, descriptor.DefaultRaw, out SettingRawValue normalized) && normalized.Token != null)
             {
                 Values[descriptor.EffectiveId] = normalized.Token;
+                Conflicts.Remove(descriptor.EffectiveId);
             }
         }
         _workspace.NormalizeDraft(this, null);

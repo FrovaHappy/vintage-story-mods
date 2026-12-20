@@ -31,6 +31,14 @@ public sealed class AutoLootPacketTests
     }
 
     [Fact]
+    public void RejectedLootStillSignalsManualAccess()
+    {
+        var restored = RoundTrip(new AutoLootCompletedPacket { EntityId = 7, HasLeftovers = true });
+        Assert.True(restored.HasLeftovers);
+        Assert.Empty(restored.Items);
+    }
+
+    [Fact]
     public void AutoLootCompletedPacket_RoundTripsEntityId()
     {
         AutoLootCompletedPacket restored = RoundTrip(new AutoLootCompletedPacket { EntityId = 4242 });

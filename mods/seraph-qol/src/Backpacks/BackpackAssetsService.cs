@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Modules.Setting;
 using Newtonsoft.Json.Linq;
 using SeraphQoL.Common;
 using SeraphQoL.Config;
@@ -18,10 +19,50 @@ namespace SeraphQoL.Backpacks;
 /// </summary>
 public sealed class BackpackAssetsService : IPolicyModule
 {
+    private BackpackResize? _resize;
+
+    internal SettingsApplication PrepareChange(ICoreServerAPI api, SharedPolicy before, SharedPolicy after)
+    {
+        var resize = new BackpackResize();
+        return new(() =>
+        {
+            _resize = resize;
+            try
+            {
+                Apply(api, after, PolicyOwnership.Server);
+                ReloadOnlinePlayerBackpacks(api);
+            }
+            catch (Exception ex) { throw new InvalidOperationException("settings-error-backpack", ex); }
+        }, () =>
+        {
+            _resize = null;
+            resize.Restore();
+            Apply(api, before, PolicyOwnership.Server);
+            ReloadOnlinePlayerBackpacks(api);
+        });
+    }
+
+    internal void FinishChange()
+    {
+        var resize = _resize;
+        _resize = null;
+        resize?.Finish();
+    }
+
     private static readonly ConcurrentDictionary<string, int> BaseQuantitySlots = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly BackpackCapacityCalculator _calculator = new();
-    private readonly Dictionary<string, List<ItemStack>> _pendingDropsByPlayerUid = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _capacities = new(StringComparer.Ordinal);
+    internal IReadOnlyDictionary<string, int> Capacities => _capacities;
+
+    internal static bool MirrorCapacity(CollectibleObject item, IReadOnlyDictionary<string, int> capacities)
+    {
+        if (item?.Code == null || !TryGetBackpackSlotsAndObject(item, out int current, out var bag)
+            || !capacities.TryGetValue(item.Code.ToString(), out int target) || target <= 0 || current == target)
+            return false;
+        bag["quantitySlots"] = target;
+        return true;
+    }
 
     public void CaptureBaseline(ICoreAPI api)
     {
@@ -46,6 +87,7 @@ public sealed class BackpackAssetsService : IPolicyModule
         if (!PolicyOwnershipResolver.ShouldApplyAssetPolicy(ownership) || api.World?.Collectibles == null) return;
 
         BackpackPolicy backpackPolicy = policy.Backpacks;
+        _capacities.Clear();
         int updatedCount = 0;
         foreach (CollectibleObject collectible in api.World.Collectibles)
         {
@@ -64,6 +106,7 @@ public sealed class BackpackAssetsService : IPolicyModule
 
             BackpackCollectibleDescriptor descriptor = BuildDescriptor(collectible, code, baseSlots, backpackObj);
             int targetSlots = _calculator.CalculateTargetSlots(descriptor, backpackPolicy);
+            _capacities[code] = targetSlots;
 
             if (currentSlots != targetSlots)
             {
@@ -130,59 +173,31 @@ public sealed class BackpackAssetsService : IPolicyModule
             return;
         }
 
-        List<ItemStack> overflow = ExtractOverflowAndSyncHeldBag(bagStack, targetSlots, world);
+        _resize?.Capture(bagStack);
+        var player = (parentInv as InventoryBasePlayer)?.Player;
+        bool canDrop = parentInv is InventoryBasePlayer ? player?.Entity != null : parentInv?.Pos != null;
+        List<ItemStack> overflow = ExtractOverflowAndSyncHeldBag(bagStack, targetSlots, world,
+            world.Side != EnumAppSide.Server || canDrop);
         if (overflow.Count == 0 || world.Side != EnumAppSide.Server)
         {
             return;
         }
 
-        if (parentInv is InventoryBasePlayer playerInv && playerInv.Player != null)
+        void Deliver()
         {
-            if (playerInv.Player.Entity != null)
-            {
-                DropStacksAndNotifyPlayer(world, playerInv.Player, overflow);
-            }
-            else
-            {
-                QueuePendingDrops(playerInv.Player.PlayerUID, overflow);
-            }
-            return;
+            if (player != null) DropStacksAndNotifyPlayer(world, player, overflow);
+            else if (parentInv?.Pos != null)
+                SpawnDroppedStacks(world, parentInv.Pos.ToVec3d().Add(0.5, 0.8, 0.5), overflow);
         }
-
-        if (parentInv?.Pos != null)
-        {
-            Vec3d dropPos = parentInv.Pos.ToVec3d().Add(0.5, 0.8, 0.5);
-            SpawnDroppedStacks(world, dropPos, overflow);
-        }
-    }
-
-    public void FlushPendingDrops(ICoreServerAPI sapi, IServerPlayer player)
-    {
-        if (player.Entity == null || string.IsNullOrEmpty(player.PlayerUID))
-        {
-            return;
-        }
-
-        if (!_pendingDropsByPlayerUid.Remove(player.PlayerUID, out List<ItemStack>? pending) || pending.Count == 0)
-        {
-            return;
-        }
-
-        DropStacksAndNotifyPlayer(sapi.World, player, pending);
-    }
-
-    public void ClearPendingDrops(string? playerUid)
-    {
-        if (!string.IsNullOrEmpty(playerUid))
-        {
-            _pendingDropsByPlayerUid.Remove(playerUid);
-        }
+        if (_resize != null) _resize.Defer(Deliver);
+        else Deliver();
     }
 
     public static List<ItemStack> ExtractOverflowAndSyncHeldBag(
         ItemStack? bagStack,
         int targetSlots,
-        IWorldAccessor? world)
+        IWorldAccessor? world,
+        bool canDrop = true)
     {
         if (bagStack?.Attributes == null || targetSlots <= 0)
         {
@@ -202,13 +217,14 @@ public sealed class BackpackAssetsService : IPolicyModule
             backpackTree["slots"] = slotsTree;
         }
 
-        return ExtractOverflowAndSyncSlots(slotsTree, targetSlots, world);
+        return ExtractOverflowAndSyncSlots(slotsTree, targetSlots, world, canDrop);
     }
 
     public static List<ItemStack> ExtractOverflowAndSyncSlots(
         ITreeAttribute? slotsTree,
         int targetSlots,
-        IWorldAccessor? world = null)
+        IWorldAccessor? world = null,
+        bool canDrop = true)
     {
         if (slotsTree == null || targetSlots <= 0)
         {
@@ -224,6 +240,8 @@ public sealed class BackpackAssetsService : IPolicyModule
             }
         }
 
+        // Keep the original slot layout until the owner or container has a drop position.
+        if (!canDrop) return [];
         var overflow = new List<ItemStack>();
         List<string>? keysToRemove = null;
 
@@ -260,22 +278,6 @@ public sealed class BackpackAssetsService : IPolicyModule
         return overflow;
     }
 
-    private void QueuePendingDrops(string? playerUid, List<ItemStack> stacks)
-    {
-        if (string.IsNullOrEmpty(playerUid) || stacks.Count == 0)
-        {
-            return;
-        }
-
-        if (!_pendingDropsByPlayerUid.TryGetValue(playerUid, out List<ItemStack>? list))
-        {
-            list = new List<ItemStack>(stacks.Count);
-            _pendingDropsByPlayerUid[playerUid] = list;
-        }
-
-        list.AddRange(stacks);
-    }
-
     private static void DropStacksAndNotifyPlayer(IWorldAccessor world, IPlayer player, IReadOnlyList<ItemStack> stacks)
     {
         if (player.Entity == null || stacks.Count == 0)
@@ -306,14 +308,16 @@ public sealed class BackpackAssetsService : IPolicyModule
         }
     }
 
-    private static void ReloadPlayerBackpackInventory(IWorldAccessor world, IPlayer player, bool markBagSlotsDirty)
+    internal static void ReloadPlayerBackpackInventory(IWorldAccessor world, IPlayer player, bool markBagSlotsDirty)
     {
         if (player.InventoryManager?.GetOwnInventory(GlobalConstants.backpackInvClassName) is not InventoryBase bpInv)
         {
             return;
         }
 
+        int before = bpInv.Count;
         bpInv.AfterBlocksLoaded(world);
+        world.Logger.Debug("[SeraphQoL:Settings] side={0} backpackSlots={1}->{2}", world.Side, before, bpInv.Count);
 
         if (markBagSlotsDirty)
         {

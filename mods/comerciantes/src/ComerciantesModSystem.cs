@@ -118,6 +118,7 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
     {
         _sapi = api;
         EnsureSettingsSystem();
+        if (_settingsSystem != null) _settingsSystem.PrepareSettings = PrepareEconomy;
 
         api.Event.SaveGameLoaded += () =>
         {
@@ -149,8 +150,6 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
         };
         api.Event.OnEntityDespawn += OnTraderDespawn;
         api.Event.OnEntityLoaded += OnTraderLoaded;
-
-        SyncConfigFromWorkspace();
 
         _serverChannel = api.Network.RegisterChannel(ChannelName)
             .RegisterMessageType<OpenTraderRequestPacket>()
@@ -234,20 +233,25 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
         if (json == null || schema == null) return;
         var next = new ComerciantesConfig();
         SettingConfigMapper.Apply(json, schema, next);
-        ApplyRuntimeConfig(next, notifyServer: false);
+        ApplyRuntimeConfig(next);
     }
 
     private void OnSettingsCommitted(SettingCommittedEventArgs args)
     {
         if (!string.Equals(args.ModId, ModId, StringComparison.OrdinalIgnoreCase)) return;
+        if (args.Context.IsServer != (_sapi != null)) return;
+        if (_sapi != null)
+        {
+            if (args.Authority == SettingAuthority.Server && _ready) PushLiveRefreshAfterConfigChange();
+            return;
+        }
         if (_settingsSystem == null) return;
         SettingRegistry? schema = _settingsSystem.Manager.GetSchema(ModId);
         if (schema == null) return;
-        JObject json = _settingsSystem.ExportEffectiveJson(ModId) ?? args.EffectiveJson;
+        JObject json = args.EffectiveJson;
         var next = new ComerciantesConfig();
         SettingConfigMapper.Apply(json, schema, next);
-        bool notify = args.Authority == SettingAuthority.Server && _sapi != null && _serverChannel != null;
-        ApplyRuntimeConfig(next, notifyServer: notify);
+        ApplyRuntimeConfig(next);
     }
 
     private LegacyProduct LegacyReference(string key)
@@ -264,30 +268,43 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
             product?.DemandCapacity ?? policy.Target, product?.DailyConsumption ?? policy.Rate);
     }
 
-    private void ApplyRuntimeConfig(ComerciantesConfig next, bool notifyServer)
+    private SettingsApplication PrepareEconomy(JObject json, long revision)
     {
-        ItemValuationRegistry values;
-        SaturationGroupRegistry groups;
-        SaturationCapRegistry caps;
+        var next = new ComerciantesConfig();
+        SettingConfigMapper.Apply(json, _settingsSystem!.Manager.GetSchema(ModId)!, next);
+        return PrepareRuntimeConfig(next, _ready);
+    }
+
+    private SettingsApplication PrepareRuntimeConfig(ComerciantesConfig next, bool settle)
+    {
+        next.Normalize();
+        var values = Valuations.Configure(next);
+        var groups = SaturationGroups.Configure(next);
+        var caps = SaturationCaps.Configure(next);
+        var before = (Config, Valuations, SaturationGroups, SaturationCaps);
+        var state = settle ? Saturation.ExportStateJson() : null;
+        return new(() =>
+        {
+            if (settle) Saturation.ChangeRules(_sapi!.World.Calendar.TotalDays, Config, next);
+            (Config, Valuations, SaturationGroups, SaturationCaps) = (next, values, groups, caps);
+        }, () =>
+        {
+            (Config, Valuations, SaturationGroups, SaturationCaps) = before;
+            if (state != null) Saturation.ImportStateJson(state);
+        });
+    }
+
+    private void ApplyRuntimeConfig(ComerciantesConfig next)
+    {
         try
         {
-            next.Normalize();
-            values = Valuations.Configure(next);
-            groups = SaturationGroups.Configure(next);
-            caps = SaturationCaps.Configure(next);
+            PrepareRuntimeConfig(next, false).Apply();
         }
         catch (Exception error)
         {
             (_sapi?.Logger ?? _capi?.Logger)?.Error("[TradersOverhaul] {0} ({1})",
                 ComerciantesLang.Get("market-previous-settings"), error.GetType().Name);
             return;
-        }
-        if (notifyServer && _ready && _sapi != null)
-            Saturation.ChangeRules(_sapi.World.Calendar.TotalDays, Config, next);
-        (Config, Valuations, SaturationGroups, SaturationCaps) = (next, values, groups, caps);
-        if (notifyServer)
-        {
-            PushLiveRefreshAfterConfigChange();
         }
     }
 

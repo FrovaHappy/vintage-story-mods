@@ -5,6 +5,36 @@ namespace Setting.Tests;
 
 public sealed class SettingModuleHubTests
 {
+    [Theory]
+    [InlineData("seraphqol", false)]
+    [InlineData("seraphqol", true)]
+    [InlineData("tradersoverhaul", true)]
+    public void IntegratedWorldSelectsOneHostPerSideAndRelaysPreparation(string preferred, bool both)
+    {
+        SettingModuleHub.ResetForTests();
+        try
+        {
+            int applied = 0;
+            var server = new SettingModuleRuntime { PrepareSettings = (_, _) => new(() => applied++, () => applied--) };
+            var client = new SettingModuleRuntime();
+            foreach (string side in new[] { "Server", "Client" })
+            {
+                SettingModuleHub.RegisterCandidate(side == "Server" ? server : client, "seraphqol", "1.2.0",
+                    preferred == "seraphqol" ? "2.0" : "1.0", side);
+                if (both) SettingModuleHub.RegisterCandidate(new SettingModuleRuntime(), "tradersoverhaul",
+                    "1.2.0", preferred == "tradersoverhaul" ? "2.0" : "1.0", side);
+                Assert.Equal(preferred, SettingModuleHub.SelectActiveCandidate(side)!.ModId);
+            }
+            Assert.NotSame(SettingModuleHub.GetActiveHost(client), SettingModuleHub.GetActiveHost(server));
+            var actions = SettingModuleHub.Invoke<Action[]>(server, nameof(SettingModuleRuntime.BridgePrepare), "{}", 1L)!;
+            actions[0]();
+            Assert.Equal(1, applied);
+            actions[1]();
+            Assert.Equal(0, applied);
+        }
+        finally { SettingModuleHub.ResetForTests(); }
+    }
+
     private sealed class FakeHost
     {
         public string Ping(string value) => $"pong:{value}";

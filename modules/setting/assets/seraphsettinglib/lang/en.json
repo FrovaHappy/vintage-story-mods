@@ -28,7 +28,14 @@
   "cancel": "Cancel",
   "read-only": "Read-only",
   "complex": "Complex value (edit via JSON)",
-  "saved": "Settings saved",
+  "saved": "Saved and applied",
+  "conflict": "Conflict: edit the marked (!) values again",
+  "unknown": "Result unknown; check current settings",
+  "denied": "Server settings are read-only",
+  "partial": "Local settings saved; server changes rejected",
+  "incompatible": "Live sync unavailable or incompatible",
+  "blocked": "Recovery failed; writes blocked",
+  "refresh-pending": "Saved on server; local refresh pending",
   "invalid": "Some values were invalid and were normalized",
   "hotkey-open": "Open settings"
 }

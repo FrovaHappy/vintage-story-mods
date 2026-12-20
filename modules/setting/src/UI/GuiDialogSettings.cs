@@ -104,13 +104,6 @@ public sealed class GuiDialogSettings : UiDialogBase
         _subTabScrollY.Clear();
     }
 
-    public void ShowRejection(string modId)
-    {
-        if (!IsOpened() || SelectedModId != modId) return;
-        _statusKey = "failed";
-        RefreshView();
-    }
-
     public void RefreshFromExternal()
     {
         if (!IsOpened()) return;
@@ -122,10 +115,10 @@ public sealed class GuiDialogSettings : UiDialogBase
                 SelectedModId = string.Empty;
                 _draft = null;
             }
-            else if (_draft == null || !_draft.IsDirty)
+            else
             {
-                if (_statusKey == "waiting") _statusKey = "saved";
-                _draft = workspace.CreateDraft();
+                _draft ??= workspace.CreateDraft();
+                _statusKey = _draft.Conflicts.Count > 0 ? "conflict" : _system.Status(SelectedModId);
             }
         }
         RefreshView();
@@ -369,7 +362,7 @@ public sealed class GuiDialogSettings : UiDialogBase
         {
             try
             {
-                _statusKey = _draft!.PromoteToGlobal(id) ? "saved" : "failed";
+                _statusKey = _draft!.PromoteToGlobal(id) ? _system.Status(SelectedModId) ?? "saved" : "failed";
             }
             catch (Exception ex)
             {
@@ -951,7 +944,7 @@ public sealed class GuiDialogSettings : UiDialogBase
     private double MeasureRowHeight(SettingDescriptor descriptor)
     {
         double labelHeight = MeasureRichTextHeight(GetLabel(descriptor), Theme.BodyFont(), SettingLabelWidth);
-        return Math.Max(38, labelHeight + 12) + (_draft!.Workspace.IsMultiplayer ? 19 : 0);
+        return Math.Max(38, labelHeight + 12);
     }
 
     private void ComposeGroupGlobe(GuiComposer composer, SectionBlock block, double width, double y)
@@ -1062,21 +1055,14 @@ public sealed class GuiDialogSettings : UiDialogBase
         double globeX = resetX - gap - iconBtnW;
         double controlW = Math.Max(120, (singleplayer ? globeX : resetX) - gap - controlX);
 
-        ElementBounds labelBounds = ElementBounds.Fixed(labelX, rowY + 6, SettingLabelWidth, rowH - (singleplayer ? 6 : 25));
+        ElementBounds labelBounds = ElementBounds.Fixed(labelX, rowY + 6, SettingLabelWidth, rowH - 6);
         var state = _draft.GetState(id);
         string origin = Text("origin-" + state.Origin.ToString().ToLowerInvariant());
-        string suffix = state.ReadOnly ? " · " + Text("read-only") : "";
         bool pending = state.Pending;
-        RichTextComponentBase[] Status() => new UiRichTextBuilder(capi, Theme)
-            .Text((pending ? Text("pending") + " · " : "") + origin + suffix,
-                Theme.Font(pending ? Theme.DirtyColor : Theme.NeutralColor, detail: true, bold: pending)).Build();
         RichTextComponentBase[] Marker() => new UiRichTextBuilder(capi, Theme)
-            .Text(pending ? "●" : " ", Theme.Font(PendingGold, detail: true, bold: true)).Build();
+            .Text(_draft.Conflicts.Contains(id) ? "!" : pending ? "●" : " ", Theme.Font(PendingGold, detail: true, bold: true)).Build();
         string markerKey = "pending_" + id;
         composer.AddRichTextBlock(Marker(), ElementBounds.Fixed(leftPad, rowY + 8, 18, 22), markerKey);
-        string stateKey = "state_" + id;
-        if (!singleplayer)
-            composer.AddRichTextBlock(Status(), ElementBounds.Fixed(labelX, rowY + rowH - 20, panelW - labelX - 10, 20), stateKey);
         int helpIndex = _hoverTargets.Count;
         _hoverTargets.Add(new HoverTarget(labelBounds, StateHelp(descriptor, state, origin), _clipBounds));
         UiIconTextButton? globe = null;
@@ -1094,7 +1080,6 @@ public sealed class GuiDialogSettings : UiDialogBase
             {
                 pending = next;
                 composer.UpdateRichTextBlock(markerKey, Marker());
-                if (!singleplayer) composer.UpdateRichTextBlock(stateKey, Status());
             }
             UpdateIcons();
             _hoverTargets[helpIndex] = _hoverTargets[helpIndex] with { Text = StateHelp(descriptor, _draft.GetState(id), origin) };
@@ -1493,7 +1478,9 @@ public sealed class GuiDialogSettings : UiDialogBase
         int count = _draft!.PendingCount();
         string SaveLabel() => $"{Text("save")} ({count})";
         RichTextComponentBase[] Status() => new UiRichTextBuilder(capi, Theme)
-            .Text(_statusKey == null ? " " : Text(_statusKey), Theme.HighlightFont(detail: false, bold: false)).Build();
+            .Text(_statusKey == null ? " " : SettingsApplication.PublicError(_statusKey) != "failed"
+                ? SettingLocalization.GetOrFallback(SelectedModId, _statusKey, Text("failed"))
+                : Text(_statusKey), Theme.HighlightFont(detail: false, bold: false)).Build();
         composer.AddRichTextBlock(Status(), ElementBounds.Fixed(0, footerY + 4, resetX - 10, 24), "status");
         string? lastStatus = _statusKey;
         _updateState.Add(() =>
@@ -1544,7 +1531,8 @@ public sealed class GuiDialogSettings : UiDialogBase
                     try
                     {
                         var result = _system.SaveDraftAndSync(_draft);
-                        _statusKey = !result.Success ? "failed" : result.ServerNeedsCommit ? "waiting" : "saved";
+                        _statusKey = result.Success ? _system.Status(SelectedModId) ?? "saved" :
+                            result.Error is "conflict" or "denied" or "partial" or "waiting" or "incompatible" ? result.Error : "failed";
                     }
                     catch (Exception ex)
                     {
@@ -1608,7 +1596,7 @@ public sealed class GuiDialogSettings : UiDialogBase
         _discard = null;
         _globalAction = null;
         _updateState.Clear();
-        _statusKey = null;
+        _statusKey = _system.Status(modId);
         _scrollPos = 0f;
         SelectDefaultTab(workspace);
         RefreshView();

@@ -27,7 +27,7 @@ internal interface IClientPatchHooks : ICommonPatchHooks
     Client.ItemTrackingMonitor? ActivityMonitor { get; }
     SeraphQoLClientConfig ClientConfig { get; }
     HandbookRecipeService? HandbookService { get; }
-    bool ShouldSuppressCreatureContents(EntityBehaviorHarvestable behavior, EntityAgent byEntity);
+    bool ShouldSuppressCreatureContents(EntityBehaviorHarvestable behavior, EntityAgent byEntity, ItemSlot itemslot, Vec3d hitPosition);
     void OnBloomeryInteract(BlockPos pos);
     void OnRenderSlotItemBefore(IRenderAPI render, ItemSlot slot, double posX, double posY, float size);
     void OnSurvivalInventoryComposed(GuiComposer composer);

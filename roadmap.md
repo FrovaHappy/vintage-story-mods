@@ -7,9 +7,11 @@ Ideas futuras en orden; el detalle vive en los ODD ([`odd/tasks/index.md`](odd/t
 
 ## Tablero
 
+[Registro de incidencias y optimizaciones](track-isuess.md)
+
 | Pri | Tarea | Estado | ODD | Siguiente paso |
 | :--- | :--- | :--- | :--- | :--- |
-| **P0** | AutoLoot deja inaccesible el cuerpo | Abierta | [`autoloot-inaccessible-corpse.md`](odd/tasks/autoloot-inaccessible-corpse.md) | Trazar la interacción y la respuesta al cliente |
+| **P0** | AutoLoot deja inaccesible el cuerpo | Corrección implementada | [`autoloot-inaccessible-corpse.md`](odd/tasks/autoloot-inaccessible-corpse.md) | Verificar acceso manual y saqueo en SP/MP |
 
 ### Settings
 
@@ -46,6 +48,7 @@ Peticiones de usuarios (ModDB), sin ODD todavía. Misma plantilla: `| <petición
 
 ## Hecho
 
+- 2026-12-20 · [Settings Sync: sincronización en caliente en SP y MP](odd/tasks/archive/settings-live-sync.md) · SeraphQoL y TradersOverhaul.
 - 2026-12-20 · [Item Activity V2: historial y notificaciones locales](odd/tasks/archive/item-event-history.md) · [Verificación SP/MP](odd/tasks/archive/item-activity-containers.md)
 - 2026-12-19 · Settings: [Cambios pendientes, ámbito y herencia](odd/tasks/settings-state.md)
 - 2026-12-18 · Estado por jugador: favoritos y bloqueos — [`player-state-authority.md`](odd/tasks/archive/player-state-authority.md)

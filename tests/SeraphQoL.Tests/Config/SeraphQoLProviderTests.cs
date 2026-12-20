@@ -1,12 +1,65 @@
 using Modules.Setting;
 using Newtonsoft.Json.Linq;
 using SeraphQoL.Config;
+using SeraphQoL.Network;
+using SeraphQoL.Policy;
 using Xunit;
 
 namespace SeraphQoL.Tests;
 
 public sealed class SeraphQoLProviderTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BackpackReductionAndFaunaPersistTogether(bool dedicated)
+    {
+        var manager = new SettingManager(new InMemorySettingsStorage());
+        Assert.True(manager.RegisterProvider(new SeraphQoLSettingsProvider(), out _));
+        SettingsWorkspace Open() => dedicated ? manager.OpenMultiplayerServer("seraphqol", "w", true)!
+            : manager.OpenSingleplayer("seraphqol", "w")!;
+        var ws = Open();
+        Assert.True(ws.CommitServerSettings(new JObject { ["BackpackPreset"] = "Explorer3x",
+            ["FaunaPreset"] = "Vanilla", ["StandardBackpacksMultiplier"] = 3.0 }, true).Success);
+        long revision = ws.ServerVersion;
+        Assert.True(ws.CommitServerSettings(new JObject { ["BackpackPreset"] = "BiggerBackpacks2x",
+            ["FaunaPreset"] = "RealisticHunt", ["StandardBackpacksMultiplier"] = 2.0 }, true).Success);
+        var reopened = Open();
+        Assert.Equal(revision + 1, reopened.ServerVersion);
+        Assert.Equal("RealisticHunt", reopened.GetValue("FaunaPreset").Token!.Value<string>());
+        Assert.Equal(2.0, reopened.GetValue("StandardBackpacksMultiplier").Token!.Value<double>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LiveAutoLootPolicyMatchesWorldAndReplica(bool dedicated)
+    {
+        var manager = new SettingManager(new InMemorySettingsStorage());
+        Assert.True(manager.RegisterProvider(new SeraphQoLSettingsProvider(), out _));
+        SettingsWorkspace Open() => dedicated ? manager.OpenMultiplayerServer("seraphqol", "w", true)!
+            : manager.OpenSingleplayer("seraphqol", "w")!;
+        var server = Open();
+        var replica = dedicated ? manager.OpenMultiplayerClient("seraphqol", "w", false)! : Open();
+        var registry = new SharedStateRegistry();
+        var store = new PolicyStore(registry);
+        foreach (bool enabled in new[] { true, false })
+        {
+            Assert.True(server.CommitServerSettings(new JObject { ["EnableAutoLoot"] = enabled }, true).Success);
+            var config = SettingConfigMapper.Parse(server.ExportEffectiveJson(), server.Schema,
+                () => new SeraphQoLServerConfig(), SettingAuthority.Server);
+            var policy = PolicyBuilder.Build(config, (uint)server.ServerVersion + 1);
+            var snapshot = server.ExportServerSnapshotJson();
+            snapshot["__derived"] = JObject.FromObject(ServerPolicySyncPacket.FromPolicy(policy));
+            var wire = JObject.Parse(snapshot.ToString());
+            Assert.True(replica.ApplyServerSnapshot(wire, server.ServerVersion));
+            Assert.True(store.TryApply(wire["__derived"]!.ToObject<ServerPolicySyncPacket>()!));
+            Assert.Equal(enabled, registry.Policy.AutoLoot.Enabled);
+            Assert.Equal(enabled, replica.GetValue("EnableAutoLoot").Token!.Value<bool>());
+            Assert.Equal(enabled, Open().GetValue("EnableAutoLoot").Token!.Value<bool>());
+        }
+    }
+
     [Fact]
     public void RoundTrip_PresetsAndForcedValues()
     {

@@ -43,6 +43,7 @@ public sealed class SettingCommitContext
     public bool IsAdmin { get; init; }
     public bool IsGlobalPromotion { get; init; }
     public string? ChangedKey { get; init; }
+    public IReadOnlyList<string> ChangedKeys { get; init; } = [];
 }
 
 public interface ISettingHook

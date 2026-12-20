@@ -1,3 +1,4 @@
+using Modules.Setting;
 using SeraphQoL.Common;
 using SeraphQoL.Policy;
 using Vintagestory.API.Common;
@@ -24,6 +25,46 @@ public sealed class StackSizeAssetsService : IPolicyModule
         }
     }
 
+    internal bool WouldOverflow(ItemStack stack, StackPolicy policy, out int target)
+    {
+        var item = stack.Collectible;
+        var descriptor = BuildDescriptor(item, item.Code.ToString(), StackSizeBaseMaxCache.GetOrCapture(item));
+        target = StackSizeBaseMaxCache.ResolveLimit(item, _calculator.CalculateTargetMaxStackSize(descriptor, policy));
+        return target < item.MaxStackSize && stack.StackSize > target;
+    }
+
+    internal SettingsApplication PrepareChange(ICoreAPI api, SharedPolicy before, SharedPolicy after)
+    {
+        if (WouldOverflow(api, after.Stacks)) throw new InvalidOperationException("settings-error-stack-overflow");
+        return new(() => Apply(api, after, PolicyOwnership.Server), () => Apply(api, before, PolicyOwnership.Server));
+    }
+
+    private bool WouldOverflow(ICoreAPI api, StackPolicy policy)
+    {
+        bool Blocks(ItemStack? stack)
+        {
+            if (stack?.Collectible?.Code == null || stack.Collectible.Id == 0 ||
+                !WouldOverflow(stack, policy, out int target)) return false;
+            api.Logger.Debug("[SeraphQoL:Settings] stack reduction item={0} quantity={1} current={2} target={3}",
+                stack.Collectible.Code, stack.StackSize, stack.Collectible.MaxStackSize, target);
+            return true;
+        }
+        var seen = new HashSet<IInventory>();
+        foreach (var player in api.World.AllOnlinePlayers)
+        {
+            var manager = player.InventoryManager;
+            if (manager == null) continue;
+            if (Blocks(manager.MouseItemSlot?.Itemstack)) return true;
+            foreach (var inventory in manager.Inventories.Values.Concat(manager.OpenedInventories ?? []))
+            {
+                if (inventory == null || inventory.ClassName is "creative" or "ground" || !seen.Add(inventory)) continue;
+                for (int i = 0; i < inventory.Count; i++)
+                    if (Blocks(inventory[i]?.Itemstack)) return true;
+            }
+        }
+        return false;
+    }
+
     public void Apply(ICoreAPI api, SharedPolicy policy, PolicyOwnership ownership)
     {
         if (!PolicyOwnershipResolver.ShouldApplyAssetPolicy(ownership) || api.World?.Collectibles == null) return;
@@ -42,11 +83,7 @@ public sealed class StackSizeAssetsService : IPolicyModule
             StackCollectibleDescriptor descriptor = BuildDescriptor(collectible, code, vanillaMax);
             int targetMax = _calculator.CalculateTargetMaxStackSize(descriptor, stackPolicy);
 
-            if (collectible.MaxStackSize != targetMax)
-            {
-                collectible.MaxStackSize = targetMax;
-                updatedCount++;
-            }
+            if (StackSizeBaseMaxCache.ApplyLimit(collectible, targetMax)) updatedCount++;
         }
 
         if (stackPolicy.Enabled || updatedCount > 0)

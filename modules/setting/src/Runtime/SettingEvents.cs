@@ -14,7 +14,25 @@ public static class SettingsEvents
 {
     public static event Action<SettingCommittedEventArgs>? Committed;
 
-    internal static void Raise(SettingCommittedEventArgs args) => Committed?.Invoke(args);
+    internal static bool Raise(SettingCommittedEventArgs args)
+    {
+        if (Committed is not { } handlers) return true;
+        bool refreshed = true;
+        foreach (Action<SettingCommittedEventArgs> handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                handler(new() { ModId = args.ModId, Context = args.Context, Authority = args.Authority,
+                    EffectiveJson = (JObject)args.EffectiveJson.DeepClone() });
+            }
+            catch (Exception ex)
+            {
+                refreshed = false;
+                SettingLog.Write("Settings", $"Notification failed: {ex.GetType().Name}");
+            }
+        }
+        return refreshed;
+    }
 }
 
 public static class SettingConfigMapper

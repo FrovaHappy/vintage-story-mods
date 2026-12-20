@@ -23,6 +23,9 @@
     </tbody>
   </table>
   <h3 style="color:#ffd57e;">Trading and world settings</h3>
+  <p>Hover over a setting to see its source and any pending value. If a server update fails, the settings dialog reports the failure. Further saves are blocked if recovery fails.</p>
+  <p>When reporting a settings issue, include the matching <code>SeraphSettingLib:Sync</code> lines from both debug logs.</p>
+  <p>Saving economy rules updates prices and active trading sessions during play. In multiplayer, server rules require admin permission. If another admin changed the same setting, review the conflict before saving again.</p>
   <table style="width:100%;border-collapse:collapse;background:#31261c;color:#dfd6cb;text-align:left;">
     <thead><tr style="background:#534231;color:#ffffff;"><th style="width:30%;padding:9px;">Module</th><th style="padding:9px;">What it does</th></tr></thead>
     <tbody>
@@ -76,6 +79,7 @@
         <td style="padding:10px;">Compare base value with a trader's actual offer.
           <details><summary style="color:#ffd57e;cursor:pointer;">Details</summary>
             <p>Enable <code>ShowValuationInInventoryTooltip</code> for an optional base estimate (off by default). The sale tooltip identifies the pricing source, condition, demand and remaining limits. Unverified goods have no default payout.</p>
+            <p>Flint chisels, Crimson King maple seeds and numbered pig tusks have base values. Each trader still decides which goods to buy.</p>
           </details>
         </td>
       </tr>

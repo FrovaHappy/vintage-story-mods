@@ -20,17 +20,12 @@ public sealed class ServerAutoLootService
         _lockedSlots = lockedSlots;
     }
 
-    public AutoLootAttempt TryLoot(IServerPlayer player, EntityBehaviorHarvestable behavior, AutoLootPolicy policy)
+    internal static AutoLootPlan Plan(EntityAgent player, EntityBehaviorHarvestable behavior, AutoLootPolicy policy)
     {
-        if (!policy.Enabled || player.Entity == null) return new AutoLootAttempt(false, Array.Empty<AutoLootedStack>());
-
-        Entity? entity = behavior.entity;
-        if (entity == null) return new AutoLootAttempt(false, Array.Empty<AutoLootedStack>());
-
+        if (!policy.Enabled) return AutoLootPlan.None(AutoLootReason.Disabled);
+        Entity entity = behavior.entity;
         IInventory inventory = behavior.Inventory;
-        if (inventory == null) return new AutoLootAttempt(false, Array.Empty<AutoLootedStack>());
-
-        double distance = entity.Pos.XYZ.DistanceTo(player.Entity.Pos.XYZ);
+        double distance = entity.Pos.XYZ.DistanceTo(player.Pos.XYZ);
         var sourceSlots = new List<AutoLootSourceSlot>(inventory.Count);
         for (int i = 0; i < inventory.Count; i++)
         {
@@ -41,15 +36,20 @@ public sealed class ServerAutoLootService
                 slot?.StackSize ?? 0));
         }
 
-        AutoLootPlan plan = AutoLootPlanner.BuildPlan(
+        return AutoLootPlanner.BuildPlan(
             sourceSlots,
             AutoLootPlanner.FromPolicy(policy),
-            player.Entity.Controls.Sneak,
+            player.Controls.Sneak,
             distance,
             entity is EntityPlayer);
+    }
 
-        if (!plan.ShouldLoot) return new AutoLootAttempt(false, Array.Empty<AutoLootedStack>());
+    public AutoLootAttempt TryLoot(IServerPlayer player, EntityBehaviorHarvestable behavior, AutoLootPolicy policy)
+    {
+        AutoLootPlan plan = Plan(player.Entity, behavior, policy);
+        if (!plan.ShouldLoot) return new AutoLootAttempt(plan.Reason, []);
 
+        IInventory inventory = behavior.Inventory;
         IInventory? backpack = player.InventoryManager.GetOwnInventory(GlobalConstants.backpackInvClassName);
         IInventory? hotbar = player.InventoryManager.GetOwnInventory(GlobalConstants.hotBarInvClassName);
 
@@ -78,7 +78,7 @@ public sealed class ServerAutoLootService
             }
         }
 
-        return new AutoLootAttempt(true, looted);
+        return new AutoLootAttempt(plan.Reason, looted);
     }
 
     private void MoveToPlayer(IServerPlayer player, ItemSlot source, IInventory? backpack, IInventory? hotbar)

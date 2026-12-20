@@ -41,6 +41,17 @@
 
 ## Fixed
 
+- **Settings recovery (`SeraphSettingLib`)**: Report module errors through the settings dialog and block further writes when recovery fails.
+
+- **Multiplayer settings (`SeraphSettingLib`)**: Show rule sources and pending values on hover to keep rows as compact as in single-player.
+
+- **Settings diagnostics (`SeraphSettingLib`)**: Debug logs now link each settings request to its server result and client refresh by request ID and revision.
+
+- **Live economy settings (`SeraphSettingLib`)**: Saving world rules now refreshes server pricing and active trading sessions. Concurrent edits are checked against the current world revision.
+
+- **Missing trade values (`ItemValuationRegistry`)**: Assign base values to flint chisels, Crimson King maple seeds and 19 numbered pig tusk variants.
+- **Single-player startup (`SeraphSettingLib`)**: Keep settings local in single-player and register the sync channel only in multiplayer.
+
 - **Supply limits (`SaturationCapRegistry`)**: New settings default to no unit cap and local unit limits no longer create implicit global volume limits.
 - **Lot payments (`PriceCalculator`)**: Check limits before accepting each lot, apply payout multipliers before rounding and enforce fractional buyback ceilings using the cheapest effective offer.
 - **Unknown items (`ItemValuationRegistry`)**: Remove flat payments for unidentified goods and unresolved recipe ingredients.

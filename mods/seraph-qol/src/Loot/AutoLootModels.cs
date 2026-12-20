@@ -9,7 +9,9 @@ public enum AutoLootReason
     OutOfRange,
     SneakRequired,
     PlayerCorpse,
-    Empty
+    Empty,
+    Filtered,
+    Failed
 }
 
 /// <summary>
@@ -30,10 +32,9 @@ public sealed record AutoLootPlan(bool ShouldLoot, IReadOnlyList<int> SlotIndice
 }
 
 /// <summary>
-/// Outcome of one auto-loot attempt. <see cref="Applied"/> is true when the planner
-/// allowed looting, so the client may have suppressed the carcass dialog.
+/// Planner decision and actual transfers, including partial moves.
 /// </summary>
-public readonly record struct AutoLootAttempt(bool Applied, IReadOnlyList<AutoLootedStack> Looted);
+public readonly record struct AutoLootAttempt(AutoLootReason Reason, IReadOnlyList<AutoLootedStack> Looted);
 
 /// <summary>
 /// One stack that was actually moved from a harvestable inventory into the player.

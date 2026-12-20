@@ -28,7 +28,14 @@
   "cancel": "Cancelar",
   "read-only": "Solo lectura",
   "complex": "Valor complejo (editar vía JSON)",
-  "saved": "Configuración guardada",
+  "saved": "Guardado y aplicado",
+  "conflict": "Conflicto: vuelve a editar los valores con !",
+  "unknown": "Resultado desconocido; revisa los ajustes",
+  "denied": "Ajustes del servidor de solo lectura",
+  "partial": "Guardado local; cambios del servidor rechazados",
+  "incompatible": "Sincronización no disponible o incompatible",
+  "blocked": "Falló la restauración; escritura bloqueada",
+  "refresh-pending": "Guardado en servidor; actualización local pendiente",
   "invalid": "Algunos valores eran inválidos y se normalizaron",
   "hotkey-open": "Abrir configuración"
 }

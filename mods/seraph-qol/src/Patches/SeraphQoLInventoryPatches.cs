@@ -6,6 +6,7 @@ using SeraphQoL.Config;
 using SeraphQoL.Inventory;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using Vintagestory.Client.NoObf;
 using Vintagestory.GameContent;
@@ -18,6 +19,45 @@ namespace SeraphQoL.Patches;
 [HarmonyPatch]
 public static class SeraphQoLCommonPatches
 {
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(ItemKnife), nameof(ItemKnife.OnHeldInteractStart))]
+    public static void TraceOnHeldInteractStart(EntityAgent byEntity, EntitySelection? entitySel, EnumHandHandling handling)
+    {
+        if (entitySel?.Entity != null) TraceKnife(byEntity, entitySel, "start", 0, handling);
+    }
+
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(ItemKnife), nameof(ItemKnife.OnHeldInteractCancel))]
+    public static void TraceOnHeldInteractCancel(EntityAgent byEntity, EntitySelection? entitySel, float secondsUsed,
+        EnumItemUseCancelReason cancelReason) => TraceKnife(byEntity, entitySel, "cancel", secondsUsed, cancelReason);
+
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(ItemKnife), nameof(ItemKnife.OnHeldInteractStop))]
+    public static void TraceOnHeldInteractStop(EntityAgent byEntity, EntitySelection? entitySel, float secondsUsed) =>
+        TraceKnife(byEntity, entitySel, "stop", secondsUsed, "-");
+
+    private static void TraceKnife(EntityAgent actor, EntitySelection? selection, string phase, float seconds, object detail)
+    {
+        if (PatchBindings.ForSide(actor.World.Side) is not SeraphQoLModSystem mod || !mod.Diagnostics.Enabled) return;
+        var target = selection?.Entity;
+        var harvest = target?.GetBehavior<EntityBehaviorHarvestable>();
+        mod.Diagnostics.Log("AutoLoot", "knife={0} side={1} actor={2} entity={3} code={4} seconds={5:F3} detail={6} shift={7} alive={8} harvested={9} enabled={10}",
+            phase, actor.World.Side, actor.EntityId, target?.EntityId ?? 0, target?.Code?.ToString() ?? "-",
+            seconds, detail, actor.Controls.ShiftKey, target?.Alive.ToString() ?? "-", harvest?.IsHarvested.ToString() ?? "-",
+            mod.SharedState.Policy.AutoLoot.Enabled);
+    }
+
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(EntityBehaviorHarvestable), nameof(EntityBehaviorHarvestable.SetHarvested))]
+    public static void TraceSetHarvested(EntityBehaviorHarvestable __instance)
+    {
+        var target = __instance.entity;
+        if (PatchBindings.ForSide(target.World.Side) is not SeraphQoLModSystem mod || !mod.Diagnostics.Enabled) return;
+        mod.Diagnostics.Log("AutoLoot", "cut side={0} entity={1} harvested={2} generated={3} empty={4}",
+            target.World.Side, target.EntityId, __instance.IsHarvested, __instance.DropsGenerated,
+            __instance.Inventory?.Empty.ToString() ?? "-");
+    }
+
     [HarmonyPostfix]
     [HarmonyPatch(typeof(InventoryBase), nameof(InventoryBase.GetSuitability))]
     public static void PostfixGetSuitability(ItemSlot targetSlot, ref float __result)
@@ -48,17 +88,19 @@ public static class SeraphQoLCommonPatches
 
     [HarmonyPrefix]
     [HarmonyPatch(typeof(EntityBehaviorHarvestable), nameof(EntityBehaviorHarvestable.OnInteract))]
-    public static bool PrefixHarvestableInteract(EntityBehaviorHarvestable __instance, EntityAgent byEntity)
+    public static bool PrefixHarvestableInteract(EntityBehaviorHarvestable __instance, EntityAgent byEntity,
+        ItemSlot itemslot, Vec3d hitPosition, EnumInteractMode mode)
     {
         if (__instance.entity?.World?.Side != EnumAppSide.Client) return true;
-        return PatchBindings.Client?.ShouldSuppressCreatureContents(__instance, byEntity) != true;
+        return mode != EnumInteractMode.Interact ||
+            PatchBindings.Client?.ShouldSuppressCreatureContents(__instance, byEntity, itemslot, hitPosition) != true;
     }
 
     [HarmonyPostfix]
     [HarmonyPatch(typeof(EntityBehaviorHarvestable), nameof(EntityBehaviorHarvestable.OnInteract))]
-    public static void PostfixHarvestableInteract(EntityBehaviorHarvestable __instance, EntityAgent byEntity)
+    public static void PostfixHarvestableInteract(EntityBehaviorHarvestable __instance, EntityAgent byEntity, EnumInteractMode mode)
     {
-        if (__instance.entity?.World?.Side != EnumAppSide.Server) return;
+        if (mode != EnumInteractMode.Interact || __instance.entity?.World?.Side != EnumAppSide.Server) return;
         if (byEntity is not EntityPlayer playerEntity) return;
         if (playerEntity.Player is not IServerPlayer serverPlayer) return;
 

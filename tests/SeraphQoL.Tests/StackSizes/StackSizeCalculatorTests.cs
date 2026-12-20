@@ -9,6 +9,46 @@ namespace SeraphQoL.Tests;
 
 public sealed class StackSizeCalculatorTests
 {
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(64, false)]
+    [InlineData(65, true)]
+    public void ReturningToVanillaChecksActualQuantity(int quantity, bool blocked)
+    {
+        var item = new Item { Code = new AssetLocation("game:butterfly-dead-acmonbluefemale"), MaxStackSize = 64 };
+        StackSizeBaseMaxCache.GetOrCapture(item);
+        StackSizeBaseMaxCache.ApplyLimit(item, 128);
+        var stack = new ItemStack(item, quantity);
+        var service = new StackSizeAssetsService();
+        Assert.Equal(blocked, service.WouldOverflow(stack, PolicyFor(StackSizePreset.Vanilla), out int target));
+        Assert.Equal(64, target);
+        Assert.Equal(quantity, stack.StackSize);
+        Assert.Equal(128, item.MaxStackSize);
+    }
+
+    [Fact]
+    public void LiveLimitPreservesExternalIncreaseButDetectsOwnReduction()
+    {
+        var item = new Item { MaxStackSize = 64 };
+        StackSizeBaseMaxCache.GetOrCapture(item);
+        item.MaxStackSize = 512;
+        Assert.Equal(512, StackSizeBaseMaxCache.ResolveLimit(item, 128));
+        StackSizeBaseMaxCache.ApplyLimit(item, 1024);
+        Assert.Equal(1024, item.MaxStackSize);
+        Assert.Equal(512, StackSizeBaseMaxCache.ResolveLimit(item, 128));
+        Assert.Equal(64, StackSizeBaseMaxCache.GetOrCapture(item));
+    }
+
+    [Theory]
+    [InlineData("game:stone-granite")]
+    [InlineData("game:barrel")]
+    public void ExpansionCapDoesNotShrinkLargerBaseStacks(string code)
+    {
+        var calculator = new StackSizeCalculator();
+        Assert.Equal(1024, calculator.CalculateTargetMaxStackSize(
+            MakeItem(code, 1024), PolicyFor(StackSizePreset.P1nksBalanced)));
+    }
+
     [Fact]
     public void Calculator_WhenVanillaOrDisabled_PreservesOriginalMaxStackSizes()
     {

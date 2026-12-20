@@ -63,7 +63,7 @@ public sealed class StackSizeCalculator
             ? Math.Max(scaled, categoryTarget)
             : scaled;
 
-        return Math.Clamp(target, 1, policy.MaxStackSizeCap);
+        return CapExpansion(vanilla, target, policy.MaxStackSizeCap);
     }
 
     private static int ScaleStackable(int vanilla, double categoryMultiplier, StackPolicy policy)
@@ -75,6 +75,9 @@ public sealed class StackSizeCalculator
 
         double combined = policy.GlobalMultiplier * categoryMultiplier;
         int scaled = (int)Math.Round(vanilla * combined, MidpointRounding.AwayFromZero);
-        return Math.Clamp(scaled, 1, policy.MaxStackSizeCap);
+        return CapExpansion(vanilla, scaled, policy.MaxStackSizeCap);
     }
+
+    private static int CapExpansion(int original, int target, int cap) =>
+        Math.Clamp(target, 1, Math.Max(original, cap));
 }

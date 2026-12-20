@@ -1,3 +1,4 @@
+using Modules.Setting;
 using Newtonsoft.Json.Linq;
 using SeraphQoL.Config;
 using SeraphQoL.Fauna;
@@ -13,6 +14,14 @@ namespace SeraphQoL.Loot;
 /// </summary>
 public sealed class LootProfileService
 {
+    internal SettingsApplication PrepareChange(ICoreServerAPI api, SeraphQoLServerConfig before, SeraphQoLServerConfig after)
+    {
+        if (after.EnableLootProfile && (api.ModLoader.IsModEnabled("betterloot")
+            || LootProfileLoader.Load(api.Assets, after.LootProfileId) == null))
+            throw new InvalidOperationException("settings-error-loot-profile");
+        return new(() => ApplyToEntityTypes(api, after), () => ApplyToEntityTypes(api, before));
+    }
+
     private const string HarvestableBehaviorCode = "harvestable";
     private const string DropsByTypeKey = "dropsByType";
 

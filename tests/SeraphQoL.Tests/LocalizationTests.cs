@@ -10,6 +10,15 @@ public sealed class LocalizationTests
 {
     private static readonly string[] SupportedLocales = ["en", "es-es", "es-419", "ru"];
 
+    [Fact]
+    public void SettingsHelpDoesNotContainBareComparisonOperators()
+    {
+        foreach (var lang in LoadAllLangFiles().Values)
+            foreach (var (key, text) in lang)
+                if (key.StartsWith("config-") && key.EndsWith("-comment"))
+                    Assert.DoesNotMatch(@"[<>]=?\s*\d", text);
+    }
+
     private static string GetAssetsDir()
     {
         DirectoryInfo? dir = new(AppContext.BaseDirectory);

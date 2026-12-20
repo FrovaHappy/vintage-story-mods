@@ -8,6 +8,67 @@ namespace SeraphQoL.Tests;
 public sealed class BackpackResizeTests
 {
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EquippedResizeDefersDropsAndRestoresBagOnFailure(bool commit)
+    {
+        var item = new Item { Code = new AssetLocation("game:stick") };
+        var bag = new ItemStack(item, 1);
+        var slots = new TreeAttribute();
+        slots["slot-17"] = new ItemstackAttribute(new ItemStack(item, 7));
+        var tree = new TreeAttribute();
+        tree["slots"] = slots;
+        bag.Attributes["backpack"] = tree;
+        var resize = new BackpackResize();
+        int dropped = 0;
+        resize.Capture(bag);
+        var overflow = BackpackAssetsService.ExtractOverflowAndSyncHeldBag(bag, 12, null);
+        resize.Defer(() => dropped += Assert.Single(overflow).StackSize);
+        Assert.Equal(0, dropped);
+        if (!commit) resize.Restore();
+        resize.Finish();
+        resize.Finish();
+        Assert.Equal(commit ? 7 : 0, dropped);
+        Assert.Equal(!commit, bag.Attributes.GetTreeAttribute("backpack").GetTreeAttribute("slots").HasAttribute("slot-17"));
+    }
+
+    [Fact]
+    public void ShrinkWithoutDestinationPreservesOverflowUntilPlayerIsReady()
+    {
+        var slots = new TreeAttribute();
+        var item = new Item { Code = new AssetLocation("game:stick") };
+        slots["slot-17"] = new ItemstackAttribute(new ItemStack(item, 7));
+        Assert.Empty(BackpackAssetsService.ExtractOverflowAndSyncSlots(slots, 12, canDrop: false));
+        Assert.True(slots.HasAttribute("slot-17"));
+        Assert.Equal(7, Assert.Single(BackpackAssetsService.ExtractOverflowAndSyncSlots(slots, 12)).StackSize);
+        Assert.Empty(BackpackAssetsService.ExtractOverflowAndSyncSlots(slots, 12));
+    }
+
+    [Fact]
+    public void IntegratedReplicaCopiesAbsoluteCapacityOnlyOnce()
+    {
+        var item = new Item { Code = new AssetLocation("game:leatherbackpack"),
+            Attributes = JsonObject.FromJson("{\"backpack\":{\"quantitySlots\":12}}") };
+        var slots = new Dictionary<string, int> { ["game:leatherbackpack"] = 18 };
+        Assert.True(BackpackAssetsService.MirrorCapacity(item, slots));
+        Assert.Equal(18, item.Attributes["backpack"]["quantitySlots"].AsInt());
+        Assert.False(BackpackAssetsService.MirrorCapacity(item, slots));
+        Assert.False(BackpackAssetsService.MirrorCapacity(item, new Dictionary<string, int>()));
+    }
+
+    [Fact]
+    public void FailedClientRefreshAllowsSamePolicyToBeRetried()
+    {
+        var registry = new SeraphQoL.Policy.SharedStateRegistry();
+        var next = SeraphQoL.Policy.SharedPolicy.Vanilla with { Version = 5 };
+        int attempts = 0;
+        registry.PolicyChanged += _ => { if (++attempts == 1) throw new InvalidOperationException(); };
+        Assert.Throws<InvalidOperationException>(() => registry.TryApplySnapshot(next));
+        Assert.True(registry.TryApplySnapshot(next));
+        Assert.False(registry.TryApplySnapshot(next));
+    }
+
+    [Theory]
     [InlineData("slot-0", true, 0)]
     [InlineData("slot-15", true, 15)]
     [InlineData("slot-", false, -1)]

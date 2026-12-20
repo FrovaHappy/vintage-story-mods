@@ -45,7 +45,8 @@ public class InMemorySettingsStorage : ISettingsStorage
         Set(Key("server-config", modId, worldId), data);
 
     public long LoadServerVersion(string modId, string worldId) =>
-        long.TryParse(GetRaw(Key("server-version", modId, worldId)) ?? "0", out long v) ? v : 0;
+        LoadServerConfig(modId, worldId)?.Value<long?>("__revision") ??
+        (long.TryParse(GetRaw(Key("server-version", modId, worldId)) ?? "0", out long v) ? v : 0);
 
     public void SaveServerVersion(string modId, string worldId, long version) =>
         SetRaw(Key("server-version", modId, worldId), version.ToString());
@@ -69,8 +70,7 @@ public class InMemorySettingsStorage : ISettingsStorage
 /// </summary>
 public sealed class VsSettingsStorage : ISettingsStorage
 {
-    public static ICoreServerAPI? SingleplayerServerApi { get; set; }
-    private IWorldManagerAPI? WorldManager => (_api as ICoreServerAPI)?.WorldManager ?? SingleplayerServerApi?.WorldManager;
+    private IWorldManagerAPI? WorldManager => (_api as ICoreServerAPI)?.WorldManager;
     private const string StorePrefix = "seraphsettinglib";
     private readonly ICoreAPI _api;
 
@@ -103,6 +103,7 @@ public sealed class VsSettingsStorage : ISettingsStorage
         WriteStoreData($"{StorePrefix}:{modId}:server", data);
 
     public long LoadServerVersion(string modId, string worldId) =>
+        LoadServerConfig(modId, worldId)?.Value<long?>("__revision") ??
         ReadStoreData($"{StorePrefix}:{modId}:server-version")?.Value<long>("version") ?? 0;
 
     public void SaveServerVersion(string modId, string worldId, long version) =>

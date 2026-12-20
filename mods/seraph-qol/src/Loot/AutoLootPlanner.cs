@@ -31,15 +31,18 @@ public static class AutoLootPlanner
         if (distance > options.MaxDistance) return AutoLootPlan.None(AutoLootReason.OutOfRange);
 
         var indices = new List<int>(slots.Count);
+        bool hasContents = false;
         foreach (AutoLootSourceSlot slot in slots)
         {
-            if (slot.StackSize <= 0 || string.IsNullOrWhiteSpace(slot.ItemCode)) continue;
+            if (slot.StackSize <= 0) continue;
+            hasContents = true;
+            if (string.IsNullOrWhiteSpace(slot.ItemCode)) continue;
             if (CodePatternMatcher.MatchesAny(slot.ItemCode, options.Blacklist)) continue;
             indices.Add(slot.SlotIndex);
         }
 
         return indices.Count == 0
-            ? AutoLootPlan.None(AutoLootReason.Empty)
+            ? AutoLootPlan.None(hasContents ? AutoLootReason.Filtered : AutoLootReason.Empty)
             : new AutoLootPlan(true, indices, AutoLootReason.Ready);
     }
 }

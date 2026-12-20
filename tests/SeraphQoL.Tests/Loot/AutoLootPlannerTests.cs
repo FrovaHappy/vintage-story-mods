@@ -28,6 +28,15 @@ public sealed class AutoLootPlannerTests
     }
 
     [Fact]
+    public void FilteredContentsAreNotAnEmptyCorpse()
+    {
+        var plan = AutoLootPlanner.BuildPlan([Slot(0, "game:gear-rusty", 1)],
+            Options(blacklist: ["game:gear-*"]), false, 1, false);
+        Assert.False(plan.ShouldLoot);
+        Assert.Equal(AutoLootReason.Filtered, plan.Reason);
+    }
+
+    [Fact]
     public void BuildPlan_Disabled_ReturnsEmptyPlan()
     {
         AutoLootPlan plan = AutoLootPlanner.BuildPlan(

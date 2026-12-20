@@ -22,6 +22,8 @@
 ## Vanilla-First Defaults
 
 - Fauna starts on the `Vanilla` preset: `EnableFaunaRebalance` is off and all health/drop multipliers are `1.0`. Animal balance only changes after selecting another preset or editing multipliers manually.
+- Each module validates its own changes. Failed server updates restore started modules in reverse order. Failed recovery blocks further writes. Equipped backpacks retain their original contents for rollback until the save succeeds.
+- Stack expansion caps preserve higher base limits. Live reductions check online players' inventories, cursors and open containers. The server debug log identifies the first oversized stack. Closed storage and offline inventories are not scanned or rewritten.
 - Stack sizes, backpack capacity, AutoLoot and loot profiles remain opt-in and disabled by default, so a fresh install keeps vanilla inventory and loot behavior until those modules are enabled.
 - Los límites de stack se calculan desde una base original inmutable por collectible: las resincronizaciones de política no duplican el máximo, por lo que los merges del cliente coinciden con el servidor y no dejan stacks fantasma. En single-player solo el servidor integrado aplica la política sobre los collectibles compartidos, evitando que el cliente vuelva a duplicar la base; la capacidad de mochila sigue la misma regla.
 - The settings dialog (`Ctrl+Alt+O`) uses vanilla controls and needs no extra UI mod. The sidebar groups 21 sections into six client topics and four server topics. Hover over a name for saved values and permissions. A gold dot marks unsaved changes. Reset (≈) turns gold for non-default values. In single-player, globes turn gold when values match global settings. Click a section globe to inherit global values for the entire group, then Save or Discard. Individual globes also allow confirmed global changes.
@@ -48,6 +50,11 @@ The server saves favorites and locked slots per player. Legacy lock imports resu
 - Vanilla behaviour is preserved when these options are off: chimney placement, ignitable items, `Ctrl` fast-add, ignition timing, burning time and the post-smelt block break are untouched.
 
 ## Loot & Accessibility Integrations
+
+- If AutoLoot is still waiting after 1.5 seconds, the client tries to open the harvested carcass through the vanilla interaction. Interact again while waiting to open it sooner. Only the server transfers loot.
+- To troubleshoot interrupted harvesting, enable client and server debug logging. Compare `[SeraphQoL:AutoLoot]` entries for the same entity in both debug logs. `knife` records start, cancellation or stop; `cut` records the harvest callback.
+- The integrated server applies single-player world rules. Multiplayer admins can change them live through the shared settings channel. Hover over a setting to see its source and pending value. Review conflicting edits before saving again. Smaller backpacks can be saved: items in removed slots drop at the player's feet with a chat notice. Pick them up before they despawn.
+- Single-player clients copy exact bag capacities from the server. To investigate a save, match `[SeraphSettingLib:Sync]` request IDs in the client and server debug logs and check `[SeraphQoL:Settings]` for inventory slot counts.
 
 - **AutoLoot** is opt-in and server-authoritative: it runs from a server-side harvest interaction postfix and moves slots through the existing rollback-safe executor. It respects locked slots, maximum distance, optional sneak, player-corpse protection, and a wildcard blacklist. Empty carcasses close cleanly even when they hold no loot, and the contents dialog is suppressed while AutoLoot applies so it never flashes open and closed; leftover items open it. It is skipped automatically when `autolootreforged` is enabled.
 - **Buried loot particles** are client-side and subtle: ruined wooden and reed chests (including empty rubble), cracked loot vessels and bony soil emit faint plumes that rise up to 1.5 blocks, so shallow burials can be spotted without turning loot into beacons. Bony soil particles are off by default.

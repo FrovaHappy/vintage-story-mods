@@ -13,7 +13,7 @@ namespace Modules.Setting;
 /// SettingModuleHub; the highest implementation version is the active host and owns UI/network
 /// while other copies expose their providers through a JSON bridge.
 /// </summary>
-public sealed class SettingModuleRuntime
+public sealed partial class SettingModuleRuntime
 {
     public const string ChannelName = "seraphsettinglib";
     public const string OpenHotkeyCode = "seraphsettinglib.open";
@@ -29,10 +29,8 @@ public sealed class SettingModuleRuntime
     private IServerNetworkChannel? _serverChannel;
     private readonly Dictionary<string, SettingsWorkspace> _clientWorkspaces = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, SettingsWorkspace> _serverWorkspaces = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, PendingSnapshot> _pendingSnapshots = new(StringComparer.OrdinalIgnoreCase);
     private GuiDialogSettings? _dialog;
     private Action? _onLevelFinalize;
-    private PlayerDelegate? _onPlayerNowPlaying;
     private Action<SettingCommittedEventArgs>? _onCommitted;
     private ISettingsProvider? _localProvider;
     private SettingProviderBridge? _localProviderBridge;
@@ -42,7 +40,6 @@ public sealed class SettingModuleRuntime
     public SettingManager Manager => _manager ?? throw new InvalidOperationException("SettingsModSystem is not started.");
     public event Action? SettingsChanged;
 
-    private sealed record PendingSnapshot(JObject Json, long Version, bool IsAdmin);
 
     public void Start(ICoreAPI api, string modId, string modVersion)
     {
@@ -54,7 +51,7 @@ public sealed class SettingModuleRuntime
         if (api is ICoreServerAPI serverApi)
         {
             _sapi = serverApi;
-            VsSettingsStorage.SingleplayerServerApi = serverApi;
+            _authority.Trace = TraceSync;
         }
         _manager = new SettingManager(new VsSettingsStorage(api));
         _onCommitted = OnAnyCommitted;
@@ -133,18 +130,13 @@ public sealed class SettingModuleRuntime
             if (_clientWorkspaces.TryGetValue(modId, out SettingsWorkspace? existing)) return existing;
             string worldId = ResolveWorldId(_capi.World);
             bool isSingle = _capi.IsSinglePlayer;
-            bool admin = isSingle || (_capi.World.Player?.HasPrivilege(Privilege.controlserver) ?? false);
-            if (_pendingSnapshots.TryGetValue(modId, out PendingSnapshot? pending)) admin = pending.IsAdmin;
             SettingsWorkspace? created = isSingle
-                ? _manager.OpenSingleplayer(modId, worldId, true)
-                : _manager.OpenMultiplayerClient(modId, worldId, admin);
+                ? SettingsWorkspace.OpenSingleplayer(_manager, _manager.GetRuntime(modId), worldId, true, replica: true)
+                : _manager.OpenMultiplayerClient(modId, worldId, false);
             if (created == null) return null;
             _clientWorkspaces[modId] = created;
-            if (pending != null)
-            {
-                created.ApplyServerSnapshot(pending.Json, pending.Version);
-                _pendingSnapshots.Remove(modId);
-            }
+            created.Replica = true;
+            created.PromoteRequest = (draft, key) => SendProposal(draft, created.Proposal(draft, key), key).Success;
             return created;
         }
         if (_sapi != null)
@@ -154,7 +146,11 @@ public sealed class SettingModuleRuntime
             SettingsWorkspace? created = _sapi.Server.IsDedicated
                 ? _manager.OpenMultiplayerServer(modId, ResolveWorldId(_sapi.World), true)
                 : _manager.OpenSingleplayer(modId, ResolveWorldId(_sapi.World), true);
-            if (created != null) _serverWorkspaces[modId] = created;
+            if (created != null)
+            {
+                _serverWorkspaces[modId] = created;
+                created.Prepare = (json, revision) => PrepareProvider(modId, json, revision);
+            }
             return created;
         }
         return null;
@@ -224,22 +220,24 @@ public sealed class SettingModuleRuntime
                 return new SettingCommitResult { Success = false, Error = $"Invalid value for '{key}'." };
             }
         }
+        if (workspace.Replica && !workspace.IsMultiplayer && (!workspace.Ready || _pending.ContainsKey(modId))
+            && values.All(v => workspace.AllDescriptors.Any(d => d.Authority == SettingAuthority.Client
+                && (d.EffectiveId == v.Key || d.JsonKey == v.Key))))
+        {
+            if (!_queuedPreferences.TryGetValue(modId, out var queued)) _queuedPreferences[modId] = queued = new();
+            foreach (var (key, value) in values) queued[key] = SettingRawValue.From(value.Token);
+            return new() { Success = true, ServerNeedsCommit = true };
+        }
         return SaveDraftAndSync(draft);
     }
 
     public SettingCommitResult SaveDraftAndSync(SettingsDraft draft)
     {
-        SettingCommitResult result = draft.Save();
-        if (result.Success && result.ServerNeedsCommit && result.ServerSnapshotJson != null)
-        {
-            if (_capi == null || _capi.IsSinglePlayer || _clientChannel == null)
-                return new SettingCommitResult { Error = "Server connection unavailable." };
-            _clientChannel.SendPacket(new SettingsCommitRequestPacket
-            {
-                ModId = draft.Workspace.ModId,
-                Json = JsonConvert.SerializeObject(result.ServerSnapshotJson, Formatting.None)
-            });
-        }
+        if (_pending.ContainsKey(draft.Workspace.ModId)) return new() { Error = "waiting" };
+        var result = SendProposal(draft, draft.Save(), "");
+        if (_capi != null && !result.ServerNeedsCommit)
+            _statuses[draft.Workspace.ModId] = result.Success ? "saved" :
+                result.Error is "partial" or "conflict" or "denied" or "incompatible" ? result.Error : "failed";
         SettingsChanged?.Invoke();
         return result;
     }
@@ -253,6 +251,7 @@ public sealed class SettingModuleRuntime
             return;
         }
         _dialog.PrepareToOpen();
+        RequestState();
         _dialog.Open();
     }
 
@@ -261,11 +260,11 @@ public sealed class SettingModuleRuntime
         _sapi = api;
         _sideName = api.Side.ToString();
         RegisterCandidate();
-        VsSettingsStorage.SingleplayerServerApi = api;
         if (!SettingModuleHub.IsActiveHost(this)) return;
         EnsureRemoteProvidersRegistered();
         if (!api.Server.IsDedicated) return;
 
+        api.Event.PlayerDisconnect += ForgetClient;
         _serverChannel = api.Network.RegisterChannel(ChannelName)
             .RegisterMessageType<SettingsSnapshotPacket>()
             .RegisterMessageType<SettingsCommitRequestPacket>()
@@ -274,8 +273,6 @@ public sealed class SettingModuleRuntime
             .SetMessageHandler<SettingsCommitRequestPacket>(OnServerCommitRequest)
             .SetMessageHandler<SettingsSyncRequestPacket>(OnServerSyncRequest);
 
-        _onPlayerNowPlaying = player => SendAllSnapshots(player);
-        api.Event.PlayerNowPlaying += _onPlayerNowPlaying;
     }
 
     public void StartClientSide(ICoreClientAPI api)
@@ -285,19 +282,20 @@ public sealed class SettingModuleRuntime
         RegisterCandidate();
         if (!SettingModuleHub.IsActiveHost(this)) return;
         EnsureRemoteProvidersRegistered();
-        _clientChannel = api.Network.RegisterChannel(ChannelName)
-            .RegisterMessageType<SettingsSnapshotPacket>()
-            .RegisterMessageType<SettingsCommitRequestPacket>()
-            .RegisterMessageType<SettingsCommitResultPacket>()
-            .RegisterMessageType<SettingsSyncRequestPacket>()
-            .SetMessageHandler<SettingsSnapshotPacket>(OnClientSnapshot)
-            .SetMessageHandler<SettingsCommitResultPacket>(OnClientCommitResult);
-
-        _onLevelFinalize = () =>
+        if (!api.IsSinglePlayer)
         {
-            if (!api.IsSinglePlayer) _clientChannel?.SendPacket(new SettingsSyncRequestPacket());
-        };
+            _clientChannel = api.Network.RegisterChannel(ChannelName)
+                .RegisterMessageType<SettingsSnapshotPacket>()
+                .RegisterMessageType<SettingsCommitRequestPacket>()
+                .RegisterMessageType<SettingsCommitResultPacket>()
+                .RegisterMessageType<SettingsSyncRequestPacket>()
+                .SetMessageHandler<SettingsSnapshotPacket>(OnClientSnapshot)
+                .SetMessageHandler<SettingsCommitResultPacket>(OnClientCommitResult);
+
+        }
+        _onLevelFinalize = () => RequestState();
         api.Event.LevelFinalize += _onLevelFinalize;
+        _tick = api.Event.RegisterGameTickListener(_ => CheckTimeout(), 1000);
 
         _dialog = new GuiDialogSettings(api, this);
         api.Input.RegisterHotKey(OpenHotkeyCode, SettingLocalization.Get("seraphsettinglib", "hotkey-open"), GlKeys.O, HotkeyType.GUIOrOtherControls, ctrlPressed: true, altPressed: true);
@@ -308,139 +306,23 @@ public sealed class SettingModuleRuntime
         });
     }
 
-    private void SendAllSnapshots(IServerPlayer player)
-    {
-        if (_manager == null || _sapi == null || _serverChannel == null) return;
-        EnsureRemoteProvidersRegistered();
-        bool isAdmin = player.HasPrivilege(Privilege.controlserver);
-        foreach (ISettingsProvider provider in _manager.Providers)
-        {
-            SettingsWorkspace? workspace = GetLocalWorkspace(provider.ModId);
-            if (workspace == null) continue;
-            JObject snapshot = workspace.ExportServerSnapshotJson();
-            _serverChannel.SendPacket(new SettingsSnapshotPacket
-            {
-                ModId = provider.ModId,
-                Json = JsonConvert.SerializeObject(snapshot, Formatting.None),
-                Version = workspace.ServerVersion,
-                IsAdmin = isAdmin
-            }, player);
-        }
-    }
-
-    private void OnServerSyncRequest(IServerPlayer player, SettingsSyncRequestPacket packet)
-    {
-        SendAllSnapshots(player);
-    }
-
-    private void OnServerCommitRequest(IServerPlayer player, SettingsCommitRequestPacket packet)
-    {
-        if (_serverChannel == null || _manager == null) return;
-        if (!player.HasPrivilege(Privilege.controlserver))
-        {
-            _serverChannel.SendPacket(new SettingsCommitResultPacket
-            {
-                ModId = packet.ModId,
-                Success = false,
-                Error = "Privilege.controlserver required."
-            }, player);
-            return;
-        }
-        SettingsWorkspace? workspace = GetLocalWorkspace(packet.ModId);
-        if (workspace == null)
-        {
-            _serverChannel.SendPacket(new SettingsCommitResultPacket { ModId = packet.ModId, Success = false, Error = "Provider is not active." }, player);
-            return;
-        }
-        try
-        {
-            JObject proposed = JObject.Parse(packet.Json);
-            SettingCommitResult result = workspace.CommitServerSettings(proposed, isAdmin: true);
-            _serverChannel.SendPacket(new SettingsCommitResultPacket
-            {
-                ModId = packet.ModId,
-                Success = result.Success,
-                Error = result.Error ?? string.Empty
-            }, player);
-            if (!result.Success) return;
-
-            JObject snapshot = workspace.ExportServerSnapshotJson();
-            string json = JsonConvert.SerializeObject(snapshot, Formatting.None);
-            foreach (IPlayer online in _sapi!.World.AllOnlinePlayers)
-            {
-                if (online is not IServerPlayer serverPlayer) continue;
-                _serverChannel.SendPacket(new SettingsSnapshotPacket
-                {
-                    ModId = packet.ModId,
-                    Json = json,
-                    Version = workspace.ServerVersion,
-                    IsAdmin = serverPlayer.HasPrivilege(Privilege.controlserver)
-                }, serverPlayer);
-            }
-        }
-        catch (Exception ex)
-        {
-            SettingLog.Write("Settings", $"Rejected commit for '{packet.ModId}': {ex.Message}");
-            _serverChannel.SendPacket(new SettingsCommitResultPacket { ModId = packet.ModId, Success = false, Error = ex.Message }, player);
-        }
-    }
-
-    private void OnClientSnapshot(SettingsSnapshotPacket packet)
-    {
-        if (_manager == null || _capi == null) return;
-        if (!_manager.IsProviderActive(packet.ModId)) return;
-        JObject json;
-        try
-        {
-            json = JObject.Parse(packet.Json);
-        }
-        catch (JsonException ex)
-        {
-            SettingLog.Write("Settings", $"Ignored invalid snapshot for '{packet.ModId}': {ex.Message}");
-            return;
-        }
-        if (_clientWorkspaces.TryGetValue(packet.ModId, out SettingsWorkspace? workspace))
-        {
-            bool changed = workspace.ApplyServerSnapshot(json, packet.Version, packet.IsAdmin);
-            if (changed)
-            {
-                SettingsChanged?.Invoke();
-                if (_dialog != null && _dialog.IsOpened() && _dialog.SelectedModId == packet.ModId)
-                {
-                    _capi.Event.EnqueueMainThreadTask(() => _dialog?.RefreshFromExternal(), "seraphsettinglib-refresh");
-                }
-            }
-            return;
-        }
-        _pendingSnapshots[packet.ModId] = new PendingSnapshot(json, packet.Version, packet.IsAdmin);
-        if (_dialog != null && _dialog.IsOpened() && _dialog.SelectedModId == packet.ModId)
-        {
-            _capi.Event.EnqueueMainThreadTask(() => _dialog?.RefreshFromExternal(), "seraphsettinglib-refresh");
-        }
-    }
-
-    private void OnClientCommitResult(SettingsCommitResultPacket packet)
-    {
-        if (!packet.Success)
-        {
-            SettingLog.Write("Settings", $"Server rejected settings for '{packet.ModId}': {packet.Error}");
-            _capi?.Event.EnqueueMainThreadTask(() => _dialog?.ShowRejection(packet.ModId), "settings-rejected");
-        }
-        SettingsChanged?.Invoke();
-    }
-
     private void OnAnyCommitted(SettingCommittedEventArgs args)
     {
+        if (args.Context.IsServer != (_sapi != null)) return;
         if (_capi != null && _dialog != null && _dialog.IsOpened())
         {
             _capi.Event.EnqueueMainThreadTask(() => _dialog?.RefreshFromExternal(), "seraphsettinglib-refresh");
         }
         if (!SettingModuleHub.IsActiveHost(this)) return;
+        if (_sapi != null && _serverWorkspaces.TryGetValue(args.ModId, out var ws)
+            && (args.Authority == SettingAuthority.Server || !ws.IsMultiplayer)) Distribute(ws);
         string effectiveJson = JsonConvert.SerializeObject(args.EffectiveJson, Formatting.None);
         string contextJson = SettingProviderBridge.CommitContextJson(args.Context);
         foreach (object other in SettingModuleHub.GetOtherHosts(this))
         {
-            SettingModuleHub.Invoke(other, "BridgeRaiseCommitted", args.ModId, args.Authority.ToString(), effectiveJson, contextJson);
+            if (!SettingModuleHub.Invoke<bool>(other, "BridgeRaiseCommitted", args.ModId, args.Authority.ToString(), effectiveJson, contextJson)
+                && _capi != null && ReferenceEquals(other, ProviderHost(args.ModId)))
+                throw new InvalidOperationException("Client provider refresh failed");
         }
     }
 
@@ -506,7 +388,7 @@ public sealed class SettingModuleRuntime
         return SerializeCommitResult(SetValuesAndSaveLocal(modId, values.ToArray()));
     }
 
-    public void BridgeRaiseCommitted(string modId, string authorityName, string effectiveJson, string contextJson)
+    public bool BridgeRaiseCommitted(string modId, string authorityName, string effectiveJson, string contextJson)
     {
         SettingAuthority authority = Enum.TryParse(authorityName, ignoreCase: true, out SettingAuthority parsedAuthority)
             ? parsedAuthority
@@ -521,7 +403,7 @@ public sealed class SettingModuleRuntime
         {
             effective = new JObject();
         }
-        SettingsEvents.Raise(new SettingCommittedEventArgs
+        return SettingsEvents.Raise(new SettingCommittedEventArgs
         {
             ModId = modId,
             Authority = authority,
@@ -568,7 +450,17 @@ public sealed class SettingModuleRuntime
     {
         SettingModuleHub.UnregisterCandidate(this);
         if (_onCommitted != null) SettingsEvents.Committed -= _onCommitted;
-        if (_sapi != null && _onPlayerNowPlaying != null) _sapi.Event.PlayerNowPlaying -= _onPlayerNowPlaying;
+        _disposed = true;
+        if (_sapi != null && _serverChannel != null) _sapi.Event.PlayerDisconnect -= ForgetClient;
+        if (_tick != 0) _capi?.Event.UnregisterGameTickListener(_tick);
+        _pending.Clear();
+        _queuedPreferences.Clear();
+        _clients.Clear();
+        _clientWorkspaces.Clear();
+        _serverWorkspaces.Clear();
+        _deferred.Clear();
+        _received.Clear();
+        _statuses.Clear();
         if (_capi != null && _onLevelFinalize != null) _capi.Event.LevelFinalize -= _onLevelFinalize;
         _dialog?.Dispose();
     }
