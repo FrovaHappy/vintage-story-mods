@@ -18,8 +18,18 @@ jobs:
   refresh:
     name: Refresh the Publish to ModDB tag dropdown
     runs-on: ubuntu-latest
+    environment: release
 
     steps:
+      - name: Check release token availability
+        env:
+          PAT_TOKEN: ${{ secrets.PAT_TOKEN }}
+        run: |
+          if [[ -z "$PAT_TOKEN" ]]; then
+            echo "::error::PAT_TOKEN is unavailable. Check Settings > Environments > release > Environment secrets."
+            exit 1
+          fi
+
       - name: Checkout default branch
         uses: actions/checkout@v4
         with:

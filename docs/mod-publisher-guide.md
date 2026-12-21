@@ -198,4 +198,4 @@ node scripts/update-publish-options.mjs
 
 El script lee `git tag`, se queda con los últimos 10 tags de cada mod, ordena por versión y reescribe únicamente el bloque entre `# BEGIN MODDB_PUBLISH_TAGS` y `# END MODDB_PUBLISH_TAGS` en `.github/workflows/publish-moddb.yml`.
 
-> **PAT_TOKEN**: tanto `Build and Release` como `Refresh ModDB publish options` commitean cambios en `.github/workflows/publish-moddb.yml`. El token debe tener los scopes `repo` y `workflow`; si falta `workflow`, el push falla con un error de permisos.
+> **PAT_TOKEN**: configurar el secreto en *Settings → Environments → release → Environment secrets*. Tanto `Build and Release` como `Refresh ModDB publish options` usan ese entorno para actualizar `.github/workflows/publish-moddb.yml`. Si el entorno restringe ramas y tags, permitir la rama de publicación y los tags `seraphqol-v*` y `tradersoverhaul-v*` que activan el refresco. Para un PAT clásico se requieren los scopes `repo` y `workflow`. Si el secreto no está disponible, el refresco falla antes del checkout.
