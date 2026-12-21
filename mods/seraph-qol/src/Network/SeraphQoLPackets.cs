@@ -533,4 +533,13 @@ public sealed class AutoLootCompletedPacket
     [ProtoMember(2)] public List<AutoLootedItemPacket> Items { get; set; } = new();
     [ProtoMember(3)] public bool HasLeftovers { get; set; }
     [ProtoMember(4)] public string? OperationId { get; set; }
+    [ProtoMember(5)] public long RequestId { get; set; }
+    [ProtoMember(6)] public Loot.AutoLootReason Reason { get; set; }
+}
+
+[ProtoContract]
+public sealed class AutoLootRequestPacket
+{
+    [ProtoMember(1)] public long EntityId { get; set; }
+    [ProtoMember(2)] public long RequestId { get; set; }
 }

@@ -20,45 +20,6 @@ namespace SeraphQoL.Patches;
 public static class SeraphQoLCommonPatches
 {
     [HarmonyPostfix]
-    [HarmonyPatch(typeof(ItemKnife), nameof(ItemKnife.OnHeldInteractStart))]
-    public static void TraceOnHeldInteractStart(EntityAgent byEntity, EntitySelection? entitySel, EnumHandHandling handling)
-    {
-        if (entitySel?.Entity != null) TraceKnife(byEntity, entitySel, "start", 0, handling);
-    }
-
-    [HarmonyPostfix]
-    [HarmonyPatch(typeof(ItemKnife), nameof(ItemKnife.OnHeldInteractCancel))]
-    public static void TraceOnHeldInteractCancel(EntityAgent byEntity, EntitySelection? entitySel, float secondsUsed,
-        EnumItemUseCancelReason cancelReason) => TraceKnife(byEntity, entitySel, "cancel", secondsUsed, cancelReason);
-
-    [HarmonyPostfix]
-    [HarmonyPatch(typeof(ItemKnife), nameof(ItemKnife.OnHeldInteractStop))]
-    public static void TraceOnHeldInteractStop(EntityAgent byEntity, EntitySelection? entitySel, float secondsUsed) =>
-        TraceKnife(byEntity, entitySel, "stop", secondsUsed, "-");
-
-    private static void TraceKnife(EntityAgent actor, EntitySelection? selection, string phase, float seconds, object detail)
-    {
-        if (PatchBindings.ForSide(actor.World.Side) is not SeraphQoLModSystem mod || !mod.Diagnostics.Enabled) return;
-        var target = selection?.Entity;
-        var harvest = target?.GetBehavior<EntityBehaviorHarvestable>();
-        mod.Diagnostics.Log("AutoLoot", "knife={0} side={1} actor={2} entity={3} code={4} seconds={5:F3} detail={6} shift={7} alive={8} harvested={9} enabled={10}",
-            phase, actor.World.Side, actor.EntityId, target?.EntityId ?? 0, target?.Code?.ToString() ?? "-",
-            seconds, detail, actor.Controls.ShiftKey, target?.Alive.ToString() ?? "-", harvest?.IsHarvested.ToString() ?? "-",
-            mod.SharedState.Policy.AutoLoot.Enabled);
-    }
-
-    [HarmonyPostfix]
-    [HarmonyPatch(typeof(EntityBehaviorHarvestable), nameof(EntityBehaviorHarvestable.SetHarvested))]
-    public static void TraceSetHarvested(EntityBehaviorHarvestable __instance)
-    {
-        var target = __instance.entity;
-        if (PatchBindings.ForSide(target.World.Side) is not SeraphQoLModSystem mod || !mod.Diagnostics.Enabled) return;
-        mod.Diagnostics.Log("AutoLoot", "cut side={0} entity={1} harvested={2} generated={3} empty={4}",
-            target.World.Side, target.EntityId, __instance.IsHarvested, __instance.DropsGenerated,
-            __instance.Inventory?.Empty.ToString() ?? "-");
-    }
-
-    [HarmonyPostfix]
     [HarmonyPatch(typeof(InventoryBase), nameof(InventoryBase.GetSuitability))]
     public static void PostfixGetSuitability(ItemSlot targetSlot, ref float __result)
     {
@@ -86,25 +47,47 @@ public static class SeraphQoLCommonPatches
         mod.OnHeldBagGetOrCreateSlots(bagstack, targetSlots, parentinv, world);
     }
 
-    [HarmonyPrefix]
+    [HarmonyTranspiler]
     [HarmonyPatch(typeof(EntityBehaviorHarvestable), nameof(EntityBehaviorHarvestable.OnInteract))]
-    public static bool PrefixHarvestableInteract(EntityBehaviorHarvestable __instance, EntityAgent byEntity,
-        ItemSlot itemslot, Vec3d hitPosition, EnumInteractMode mode)
+    public static IEnumerable<CodeInstruction> TranspileHarvestable(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
     {
-        if (__instance.entity?.World?.Side != EnumAppSide.Client) return true;
-        return mode != EnumInteractMode.Interact ||
-            PatchBindings.Client?.ShouldSuppressCreatureContents(__instance, byEntity, itemslot, hitPosition) != true;
+        var code = instructions.ToList();
+        // Keep vanilla reach checks and inventory registration. Skip only the dialog block.
+        var open = typeof(IPlayerInventoryManager).GetMethod(nameof(IPlayerInventoryManager.OpenInventory));
+        int index = code.FindIndex(i => i.opcode == OpCodes.Callvirt && Equals(i.operand, open));
+        if (index < 0 || index + 2 >= code.Count || code[index + 1].opcode != OpCodes.Pop ||
+            code[^1].opcode != OpCodes.Ret || code.Count(i => Equals(i.operand, open)) != 1 ||
+            !code.Skip(index + 2).Any(i => i.operand is ConstructorInfo c && c.DeclaringType == typeof(GuiDialogCreatureContents)))
+            return code;
+
+        var end = generator.DefineLabel();
+        code[^1].labels.Add(end);
+        code.InsertRange(index + 2, [
+            new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_1),
+            new CodeInstruction(OpCodes.Ldarg_2), new CodeInstruction(OpCodes.Ldarg_3),
+            new CodeInstruction(OpCodes.Ldarg_S, (byte)4),
+            new CodeInstruction(OpCodes.Call, typeof(SeraphQoLCommonPatches).GetMethod(nameof(OnHarvestOpened))),
+            new CodeInstruction(OpCodes.Brtrue, end)
+        ]);
+        return code;
     }
 
-    [HarmonyPostfix]
-    [HarmonyPatch(typeof(EntityBehaviorHarvestable), nameof(EntityBehaviorHarvestable.OnInteract))]
-    public static void PostfixHarvestableInteract(EntityBehaviorHarvestable __instance, EntityAgent byEntity, EnumInteractMode mode)
+    public static bool OnHarvestOpened(EntityBehaviorHarvestable behavior, EntityAgent actor, ItemSlot slot,
+        Vec3d hit, EnumInteractMode mode)
     {
-        if (mode != EnumInteractMode.Interact || __instance.entity?.World?.Side != EnumAppSide.Server) return;
-        if (byEntity is not EntityPlayer playerEntity) return;
-        if (playerEntity.Player is not IServerPlayer serverPlayer) return;
-
-        PatchBindings.Server?.TryAutoLootHarvestable(__instance, serverPlayer);
+        if (mode != EnumInteractMode.Interact) return false;
+        try
+        {
+            if (behavior.entity.World.Side == EnumAppSide.Client)
+                return PatchBindings.Client?.ShouldSuppressCreatureContents(behavior, actor, slot, hit) == true;
+            if (actor is EntityPlayer { Player: IServerPlayer player })
+                PatchBindings.Server?.TryAutoLootHarvestable(behavior, player);
+        }
+        catch (Exception ex)
+        {
+            behavior.entity.World.Logger.Warning("[SeraphQoL] AutoLoot opening failed: {0}", ex.Message);
+        }
+        return false;
     }
 
     /// <summary>

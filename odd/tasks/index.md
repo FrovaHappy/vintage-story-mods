@@ -41,10 +41,11 @@ El [tablero de Settings](../../roadmap.md#settings) reúne los ODD pendientes. C
 
 | Prioridad | Tarea | ODD | Estado | Depende de |
 |---|---|---|---|---|
-| **P0** | AutoLoot deja inaccesible el cuerpo | [`autoloot-inaccessible-corpse.md`](./autoloot-inaccessible-corpse.md) | `in-progress`, corrección implementada | Verificación SP/MP |
+| **P0** | AutoLoot V2 · acceso al cuerpo | [ODD](archive/autoloot-inaccessible-corpse.md) | `completed`, 2026-12-20 | — |
 | **P1** | Política compartida y autoridad cliente/servidor | [`shared-policy-authority.md`](./shared-policy-authority.md) | `completed`, 0 abiertos; MP dedicado verificado 2026-12-10 | — |
 | **P1** | Estado por jugador (favoritos y bloqueos) | [`player-state-authority.md`](./archive/player-state-authority.md) | `completed` | Política compartida |
 | **P2** | Item Activity V2: historial y notificaciones | [`item-event-history.md`](./archive/item-event-history.md) | `completed`, 2026-12-20 | Entrega local SP/MP |
+| **P3** | Indicador de interacción · cuchillo y engranaje temporal | [ODD](archive/interaction-indicator.md) | `completed`, 2026-12-20 | — |
 | **P5** | Cierre documental de utilidades compartidas | [`shared-utils-extraction.md`](./shared-utils-extraction.md) | `completed`, 0 abiertos | — |
 
 ## P1 — Base transversal

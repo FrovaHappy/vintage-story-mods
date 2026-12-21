@@ -206,6 +206,14 @@ public sealed class SeraphQoLClientConfig
     public int ItemActivityWorldCorrelationRadius { get; set; } = 8;
 
     // Fase 6: HUD de colmenas (accesibilidad)
+    public bool EnableInteractionIndicator { get; set; } = true;
+    public bool InteractionProgress { get; set; } = true;
+    public bool InteractionName { get; set; } = true;
+    public bool InteractionWarnings { get; set; } = true;
+    public bool InteractionWarningsOnly { get; set; }
+    public int InteractionSize { get; set; } = 24;
+    public int InteractionOpacity { get; set; } = 95;
+
     public bool EnableBeehiveAlert { get; set; } = true;
     public int BeehiveAlertRadius { get; set; } = 12;
     public int BeehiveAlertVerticalRange { get; set; } = 5;
@@ -283,6 +291,8 @@ public sealed class SeraphQoLClientConfig
             ItemActivityWorldCorrelationRadius,
             MinWorldCorrelationRadius,
             MaxWorldCorrelationRadius);
+        InteractionSize = Math.Clamp(InteractionSize, 16, 48);
+        InteractionOpacity = Math.Clamp(InteractionOpacity, 20, 100);
         BeehiveAlertRadius = Math.Clamp(BeehiveAlertRadius, MinBeehiveAlertRadius, MaxBeehiveAlertRadius);
         BeehiveAlertVerticalRange = Math.Clamp(BeehiveAlertVerticalRange, MinBeehiveAlertVerticalRange, MaxBeehiveAlertVerticalRange);
         BeehiveAlertIconSize = Math.Clamp(BeehiveAlertIconSize, MinBeehiveAlertIconSize, MaxBeehiveAlertIconSize);

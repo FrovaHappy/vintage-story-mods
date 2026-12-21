@@ -61,7 +61,7 @@ Sesión SP del 19/12/2026, 20:34–21:11, Vintage Story 1.22.7 estable, con mods
 | Tolvas, conductos y tornillo de Arquímedes (`ItemFlow`) | Distinguir transferencia manual de transporte entre bloques. | Pendiente. |
 | Cubos, calderas, condensadores, vasijas de alimento, ollas, platos, queso y recipientes portátiles | Distinguir transferencia de stacks de cambios de contenido, volumen, porciones o atributos. No contar litros como ítems. | Pendiente de validar semántica. |
 | Nidos, cestas y trampas, macetas, resonador, mesa de juego, cultivo muerto y bloques especiales de creativo | Revisar entrega o retirada manual frente a colocación, captura, cosecha o generación automática. | Pendiente de clasificar por operación. |
-| Entidades y mods: `harvestableContents`, AutoLoot, comercio, BetterCrates y menús virtuales | Separar inventario real, vista previa y confirmación del servidor. Evitar duplicar el paquete de AutoLoot. | 12 conexiones a `harvestableContents`, 20 registros `loot:`. [Acceso al cadáver](../autoloot-inaccessible-corpse.md) sigue abierto. Comercio mal clasificado. |
+| Entidades y mods: `harvestableContents`, AutoLoot, comercio, BetterCrates y menús virtuales | Separar inventario real, vista previa y confirmación del servidor. Evitar duplicar el paquete de AutoLoot. | 12 conexiones a `harvestableContents`, 20 registros `loot:`. [Acceso al cadáver](autoloot-inaccessible-corpse.md) cerrado el 20/12/2026. Comercio mal clasificado. |
 
 ## Criterios para la corrección
 

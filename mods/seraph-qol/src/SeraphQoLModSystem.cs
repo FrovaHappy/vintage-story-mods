@@ -68,13 +68,13 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
     private readonly LockedSlotsMigration _lockedSlotsMigration = new();
     private PlayerStateService? _playerStateService;
     private ServerInventoryExecutor? _inventoryExecutor;
-    private ServerAutoLootService? _autoLootService;
+    private AutoLootCoordinator? _autoLootServer;
     private LootProfileService? _lootProfileService;
     private bool _autoLootBlockedByThirdParty;
-    private readonly AutoLootDialog _autoLootDialog = new();
-    private bool _openingManualLoot;
+    private AutoLootController? _autoLootClient;
     private bool _beehiveAlertBlockedByThirdParty;
     private BeehiveAlertRenderer? _beehiveAlertRenderer;
+    private InteractionIndicatorRenderer? _interactionIndicator;
     private CompassHudRenderer? _compassRenderer;
     private ProjectileTrackerServer? _projectileTrackerServer;
     private ProjectileTrackerClient? _projectileTrackerClient;
@@ -217,7 +217,6 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
         }
         _playerStateService = new PlayerStateService(LockedSlots);
         _inventoryExecutor = new ServerInventoryExecutor(LockedSlots);
-        _autoLootService = new ServerAutoLootService(LockedSlots);
 
         _serverChannel = _networkGateway.RegisterServer(api)
             .SetMessageHandler<SortInventoryPacket>(OnServerSortInventory)
@@ -233,7 +232,14 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
             .SetMessageHandler<BloomeryClosePacket>(OnServerBloomeryClose)
             .SetMessageHandler<BloomeryExtinguishPacket>(OnServerBloomeryExtinguish)
             .SetMessageHandler<RequestHandbookScanPacket>(OnServerRequestHandbookScan)
-            .SetMessageHandler<HandbookFillGridPacket>(OnServerHandbookFillGrid);
+            .SetMessageHandler<HandbookFillGridPacket>(OnServerHandbookFillGrid)
+            .SetMessageHandler<AutoLootRequestPacket>((player, packet) =>
+            {
+                if (_networkGateway.Throttle.TryAcquire(player.PlayerUID, "auto-loot", api.World.ElapsedMilliseconds, 50))
+                    _autoLootServer?.Request(player, packet);
+            });
+        _autoLootServer = new(api, new ServerAutoLootService(LockedSlots), () => _sharedState.Policy.AutoLoot,
+            (player, packet) => _serverChannel.SendPacket(packet, player), Diagnostics);
 
         _projectileTrackerServer = new ProjectileTrackerServer(api, _serverChannel, () => _sharedState.Policy.Inventory);
         _projectileTrackerServer.Start();
@@ -243,6 +249,7 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
         api.Event.PlayerNowPlaying += OnServerPlayerNowPlaying;
         api.Event.PlayerDisconnect += player =>
         {
+            _autoLootServer?.Disconnect(player);
             _inventoryExecutor?.HandleBloomeryDisconnect(player);
             _playerStateService?.ClearPlayer(player.PlayerUID);
             _networkGateway.Throttle.ClearPlayer(player.PlayerUID);
@@ -296,6 +303,8 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
             api, ClientConfig, _itemTracking, historyProjection, Diagnostics, ClientTheme);
 
         _beehiveAlertRenderer = new BeehiveAlertRenderer(api, this);
+        _interactionIndicator = new InteractionIndicatorRenderer(api, this);
+        api.Event.RegisterRenderer(_interactionIndicator, EnumRenderStage.Ortho, "seraphqol-interaction");
         api.Event.RegisterRenderer(_beehiveAlertRenderer, EnumRenderStage.Ortho, "seraphqol-beehive-alert");
 
         _compassRenderer = new CompassHudRenderer(api, this);
@@ -313,6 +322,7 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
             .SetMessageHandler<HandbookScanResultPacket>(OnClientHandbookScanResult)
             .SetMessageHandler<HandbookFillResultPacket>(OnClientHandbookFillResult)
             .SetMessageHandler<AutoLootCompletedPacket>(OnClientAutoLootCompleted);
+        _autoLootClient = new(api, _clientChannel, Diagnostics);
         _sharedState.PolicyChanged += OnClientPolicyChanged;
 
         _onClientLevelFinalize = () =>
@@ -349,17 +359,18 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
             _itemActivityHistoryDialog?.Reset();
             _itemActivityHistoryDialog?.TryClose();
             _beehiveAlertRenderer?.Reset();
+            _interactionIndicator?.Reset();
             _compassRenderer?.Reset();
             _sharedState.Reset();
             _mirroredCapacityVersion = null;
             _playerState.Reset();
             _lockedSlotsMigration.Reset();
-            _autoLootDialog.Reset();
+            _autoLootClient.Reset();
         };
 
         _clientTickListenerId = api.Event.RegisterGameTickListener(_ =>
         {
-            _autoLootDialog.Tick(api.World.ElapsedMilliseconds);
+            _autoLootClient.Tick();
             _hotbarRefillMonitor?.Tick();
             _itemTrackingMonitor?.Tick();
             _itemActivityHistoryDialog?.RefreshPending();
@@ -975,7 +986,6 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
 
     private void OnClientAutoLootCompleted(AutoLootCompletedPacket packet)
     {
-        _autoLootDialog.Complete(packet.EntityId, packet.HasLeftovers);
         if (packet.Items != null)
         {
             for (int i = 0; i < packet.Items.Count; i++)
@@ -992,6 +1002,7 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
                     item.Quantity, string.IsNullOrEmpty(packet.OperationId) ? null : $"loot:{packet.OperationId}:{i}");
             }
         }
+        _autoLootClient?.Complete(packet);
     }
 
     public void OnFirepitGuiOpened(GuiDialogBlockEntityFirepit firepitDialog)
@@ -1053,103 +1064,11 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
         ReloadOpenInventoryDialogs();
     }
 
-    public void TryAutoLootHarvestable(EntityBehaviorHarvestable behavior, IServerPlayer player)
-    {
-        if (_autoLootService == null || player.Entity == null || _serverChannel == null) return;
-        // Vanilla only opens carcasses after they are harvested (cut). Closing an
-        // unharvested corpse would trigger EntityBehaviorDeadDecay and make it vanish.
-        if (!behavior.IsHarvested || behavior.Inventory is not { } inventory) return;
-        long entityId = behavior.entity.EntityId;
-        if (Diagnostics.Enabled) Diagnostics.Log("AutoLoot", "server entity={0} player={1}", entityId, player.PlayerName);
-        if (!inventory.HasOpened(player))
-        {
-            if (Diagnostics.Enabled) Diagnostics.Log("AutoLoot", "entity={0} reason=not-open", entityId);
-            return;
-        }
+    public void TryAutoLootHarvestable(EntityBehaviorHarvestable behavior, IServerPlayer player) =>
+        _autoLootServer?.Opened(player, behavior);
 
-        AutoLootAttempt attempt = new(AutoLootReason.Failed, []);
-        try
-        {
-            attempt = _autoLootService.TryLoot(player, behavior, _sharedState.Policy.AutoLoot);
-            if (inventory.Empty && _sharedState.Policy.AutoLoot.Enabled)
-            {
-                player.InventoryManager.CloseInventory(inventory);
-            }
-        }
-        catch (Exception ex)
-        {
-            _sapi?.Logger.Warning("[SeraphQoL] AutoLoot failed for {0} entity={1}: {2}", player.PlayerName, entityId, ex.Message);
-        }
-
-        // A filtered or rejected attempt can still have a waiting client.
-        bool leftovers = !inventory.Empty;
-        if (Diagnostics.Enabled) Diagnostics.Log("AutoLoot", "entity={0} reason={1} moved={2} leftovers={3}",
-            entityId, attempt.Reason, attempt.Looted.Sum(s => s.Quantity), leftovers);
-        var packet = new AutoLootCompletedPacket
-        {
-            OperationId = Guid.NewGuid().ToString("N"),
-            EntityId = entityId,
-            HasLeftovers = leftovers,
-            Items = attempt.Looted.Select(stack => new AutoLootedItemPacket
-            {
-                ItemId = stack.Item.ItemId,
-                ItemClass = stack.Item.ItemClass,
-                Code = stack.Item.Code,
-                Quantity = stack.Quantity,
-                AttributesBase64 = stack.Item.AttributesBase64
-            }).ToList()
-        };
-        try { _serverChannel.SendPacket(packet, player); }
-        catch (Exception ex)
-        {
-            _sapi?.Logger.Warning("[SeraphQoL] AutoLoot reply failed entity={0}: {1}", entityId, ex.Message);
-        }
-    }
-
-    /// <summary>
-    /// Client-side gate: true when the local player's interaction with this corpse will be
-    /// auto-looted (or the corpse is empty), so the vanilla content dialog must not open.
-    /// </summary>
-    public bool ShouldSuppressCreatureContents(EntityBehaviorHarvestable behavior, EntityAgent byEntity, ItemSlot itemslot, Vec3d hitPosition)
-    {
-        if (_openingManualLoot) return false;
-        Entity? localEntity = _capi?.World?.Player?.Entity;
-        if (localEntity == null || byEntity == null) return false;
-        if (byEntity.EntityId != localEntity.EntityId) return false;
-        if (!_sharedState.Policy.AutoLoot.Enabled || !behavior.IsHarvested || behavior.Inventory == null)
-        {
-            _autoLootDialog.Reset();
-            return false;
-        }
-
-        Entity? entity = behavior.entity;
-        if (entity == null) return false;
-
-        AutoLootPlan plan = ServerAutoLootService.Plan(byEntity, behavior, _sharedState.Policy.AutoLoot);
-        if (Diagnostics.Enabled) Diagnostics.Log("AutoLoot", "client entity={0} reason={1}", entity.EntityId, plan.Reason);
-        if (!plan.ShouldLoot && plan.Reason != AutoLootReason.Empty)
-        {
-            _autoLootDialog.Reset();
-            return false;
-        }
-
-        // Resume only the client behavior: vanilla registers the inventory, checks
-        // reach, owns the dialog and disposes it. No second interaction is sent.
-        Vec3d hit = hitPosition.Clone();
-        return _autoLootDialog.Defer(entity.EntityId, _capi!.World.ElapsedMilliseconds, () =>
-        {
-            if (_capi?.World.Player?.Entity != byEntity || _capi.World.GetEntityById(entity.EntityId) != entity ||
-                !behavior.IsHarvested || behavior.Inventory == null) return;
-            if (Diagnostics.Enabled) Diagnostics.Log("AutoLoot", "manual entity={0}", entity.EntityId);
-            _openingManualLoot = true;
-            try
-            {
-                EnumHandling handling = EnumHandling.PassThrough;
-                behavior.OnInteract(byEntity, itemslot, hit, EnumInteractMode.Interact, ref handling);
-            }
-            finally { _openingManualLoot = false; }
-        });
-    }
+    public bool ShouldSuppressCreatureContents(EntityBehaviorHarvestable behavior, EntityAgent byEntity, ItemSlot itemslot, Vec3d hitPosition) =>
+        _autoLootClient?.Defer(behavior, byEntity, itemslot, hitPosition, _sharedState.Policy.AutoLoot.Enabled) == true;
 
     /// <summary>
     /// Called from the client DropItem patch when the local player really drops an item.
@@ -1461,6 +1380,11 @@ public sealed class SeraphQoLModSystem : ModSystem, IClientPatchHooks, IServerPa
         _groundHighlightRenderer?.Dispose();
         _slotIndicatorRenderer?.Dispose();
         _animalSexRenderer?.Dispose();
+        if (_interactionIndicator != null)
+        {
+            _capi?.Event?.UnregisterRenderer(_interactionIndicator, EnumRenderStage.Ortho);
+            _interactionIndicator.Dispose();
+        }
         if (_beehiveAlertRenderer != null)
         {
             _capi?.Event?.UnregisterRenderer(_beehiveAlertRenderer, EnumRenderStage.Ortho);

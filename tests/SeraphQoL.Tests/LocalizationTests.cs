@@ -104,7 +104,9 @@ public sealed class LocalizationTests
                 Assert.False(Regex.IsMatch(lang[key], @"^\s*\d"), lang[key]);
         }
 
-        Assert.Equal(21, registry.Sections.Count);
+        Assert.Equal(22, registry.Sections.Count);
+        Assert.Single(registry.Sections, s => s.TabId == "client" && s.SubTabId == "entities" && s.Id == "interaction");
+        Assert.Equal(7, registry.Descriptors.Count(d => d.SectionId == "interaction" && d.IsVisible));
         Assert.Equal(10, registry.SubTabs.Count);
         foreach (var section in registry.Sections)
         {

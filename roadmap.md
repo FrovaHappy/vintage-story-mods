@@ -9,10 +9,6 @@ Ideas futuras en orden; el detalle vive en los ODD ([`odd/tasks/index.md`](odd/t
 
 [Registro de incidencias y optimizaciones](track-isuess.md)
 
-| Pri | Tarea | Estado | ODD | Siguiente paso |
-| :--- | :--- | :--- | :--- | :--- |
-| **P0** | AutoLoot deja inaccesible el cuerpo | Corrección implementada | [`autoloot-inaccessible-corpse.md`](odd/tasks/autoloot-inaccessible-corpse.md) | Verificar acceso manual y saqueo en SP/MP |
-
 ### Settings
 
 | Prioridad | Título |
@@ -31,6 +27,7 @@ Sin ODD todavía. Al añadir una: `| <idea> | <origen/ámbito> | <primer paso> |
 
 | Idea | Origen | Siguiente paso |
 | :--- | :--- | :--- |
+| Ampliar el [indicador de interacción](odd/tasks/archive/interaction-indicator.md) al encendido de fuego, recolección de plantas, vendajes y otras acciones prolongadas | SeraphQoL · HUD | Identificar inicio, duración y cancelación de cada acción, incluidos los modificadores de velocidad |
 | Autoridad por jugador para Item Activity (fase 9/6B) | `seraphqol` | Al retomarla, definir el contrato de red y verificar con dos jugadores |
 | Reputación personal por jugador y comerciante: fidelidad, pedidos, ofertas especiales y descuentos limitados | `tradersoverhaul` | Diseñar después de la economía regional; separar de la prosperidad compartida y respetar el margen de reventa |
 | Seguimiento de crafteo: una fila por crafteo (receta, entradas/salidas, devoluciones) sobre `ItemActivityJournal` | `seraphqol` | Aparcado; al retomarlo, crear ODD nuevo |
@@ -48,6 +45,8 @@ Peticiones de usuarios (ModDB), sin ODD todavía. Misma plantilla: `| <petición
 
 ## Hecho
 
+- 2026-12-20 · [Indicador de interacción: cuchillo, progreso y aviso de engranaje temporal](odd/tasks/archive/interaction-indicator.md)
+- 2026-12-20 · [AutoLoot V2: saqueo y acceso manual al cadáver](odd/tasks/archive/autoloot-inaccessible-corpse.md)
 - 2026-12-20 · [Settings Sync: sincronización en caliente en SP y MP](odd/tasks/archive/settings-live-sync.md) · SeraphQoL y TradersOverhaul.
 - 2026-12-20 · [Item Activity V2: historial y notificaciones locales](odd/tasks/archive/item-event-history.md) · [Verificación SP/MP](odd/tasks/archive/item-activity-containers.md)
 - 2026-12-19 · Settings: [Cambios pendientes, ámbito y herencia](odd/tasks/settings-state.md)

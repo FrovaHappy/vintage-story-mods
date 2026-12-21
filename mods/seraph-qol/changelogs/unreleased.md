@@ -2,6 +2,8 @@
 
 ## Added
 
+- **Interaction indicator:** A monochrome knife, action name and optional progress bar appear above the animated torso without a background. Holding the knife with an off-hand temporal gear shows a warning below the crosshair, even without a target.
+
 - **Item Activity**: Hide on-screen notifications while keeping history enabled. Each confirmed transfer gets its own history row. Notifications group bursts and wait for a free slot before their display timer starts. Unknown possession totals are omitted.
 - **Rapid pickups**: In single-player and multiplayer, count nearby tracked items reported as out of range when a matching inventory gain remains after other transfers and no other player is nearby.
 - **Troughs and bloomeries**: Match feed accepted by vanilla troughs even when the stored stack has different attributes. Track cursor quantity changes during container deposits, including creative-mode clicks.
@@ -12,7 +14,6 @@
 
 - **Crucible capacity preview (`Alloy Calculator`)**: The calculator shows how many slots a batch needs at current stack limits and blocks metal and combined deposits if the full batch won't fit.
 - **Server diagnostics (`EnableServerDebugLogging`)**: Server admins can enable server logs independently of each player's client debug setting.
-- **Harvest diagnostics (`AutoLoot`)**: Debug logs now distinguish interrupted knife use from completed harvesting and subsequent loot transfers on each side.
 - **Bloomery preparation menu**: Right-clicking a bloomery now opens a dialog with real inventory slots: three ore tiles and one or two fuel tiles that support vanilla drag-and-drop and mouse clicks (click with an empty cursor does nothing, clicking a filled tile takes the stack, clicking with a cursor stack adds it). A non-interactive preview shows the expected smelted result and a message appears when the bloomery is ready to ignite. Fuel keeps the shared vanilla capacity of `6 × multiplier` and can be loaded before ore. All three ore tiles accept equivalent materials that yield the same result with the same ratio (for example quartz and clear quartz, or different rocks/grades of the same ore) and share the total ore capacity, but each tile keeps its own type and amount: closing the menu never merges them. Different equivalent stacks are only combined when combustion finishes, and reopening the menu while burning shows the original stacks intact. Non-equivalent ore is rejected inside the menu. Mixed fuel (enabled by default) adds a second fuel slot and a fourth internal block slot so different fuel types can be combined. The player inventory opens alongside for dragging, and server-side sessions drain back into the block on close, disconnect or world save.
 - **Bloomery advanced options**: New server settings add read-only access to the bloomery menu while burning (`BloomeryAllowMenuWhileBurning`, off by default) with live combustion progress, an early `Extinguish` action (`BloomeryAllowEarlyExtinguish`, off by default) that stops burning and keeps ore and fuel in the block, and faster ignition (`BloomeryFastIgnition`, off by default) that lowers the hold threshold from 4 s to 1 s. Finished output still blocks the menu, and vanilla behaviour is untouched when these options are off.
 
@@ -40,7 +41,7 @@
 - **Live world settings (`SeraphSettingLib`)**: AutoLoot and other server rules now use the confirmed world settings in single-player and multiplayer. Multiplayer rows show pending values and rule sources on hover.
 - **Stack reductions (`StackSizeAssetsService`)**: Check actual amounts in online players' inventories, cursors and open containers before lowering limits. Closed storage is left untouched.
 
-- **Carcass access (`AutoLoot`)**: Restore the vanilla contents dialog when loot remains or the server does not reply. A second interaction while waiting opens the normal inventory.
+- **Carcass access (`AutoLoot V2`)**: Keep vanilla inventory registration and delay only the dialog. Match each request to a server opening, report partial transfers and ignore stale replies when displaying leftovers. Interact again or wait 1.5 seconds for manual access. Update both client and server.
 - **Single-player startup (`SeraphSettingLib`)**: Keep settings local in single-player and register the sync channel only in multiplayer.
 
 - **Legacy slot locks (`Locked Slots`)**: Interrupted imports resume on reconnect, preserving existing server locks and waiting for confirmation before clearing local data.

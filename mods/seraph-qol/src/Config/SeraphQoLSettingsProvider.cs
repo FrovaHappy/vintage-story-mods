@@ -35,7 +35,7 @@ public sealed class SeraphQoLSettingsProvider : ISettingsProvider, ISettingHook
         Group("client", 1, "controls", "refill", "radial-menus");
         Group("client", 2, "crafting", "handbook", "alloy-calculator");
         Group("client", 3, "exploration", "compass", "exploration", "resource-particles");
-        Group("client", 4, "entities", "health-bars", "animal-indicators", "beehive-alert");
+        Group("client", 4, "entities", "health-bars", "animal-indicators", "beehive-alert", "interaction");
         Group("client", 5, "debug");
 
         Group("server", 0, "server-policy");
@@ -295,6 +295,29 @@ public sealed class SeraphQoLSettingsProvider : ISettingsProvider, ISettingHook
         Add<SeraphQoLClientConfig, int>(registry, "client", "health-bars", "HealthBarRange", SettingAuthority.Client, 2000,
             new IntSettingPrimitive(), 18, SettingConstraints.Range(4, 32, 1), "config-healthbar-range", "config-healthbar-range-comment",
             v => v.HealthBarRange, (v, val) => v.HealthBarRange = val);
+        void IndicatorToggle(string id, int order, string key, bool initial,
+            Func<SeraphQoLClientConfig, bool> get, Action<SeraphQoLClientConfig, bool> set) =>
+            Add(registry, "client", "interaction", id, SettingAuthority.Client, order,
+                new BoolSettingPrimitive(), initial, SettingConstraints.None,
+                $"config-interaction-{key}", $"config-interaction-{key}-comment", get, set);
+
+        IndicatorToggle(nameof(SeraphQoLClientConfig.EnableInteractionIndicator), 1100, "enabled", true,
+            v => v.EnableInteractionIndicator, (v, b) => v.EnableInteractionIndicator = b);
+        IndicatorToggle(nameof(SeraphQoLClientConfig.InteractionProgress), 1200, "progress", true,
+            v => v.InteractionProgress, (v, b) => v.InteractionProgress = b);
+        IndicatorToggle(nameof(SeraphQoLClientConfig.InteractionName), 1300, "name", true,
+            v => v.InteractionName, (v, b) => v.InteractionName = b);
+        IndicatorToggle(nameof(SeraphQoLClientConfig.InteractionWarnings), 1400, "warnings", true,
+            v => v.InteractionWarnings, (v, b) => v.InteractionWarnings = b);
+        IndicatorToggle(nameof(SeraphQoLClientConfig.InteractionWarningsOnly), 1500, "only", false,
+            v => v.InteractionWarningsOnly, (v, b) => v.InteractionWarningsOnly = b);
+        Add<SeraphQoLClientConfig, int>(registry, "client", "interaction", "InteractionSize", SettingAuthority.Client, 1700,
+            new IntSettingPrimitive(), 24, SettingConstraints.Range(16, 48, 1), "config-interaction-size", "config-interaction-size-comment",
+            v => v.InteractionSize, (v, n) => v.InteractionSize = n);
+        Add<SeraphQoLClientConfig, int>(registry, "client", "interaction", "InteractionOpacity", SettingAuthority.Client, 1800,
+            new IntSettingPrimitive(), 95, SettingConstraints.Range(20, 100, 5), "config-interaction-opacity", "config-interaction-opacity-comment",
+            v => v.InteractionOpacity, (v, n) => v.InteractionOpacity = n);
+
         Add<SeraphQoLClientConfig, bool>(registry, "client", "beehive-alert", "EnableBeehiveAlert", SettingAuthority.Client, 1100,
             new BoolSettingPrimitive(), true, SettingConstraints.None, "config-enable-beehive-alert", "config-enable-beehive-alert-comment",
             v => v.EnableBeehiveAlert, (v, val) => v.EnableBeehiveAlert = val);

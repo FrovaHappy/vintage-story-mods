@@ -51,7 +51,7 @@ El mundo pasó de revisión 2 a 4 (`Vanilla` en fauna, `Explorer3x` en mochilas)
 
 ## Objetivo y alcance
 
-Aplicar en partida los cambios válidos desde el editor, los atajos, las acciones administrativas y los guardados programáticos. Cada mod tiene una sola autoridad de servidor por sesión de mundo. Mantener las preferencias privadas del cliente, la herencia global de SP, los datos existentes y la elección de anfitrión por lado. El cierre de [AutoLoot](../autoloot-inaccessible-corpse.md) incluye una prueba de activación sin recargar el mundo.
+Aplicar en partida los cambios válidos desde el editor, los atajos, las acciones administrativas y los guardados programáticos. Cada mod tiene una sola autoridad de servidor por sesión de mundo. Mantener las preferencias privadas del cliente, la herencia global de SP, los datos existentes y la elección de anfitrión por lado. El cierre de [AutoLoot](autoloot-inaccessible-corpse.md) incluye una prueba de activación sin recargar el mundo.
 
 ## Mapa conceptual
 
@@ -136,4 +136,4 @@ SeraphQoL derivará su política de la revisión confirmada en servidor. Retirar
 
 ### Límites de la verificación
 
-La sesión MP tuvo un jugador con cuatro ranuras. No se verificaron en juego la concurrencia de dos clientes, los fallos de escritura, el cambio de precios con la tienda abierta, la interfaz en todas las escalas ni la reapertura de inventarios con pilas grandes. Las pruebas automatizadas de reapertura usan almacenamiento en memoria. No se agotó la matriz de propiedades, migraciones, versiones mixtas ni el perfilado en ráfagas. El [acceso al cadáver tras AutoLoot](../autoloot-inaccessible-corpse.md) se sigue por separado.
+La sesión MP tuvo un jugador con cuatro ranuras. No se verificaron en juego la concurrencia de dos clientes, los fallos de escritura, el cambio de precios con la tienda abierta, la interfaz en todas las escalas ni la reapertura de inventarios con pilas grandes. Las pruebas automatizadas de reapertura usan almacenamiento en memoria. No se agotó la matriz de propiedades, migraciones, versiones mixtas ni el perfilado en ráfagas. El [acceso al cadáver tras AutoLoot](autoloot-inaccessible-corpse.md) se cerró por separado.

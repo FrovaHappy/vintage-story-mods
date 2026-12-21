@@ -20,7 +20,7 @@ public sealed class ServerAutoLootService
         _lockedSlots = lockedSlots;
     }
 
-    internal static AutoLootPlan Plan(EntityAgent player, EntityBehaviorHarvestable behavior, AutoLootPolicy policy)
+    private static AutoLootPlan Plan(EntityAgent player, EntityBehaviorHarvestable behavior, AutoLootPolicy policy)
     {
         if (!policy.Enabled) return AutoLootPlan.None(AutoLootReason.Disabled);
         Entity entity = behavior.entity;
@@ -44,16 +44,19 @@ public sealed class ServerAutoLootService
             entity is EntityPlayer);
     }
 
-    public AutoLootAttempt TryLoot(IServerPlayer player, EntityBehaviorHarvestable behavior, AutoLootPolicy policy)
+    internal void TryLoot(IServerPlayer player, EntityBehaviorHarvestable behavior, AutoLootPolicy policy, AutoLootAttempt attempt)
     {
         AutoLootPlan plan = Plan(player.Entity, behavior, policy);
-        if (!plan.ShouldLoot) return new AutoLootAttempt(plan.Reason, []);
+        if (!plan.ShouldLoot)
+        {
+            attempt.Reason = plan.Reason;
+            return;
+        }
 
         IInventory inventory = behavior.Inventory;
         IInventory? backpack = player.InventoryManager.GetOwnInventory(GlobalConstants.backpackInvClassName);
         IInventory? hotbar = player.InventoryManager.GetOwnInventory(GlobalConstants.hotBarInvClassName);
 
-        var looted = new List<AutoLootedStack>();
         foreach (int slotIndex in plan.SlotIndices)
         {
             ItemSlot? source = inventory[slotIndex];
@@ -63,22 +66,21 @@ public sealed class ServerAutoLootService
             if (stack == null || stack.StackSize <= 0) continue;
 
             ItemIdentity identity = ItemIdentityResolver.FromItemStack(stack);
+            if (!identity.IsValid) continue;
             int before = source.StackSize;
-            MoveToPlayer(player, source, backpack, hotbar);
-
-            int moved = before - source.StackSize;
-            if (moved > 0)
+            try { MoveToPlayer(player, source, backpack, hotbar); }
+            finally
             {
-                if (identity.IsValid)
+                int moved = before - source.StackSize;
+                if (moved > 0)
                 {
-                    looted.Add(new AutoLootedStack(identity, moved));
+                    attempt.Looted.Add(new AutoLootedStack(identity, moved));
+                    inventory.MarkSlotDirty(slotIndex);
                 }
-
-                inventory.MarkSlotDirty(slotIndex);
             }
         }
 
-        return new AutoLootAttempt(plan.Reason, looted);
+        attempt.Finish(!inventory.Empty);
     }
 
     private void MoveToPlayer(IServerPlayer player, ItemSlot source, IInventory? backpack, IInventory? hotbar)

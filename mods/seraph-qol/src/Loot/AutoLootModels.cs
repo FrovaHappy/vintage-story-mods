@@ -11,7 +11,12 @@ public enum AutoLootReason
     PlayerCorpse,
     Empty,
     Filtered,
-    Failed
+    Failed,
+    Completed,
+    Partial,
+    NoDestination,
+    NotOpened,
+    NotHarvested
 }
 
 /// <summary>
@@ -34,7 +39,17 @@ public sealed record AutoLootPlan(bool ShouldLoot, IReadOnlyList<int> SlotIndice
 /// <summary>
 /// Planner decision and actual transfers, including partial moves.
 /// </summary>
-public readonly record struct AutoLootAttempt(AutoLootReason Reason, IReadOnlyList<AutoLootedStack> Looted);
+internal sealed class AutoLootAttempt
+{
+    public AutoLootReason Reason { get; set; } = AutoLootReason.Failed;
+    public List<AutoLootedStack> Looted { get; } = [];
+
+    public void Finish(bool leftovers)
+    {
+        Reason = !leftovers ? AutoLootReason.Completed
+            : Looted.Count > 0 ? AutoLootReason.Partial : AutoLootReason.NoDestination;
+    }
+}
 
 /// <summary>
 /// One stack that was actually moved from a harvestable inventory into the player.
