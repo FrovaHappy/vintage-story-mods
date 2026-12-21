@@ -2,6 +2,8 @@ using HarmonyLib;
 using SeraphQoL.Loot;
 using SeraphQoL.Network;
 using SeraphQoL.Patches;
+using Vintagestory.API.Common.Entities;
+using Vintagestory.API.MathTools;
 using Vintagestory.GameContent;
 using Xunit;
 
@@ -9,6 +11,20 @@ namespace SeraphQoL.Tests;
 
 public sealed class AutoLootOperationTests
 {
+    [Fact]
+    public void ReachUsesNearestCarcassSurfaceAndRejectsOtherDimensions()
+    {
+        var actor = new EntityPos(100, 10, 100);
+        var eye = new Vec3d(0, 1.5, 0);
+        var target = new EntityPos(106, 10, 100);
+        var box = new Cuboidf(-1, 0, -1, 1, 2, 1);
+        Assert.True(AutoLootCoordinator.InReach(actor, eye, target, box, 5));
+        Assert.False(AutoLootCoordinator.InReach(actor, eye, target, box, 4.9f));
+        Assert.False(AutoLootCoordinator.InReach(actor, eye, target, null, 5));
+        target.Dimension = 1;
+        Assert.False(AutoLootCoordinator.InReach(actor, eye, target, box, 5));
+    }
+
     [Theory]
     [InlineData(false, true, AutoLootReason.Completed)]
     [InlineData(true, true, AutoLootReason.Partial)]

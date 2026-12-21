@@ -1,6 +1,8 @@
 using Modules.Utils;
 using SeraphQoL.Network;
 using SeraphQoL.Policy;
+using Vintagestory.API.Common.Entities;
+using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using Vintagestory.GameContent;
 
@@ -54,7 +56,9 @@ internal sealed class AutoLootCoordinator(ICoreServerAPI api, ServerAutoLootServ
             if (behavior == null || !behavior.IsHarvested) attempt.Reason = AutoLootReason.NotHarvested;
             else if (behavior.Inventory is not { } inventory || !inventory.HasOpened(player))
                 attempt.Reason = AutoLootReason.NotOpened;
-            else if (player.Entity == null || !player.Entity.Alive || !player.IsInInteractionRangeOf(behavior.entity))
+            else if (player.Entity is not { Alive: true } actor ||
+                     !InReach(actor.Pos, actor.LocalEyePos, behavior.entity.Pos,
+                         behavior.entity.SelectionBox ?? behavior.entity.CollisionBox, player.WorldData.PickingRange))
                 attempt.Reason = AutoLootReason.OutOfRange;
             else
             {
@@ -69,6 +73,16 @@ internal sealed class AutoLootCoordinator(ICoreServerAPI api, ServerAutoLootServ
             api.Logger.Warning("[SeraphQoL] AutoLoot failed entity={0}: {1}", entityId, ex.Message);
         }
         Send(player, entityId, id, attempt, leftovers);
+    }
+
+    // Vintage Story 1.22.0 exposes picking range but lacks IPlayer.IsInInteractionRangeOf.
+    internal static bool InReach(EntityPos actor, Vec3d eye, EntityPos target, Cuboidf? box, double range)
+    {
+        if (actor.Dimension != target.Dimension || box == null) return false;
+        return box.ShortestDistanceFrom(
+            (float)(actor.X - target.X + eye.X),
+            (float)(actor.Y - target.Y + eye.Y),
+            (float)(actor.Z - target.Z + eye.Z)) <= range;
     }
 
     private void Send(IServerPlayer player, long entityId, long id, AutoLootAttempt attempt, bool leftovers)

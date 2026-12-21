@@ -65,6 +65,8 @@
 <!-- change: SQ-024; action: fix; summary: Lowering stack limits checks inventories, cursors and open containers. -->
 - **Stack reductions (`StackSizeAssetsService`)**: Check actual amounts in online players' inventories, cursors and open containers before lowering limits. Closed storage is left untouched.
 
+<!-- change: SQ-034; action: fix -->
+- **AutoLoot**: Restore compatibility with Vintage Story 1.22.0 while checking carcass reach on the server.
 <!-- change: SQ-025; action: fix; summary: AutoLoot preserves manual carcass access and handles partial transfers. Update client and server. -->
 - **Carcass access (`AutoLoot V2`)**: Keep vanilla inventory registration and delay only the dialog. Match each request to a server opening, report partial transfers and ignore stale replies when displaying leftovers. Interact again or wait 1.5 seconds for manual access. Update both client and server.
 <!-- change: SQ-026; action: fix; summary: Single-player settings start without a multiplayer sync channel. -->
