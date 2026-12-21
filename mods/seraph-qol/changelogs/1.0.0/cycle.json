@@ -1,0 +1,283 @@
+{
+  "modId": "seraphqol",
+  "baseVersion": "0.5.4",
+  "targetVersion": "1.0.0",
+  "currentDev": 0,
+  "status": "active",
+  "changes": {
+    "SQ-001": {
+      "status": "active",
+      "category": "Added",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Interaction indicator: See the current action, progress and off-hand temporal gear warnings.",
+      "attributions": []
+    },
+    "SQ-002": {
+      "status": "active",
+      "category": "Added",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Item Activity: Keep transfer history even with notifications hidden and group bursts on screen.",
+      "attributions": []
+    },
+    "SQ-003": {
+      "status": "active",
+      "category": "Added",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Rapid pickups: Nearby items count when inventory gains confirm the transfer.",
+      "attributions": []
+    },
+    "SQ-004": {
+      "status": "active",
+      "category": "Added",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Troughs and bloomeries: Track deposits even when stack attributes differ.",
+      "attributions": []
+    },
+    "SQ-005": {
+      "status": "active",
+      "category": "Added",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Item Activity: Track transfers across multiple open containers and ground storage.",
+      "attributions": []
+    },
+    "SQ-006": {
+      "status": "active",
+      "category": "Added",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Settings: Review or discard pending edits, check permissions and manage inherited values.",
+      "attributions": []
+    },
+    "SQ-007": {
+      "status": "active",
+      "category": "Added",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Settings: Hover for help and see which values are global, customized or unsaved.",
+      "attributions": []
+    },
+    "SQ-008": {
+      "status": "active",
+      "category": "Added",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Alloy Calculator: Preview slot requirements and prevent deposits that exceed capacity.",
+      "attributions": []
+    },
+    "SQ-009": {
+      "status": "active",
+      "category": "Added",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Server admins can enable diagnostics independently of player logging.",
+      "attributions": []
+    },
+    "SQ-010": {
+      "status": "active",
+      "category": "Added",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Bloomery: Load compatible ores and mixed fuels in a dedicated menu with a result preview.",
+      "attributions": []
+    },
+    "SQ-011": {
+      "status": "active",
+      "category": "Added",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Bloomery: Servers can enable progress checks, early extinguishing and faster ignition.",
+      "attributions": []
+    },
+    "SQ-012": {
+      "status": "active",
+      "category": "Added",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Open client and server settings with Ctrl+Alt+O, with world-specific overrides and admin controls.",
+      "attributions": []
+    },
+    "SQ-013": {
+      "status": "active",
+      "category": "Added",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Client and server settings migrate automatically into separate files.",
+      "attributions": []
+    },
+    "SQ-014": {
+      "status": "active",
+      "category": "Added",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Settings take effect immediately and server rules sync to connected players.",
+      "attributions": []
+    },
+    "SQ-015": {
+      "status": "active",
+      "category": "Added",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Favorites and slot locks persist per player on the server and migrate automatically.",
+      "attributions": []
+    },
+    "SQ-016": {
+      "status": "active",
+      "category": "Changed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Settings now group 21 sections under ten topics.",
+      "attributions": []
+    },
+    "SQ-017": {
+      "status": "active",
+      "category": "Changed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Settings, HUD, inventory controls and radial menus share a vanilla-style interface.",
+      "attributions": []
+    },
+    "SQ-018": {
+      "status": "active",
+      "category": "Changed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Client and server diagnostics go to separate logs instead of chat.",
+      "attributions": []
+    },
+    "SQ-019": {
+      "status": "active",
+      "category": "Fixed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Failed settings updates restore previous values before applying inventory changes.",
+      "attributions": []
+    },
+    "SQ-020": {
+      "status": "active",
+      "category": "Fixed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Stack presets preserve larger limits and report blocked reductions.",
+      "attributions": []
+    },
+    "SQ-021": {
+      "status": "active",
+      "category": "Fixed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Smaller backpacks safely return overflow after saving.",
+      "attributions": []
+    },
+    "SQ-022": {
+      "status": "active",
+      "category": "Fixed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Single-player bag capacities and live settings now recover after failed refreshes.",
+      "attributions": []
+    },
+    "SQ-023": {
+      "status": "active",
+      "category": "Fixed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "AutoLoot and other rules use confirmed world settings in single-player and multiplayer.",
+      "attributions": []
+    },
+    "SQ-024": {
+      "status": "active",
+      "category": "Fixed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Lowering stack limits checks inventories, cursors and open containers.",
+      "attributions": []
+    },
+    "SQ-034": {
+      "status": "active",
+      "category": "Fixed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "**AutoLoot**: Restore compatibility with Vintage Story 1.22.0 while checking carcass reach on the server.",
+      "attributions": []
+    },
+    "SQ-025": {
+      "status": "active",
+      "category": "Fixed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "AutoLoot preserves manual carcass access and handles partial transfers. Update client and server.",
+      "attributions": []
+    },
+    "SQ-026": {
+      "status": "active",
+      "category": "Fixed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Single-player settings start without a multiplayer sync channel.",
+      "attributions": []
+    },
+    "SQ-027": {
+      "status": "active",
+      "category": "Fixed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Interrupted slot lock imports resume safely on reconnect.",
+      "attributions": []
+    },
+    "SQ-028": {
+      "status": "active",
+      "category": "Fixed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Crucible deposits use all four slots and return excess materials.",
+      "attributions": [
+        "reported by the user in-game"
+      ]
+    },
+    "SQ-029": {
+      "status": "active",
+      "category": "Fixed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Inventory actions skip restricted modded bag slots when compatibility settings are unavailable.",
+      "attributions": []
+    },
+    "SQ-030": {
+      "status": "active",
+      "category": "Fixed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Item Activity avoids phantom transfers and keeps separate pickup records.",
+      "attributions": []
+    },
+    "SQ-031": {
+      "status": "active",
+      "category": "Fixed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Expired item records are removed while preserving accurate totals.",
+      "attributions": []
+    },
+    "SQ-032": {
+      "status": "active",
+      "category": "Fixed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Rapid ground pickups now count the full quantity without duplicate drops.",
+      "attributions": []
+    },
+    "SQ-033": {
+      "status": "active",
+      "category": "Fixed",
+      "introduced": "1.0.0-dev.0",
+      "updated": "1.0.0-dev.0",
+      "summary": "Item notifications now react immediately to inventory changes.",
+      "attributions": []
+    }
+  }
+}
