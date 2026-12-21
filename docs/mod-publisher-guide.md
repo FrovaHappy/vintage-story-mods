@@ -14,7 +14,8 @@ mods/<mod>/
 ├── <Mod>.csproj                  # Enlaza publisher/images/modicon.png -> modicon.png
 └── publisher/
     ├── description.html          # Template HTML (100% inline CSS, TinyMCE-safe) para ModDB
-    ├── metadata.md               # Ficha de metadatos, tags, enlaces y checklist de publicación
+    ├── moddb.json                # Título, descripción corta, tags, enlaces y versiones del juego
+    ├── metadata.md               # Notas editoriales y checklist de publicación
     ├── images/
     │   ├── modicon.png           # Ícono del gestor de mods in-game (256x256 PNG)
     │   ├── moddb-logo.jpg        # ModDB Logo image (exacto 480x480 px, subir a Screenshots y elegir como ModDB Logo)
@@ -29,7 +30,7 @@ mods/<mod>/
 > [!IMPORTANT]
 > **Regla obligatoria por nueva feature:** cada vez que se añada, modifique o elimine una funcionalidad visible para el jugador, atajo de teclado o regla de configuración, se debe actualizar en el mismo ciclo de trabajo:
 > 1. `mods/<mod>/publisher/description.html` (sección de módulos/features, controles o configuración).
-> 2. `mods/<mod>/publisher/metadata.md` (resumen, tags, changelog o checklist de capturas).
+> 2. `mods/<mod>/publisher/metadata.md` (notas y checklist de capturas) y `moddb.json` si cambian los datos de ficha.
 > 3. `mods/<mod>/publisher/screenshots/` (añadir o reemplazar capturas si cambia la UI).
 
 ---
@@ -48,16 +49,35 @@ Campos mínimos requeridos y buenas prácticas:
 - `iconPath`: `"modicon.png"` (junto al archivo `modicon.png` copiado a la raíz del `.zip` compilado).
 - `dependencies`: incluir `"game": "1.22.0"` y `"survival": "1.22.0"` (si aplica). Los mods de este monorepo ya no dependen de `seraphui`, `ConfigLib`, `seraphsettinglib` ni `vsimgui`; `modules/ui`, `modules/utils` y `modules/setting` se compilan dentro de cada proyecto (el módulo de settings selecciona en runtime la copia más reciente como host).
 
-### 2.2. `publisher/metadata.md` (Datos de ficha en ModDB)
+### 2.2. `publisher/moddb.json` y `publisher/metadata.md`
 Todo mod debe tener completos y revisados los siguientes campos antes de publicar:
 - **Mod Name & `modid`**
-- **Tagline / Summary** (inglés, máx. 150 caracteres para tarjeta de ModDB; usar la misma frase que `modinfo.json`)
+- **Tagline / Summary** (inglés, una línea de hasta 100 caracteres para la tarjeta de ModDB; independiente de la descripción de `modinfo.json`).
 - **Side** (`Client` / `Server` / `Universal`) & **Supported Game Versions**
-- **Category & Tags** (máx. 5–8 tags relevantes, p. ej. `QoL`, `Inventory`, `UI`, `Economy`, `Library`)
+- **Category & Tags** (etiquetas existentes en ModDB, p. ej. `QoL`, `UI`, `Economy`)
 - **Dependencies & Compatibility** (incluyendo enlaces reales a ModDB en reemplazo de placeholders como `#SERAPH_UI_MODDB_URL`)
 - **Configuration Channels** (`ModConfig/<modid>.json` / `ModConfig/<modid>-server.json` + diálogo propio de settings compartido con `Ctrl+Alt+O`; capas de mundo en `SaveGame.StoreData`; sin comandos personalizados de chat)
 - **Media & Assets Status** (`modicon.png`, `icon.jpg`, `cover.jpg`, `screenshots/`)
 - **Release Checklist & Changelog**
+
+### 2.3. Actualizar la ficha sin publicar una versión
+
+1. Subí los cambios de `publisher/` a la rama elegida. En **Actions → Update ModDB Metadata → Run workflow**, elegí esa rama y `seraphqol`, `tradersoverhaul` o `all`.
+2. Marcá los campos que querés sincronizar. Para corregir solo el HTML, marcá únicamente `description`. `update_everything` incluye todas las casillas y puede eliminar capturas. Sin selección, la ejecución se detiene antes de iniciar sesión.
+3. Ejecutá el workflow. Aplica los cambios directamente desde el SHA elegido, sin generar tag, release ni ZIP. Revisá el resumen por mod en Actions. Usa `VSMODDB_COOKIE` del entorno `release` y comparte la cola de **Publish to ModDB**. Evitá editar la ficha manualmente durante la ejecución.
+
+| Casilla | Fuente y efecto |
+| --- | --- |
+| `title`, `short_description` | `moddb.json`: `title` y `shortDescription` (inglés, una línea de 1 a 100 caracteres). |
+| `description` | `description.html` completo. Una publicación estable posterior vuelve a usar el HTML de su tag. |
+| `tags` | `moddb.json.tags` reemplaza el conjunto remoto. Usá los nombres exactos del selector, sin contadores de votos. Si falta una etiqueta en cualquier mod elegido, se detiene antes de escribir. |
+| `links` | `moddb.json.links`: `homepageUrl`, `sourceCodeUrl`, `issueTrackerUrl`, `wikiUrl`, `donateUrl`, `trailerVideoUrl`. Usá HTTPS, omití una clave para conservar su valor o escribí `""` para borrarlo. |
+| `moddb_logo`, `cover`, `external_logo` | `images/moddb-logo.jpg` (480 × 480), `images/cover.jpg`, `images/external-logo.jpg` (480 × 320), respectivamente. |
+| `screenshots` | `screenshots/` con prefijos numéricos únicos (`01-…`, `02-…`). Se ignora `README.md`. La carpeta debe contener al menos una captura. Se retiran las capturas remotas sobrantes y duplicadas. |
+
+Al seleccionar imágenes, se comparan los originales por SHA-256 y por píxeles decodificados. Se conservan las categorías desmarcadas y se ordena la galería completa: **logo → portada → capturas → logo externo**. Las altas se guardan y verifican antes de asignar logos, retirar sustituciones y ordenar. Usá imágenes estáticas de hasta 1920 × 1080 y 2 MiB. Si la sustitución superaría los 12 adjuntos temporales, liberá espacio en ModDB antes de repetirla.
+
+Las altas y bajas tienen efecto inmediato. Si la ejecución se interrumpe, revisá el último orden leído y repetí la misma selección: el workflow vuelve a consultar ModDB y reutiliza los originales coincidentes. `gameVersions`, `icon.jpg` y `modicon.png` quedan fuera del flujo.
 
 ---
 

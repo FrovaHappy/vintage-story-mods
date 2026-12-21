@@ -31,7 +31,8 @@ on:
         default: false
 
 concurrency:
-  group: publish-moddb-${{ github.event.inputs.tag }}
+  group: moddb-writes
+  queue: max
   cancel-in-progress: false
 
 permissions:

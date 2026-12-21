@@ -11,13 +11,10 @@
 - **Lado (`Side`):** `Universal`
 - **Versión de Vintage Story:** `1.22.0`
 - **Categoría sugerida:** Quality of Life / Utility
-- **Tags sugeridos:** `QoL`, `Inventory`, `Radial Menu`, `Fauna`, `Settings`
+- **Título, descripción corta, etiquetas y enlaces:** [moddb.json](moddb.json)
 - **Dependencias obligatorias:** `game` (`1.22.0`), `survival` (`1.22.0`)
 - **Idiomas soportados:** `en`, `es-es`, `es-419`, `ru`
 - **Canales de configuración:** `ModConfig/seraphqol.json` (cliente), `ModConfig/seraphqol-server.json` (servidor), overrides de partida en `SaveGame.StoreData` y ajustes locales aislados por servidor/mundo en modo multijugador mediante el diálogo de settings compartido (`Ctrl+Alt+O`)
-
-## Short Description (ModDB Tagline, EN, ≤150 chars)
-> QoL suite: inventory sorting, locks & refill, alloy calculator, radial menus, compass HUD, health bars, item tracking, bigger backpacks and fauna rebalance.
 
 ## Vanilla-First Defaults
 
@@ -87,10 +84,10 @@ The server saves favorites and locked slots per player. Legacy lock imports resu
 - [x] `publisher/images/cover.jpg` (`1376x768` JPG)
 - [x] `publisher/screenshots/` (6 capturas añadidas: inventario, calculadora de aleaciones, menú radial, barras de vida e insignias, partículas y diálogo de configuración; `07-compass-hud.jpg` pendiente de captura manual)
 
-## URLs y Placeholders pendientes antes de publicar
+## Enlaces
 
-- **URL ModDB asignada:** `TBD`
-- **Repositorio / Source URL:** `TBD`
+- **ModDB:** https://mods.vintagestory.at/seraphqol
+- **Repositorio y seguimiento de incidencias:** [moddb.json](moddb.json)
 
 ## Checklist de Release (`0.1.0`)
 

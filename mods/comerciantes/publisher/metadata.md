@@ -7,13 +7,8 @@
 - **Side:** Universal. Install the same release on clients and server.
 - **Dependencies:** Vintage Story `game` and `survival` 1.22.0. See [moddb.json](moddb.json) for the publishing targets.
 - **Category:** Economy / Gameplay
-- **Suggested tags:** Traders, Economy, QoL, UI, Settings
+- **Title, tagline, tags and links:** [moddb.json](moddb.json)
 - **Languages:** English (`en`), Spanish (`es-es`), Latin American Spanish (`es-419`), Russian (`ru`)
-- **ModDB and source URLs:** Pending
-
-### Short description
-
-> Trade with regional markets, grow a favorite trader's business, compare offers and review your net payment before each delivery.
 
 ## Player guide
 

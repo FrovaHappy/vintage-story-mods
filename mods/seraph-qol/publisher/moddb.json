@@ -1,4 +1,11 @@
 {
+  "title": "Seraph QoL",
+  "shortDescription": "Sort your inventory, lock slots, calculate alloys and track items with customizable HUD tools.",
+  "tags": ["QoL", "HUD", "UI", "Utility", "Animals"],
+  "links": {
+    "sourceCodeUrl": "https://github.com/FrovaHappy/vintage-story-mods",
+    "issueTrackerUrl": "https://github.com/FrovaHappy/vintage-story-mods/issues?q=is%3Aissue+state%3Aopen+label%3A%22Seraph+QoL%22"
+  },
   "gameVersions": [
     "1.22.0",
     "1.22.1",

@@ -1,0 +1,85 @@
+name: Update ModDB Metadata
+
+on:
+  workflow_dispatch:
+    inputs:
+      mod:
+        description: Mod to update
+        type: choice
+        required: true
+        options:
+          - seraphqol
+          - tradersoverhaul
+          - all
+      update_everything:
+        description: Update all fields (including removal of extra screenshots)
+        type: boolean
+        default: false
+      title:
+        description: Title
+        type: boolean
+        default: false
+      short_description:
+        description: Short description (up to 100 characters)
+        type: boolean
+        default: false
+      description:
+        description: Full HTML description
+        type: boolean
+        default: false
+      tags:
+        description: Replace tags with the repository selection
+        type: boolean
+        default: false
+      links:
+        description: Links configured in moddb.json
+        type: boolean
+        default: false
+      moddb_logo:
+        description: ModDB logo (480 × 480)
+        type: boolean
+        default: false
+      cover:
+        description: Gallery cover
+        type: boolean
+        default: false
+      screenshots:
+        description: Sync numbered screenshots and remove extra screenshots
+        type: boolean
+        default: false
+      external_logo:
+        description: External logo (480 × 320)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: moddb-writes
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 15
+    steps:
+      - name: Require a branch
+        if: github.ref_type != 'branch'
+        run: exit 1
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm test
+      - name: Update selected fields and verify ModDB
+        env:
+          MODDB_INPUTS: ${{ toJSON(inputs) }}
+          VSMODDB_COOKIE: ${{ secrets.VSMODDB_COOKIE }}
+        run: node scripts/update-moddb-metadata.mjs
