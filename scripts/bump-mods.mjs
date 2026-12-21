@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { planNotes } from "./versionlog.mjs";
 
 export const MOD_CATALOG = {
   tradersoverhaul: {
@@ -16,7 +17,7 @@ export const MOD_CATALOG = {
 };
 
 const MOD_ORDER = ["tradersoverhaul", "seraphqol"];
-const VALID_BUMPS = new Set(["major", "minor", "fix", "dev"]);
+const VALID_BUMPS = new Set(["major", "minor", "fix", "major-dev", "minor-dev", "fix-dev", "dev", "stable"]);
 
 /**
  * Computes the next SemVer string for a mod given its current version and bump kind.
@@ -34,82 +35,19 @@ export function bumpSemVer(currentVersion, bumpType) {
   const major = Number(match[1]);
   const minor = Number(match[2]);
   const patch = Number(match[3]);
-  const hasDev = match[4] !== undefined;
-  const devNum = hasDev ? Number(match[4]) : -1;
-
-  if (bumpType === "dev") {
-    return hasDev
-      ? `${major}.${minor}.${patch}-dev.${devNum + 1}`
-      : `${major}.${minor}.${patch + 1}-dev.0`;
+  if (match[4] !== undefined) {
+    const target = `${major}.${minor}.${patch}`;
+    if (bumpType === "stable") return target;
+    if (bumpType === "dev") return `${target}-dev.${Number(match[4]) + 1}`;
+    throw new Error(`Finish the active cycle before ${bumpType}`);
   }
-
-  if (bumpType === "fix") {
-    return hasDev ? `${major}.${minor}.${patch}` : `${major}.${minor}.${patch + 1}`;
-  }
-
-  if (bumpType === "minor") {
-    return hasDev && patch === 0
-      ? `${major}.${minor}.0`
-      : `${major}.${minor + 1}.0`;
-  }
-
-  // major
-  return hasDev && minor === 0 && patch === 0
-    ? `${major}.0.0`
-    : `${major + 1}.0.0`;
-}
-
-/**
- * Extracts non-empty changelog sections containing at least one bullet entry, or returns null.
- */
-export function extractActiveChangelog(rawContent) {
-  if (!rawContent || !rawContent.trim()) {
-    return null;
-  }
-
-  const lines = rawContent.replace(/\r\n/g, "\n").split("\n");
-  const sections = [];
-  let currentHeader = null;
-  let currentBullets = [];
-
-  const flushSection = () => {
-    if (currentBullets.length === 0) return;
-    const block = currentHeader
-      ? `${currentHeader}\n${currentBullets.join("\n")}`
-      : currentBullets.join("\n");
-    sections.push(block);
-  };
-
-  for (const rawLine of lines) {
-    const line = rawLine.trimEnd();
-    if (/^#\s+Unreleased$/i.test(line)) {
-      continue;
-    }
-
-    if (/^###\s+/.test(line)) {
-      flushSection();
-      currentHeader = line;
-      currentBullets = [];
-      continue;
-    }
-
-    if (/^-\s+\S/.test(line)) {
-      currentBullets.push(line);
-    } else if (currentBullets.length > 0 && /^\s{2,}\S/.test(line)) {
-      currentBullets.push(line);
-    }
-  }
-
-  flushSection();
-  return sections.length > 0 ? sections.join("\n\n") : null;
+  if (["dev", "stable"].includes(bumpType)) throw new Error(`${bumpType} requires an active cycle`);
+  const targets = {major: `${major + 1}.0.0`, minor: `${major}.${minor + 1}.0`, fix: `${major}.${minor}.${patch + 1}`};
+  return targets[bumpType.split("-")[0]] + (bumpType.endsWith("-dev") ? "-dev.0" : "");
 }
 
 function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
-}
-
-function writeJson(filePath, data) {
-  fs.writeFileSync(filePath, JSON.stringify(data, null, 2) + "\n", "utf8");
 }
 
 function toPosixRelative(rootDir, absPath) {
@@ -164,56 +102,32 @@ export function runReleaseBump({ rootDir, modBumps, selectedMods, bumpType, rele
   const { orderedPairs } = resolveModBumpPlan({ modBumps, selectedMods, bumpType });
 
   const dateStr = releaseDate || new Date().toISOString().slice(0, 10);
-  const changedFiles = new Set();
+  const writes = new Map();
   const releases = [];
 
   for (const [modId, modBump] of orderedPairs) {
-    const isDev = modBump === "dev";
     const spec = MOD_CATALOG[modId];
     const modinfoPath = path.join(rootDir, spec.dir, "modinfo.json");
     const modinfo = readJson(modinfoPath);
+    if (modinfo.modid !== modId) throw new Error(`Unexpected mod ID in ${modinfoPath}`);
     const nextVersion = bumpSemVer(modinfo.version, modBump);
     const tag = `${modId}-v${nextVersion}`;
 
+    const isDev = nextVersion.includes("-dev.");
+    const notesFile = planNotes({rootDir, spec, current: modinfo.version, version: nextVersion, date: dateStr, writes});
     modinfo.version = nextVersion;
-
-    writeJson(modinfoPath, modinfo);
-    changedFiles.add(toPosixRelative(rootDir, modinfoPath));
-
-    let notesFile = null;
-    const changelogsDir = path.join(rootDir, spec.dir, "changelogs");
-    const unreleasedPath = path.join(changelogsDir, "unreleased.md");
-    if (fs.existsSync(unreleasedPath)) {
-      const activeBody = extractActiveChangelog(fs.readFileSync(unreleasedPath, "utf8"));
-      if (activeBody) {
-        if (!isDev) {
-          const frozenPath = path.join(changelogsDir, `v${nextVersion}.md`);
-          fs.writeFileSync(
-            frozenPath,
-            `# Release v${nextVersion} (${dateStr})\n\n${activeBody}\n`,
-            "utf8"
-          );
-          fs.writeFileSync(unreleasedPath, "# Unreleased\n", "utf8");
-          changedFiles.add(toPosixRelative(rootDir, frozenPath));
-          changedFiles.add(toPosixRelative(rootDir, unreleasedPath));
-          notesFile = toPosixRelative(rootDir, frozenPath);
-        } else {
-          notesFile = toPosixRelative(rootDir, unreleasedPath);
-        }
-      }
-    }
+    writes.set(toPosixRelative(rootDir, modinfoPath), JSON.stringify(modinfo, null, 2) + "\n");
 
     if (!isDev) {
       const metadataPath = path.join(rootDir, spec.dir, "publisher", "metadata.md");
       if (fs.existsSync(metadataPath)) {
         const currentMeta = fs.readFileSync(metadataPath, "utf8");
         const updatedMeta = currentMeta.replace(
-          /(\*\*Versión actual:\*\*\s*`)[^`]+(`)/,
+          /(\*\*(?:Versión actual|Manifest version):\*\*\s*`)[^`]+(`)/,
           `$1${nextVersion}$2`
         );
         if (updatedMeta !== currentMeta) {
-          fs.writeFileSync(metadataPath, updatedMeta, "utf8");
-          changedFiles.add(toPosixRelative(rootDir, metadataPath));
+          writes.set(toPosixRelative(rootDir, metadataPath), updatedMeta);
         }
       }
     }
@@ -226,15 +140,20 @@ export function runReleaseBump({ rootDir, modBumps, selectedMods, bumpType, rele
       isDev,
       version: nextVersion,
       tag,
-      zipName: `${spec.modId}.zip`,
+      zipName: `${tag}.zip`,
       notesFile
     });
   }
 
+  for (const [relative, content] of writes) {
+    const file = path.join(rootDir, relative);
+    fs.mkdirSync(path.dirname(file), {recursive:true});
+    fs.writeFileSync(file, content);
+  }
   const summaryParts = releases.map(r => `${r.modId} v${r.version}`);
   return {
     commitMessage: `chore(release): ${summaryParts.join(", ")}`,
-    changedFiles: Array.from(changedFiles),
+    changedFiles: [...writes.keys()],
     releases
   };
 }

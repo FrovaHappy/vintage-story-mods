@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { bumpSemVer, extractActiveChangelog, runReleaseBump } from "./bump-mods.mjs";
+import { bumpSemVer, runReleaseBump } from "./bump-mods.mjs";
 
 function createTempRepoFixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "vs-mods-release-"));
@@ -17,7 +17,7 @@ function createTempRepoFixture() {
         version: "0.1.0",
         dependencies: { game: "1.22.0", survival: "1.22.0" }
       },
-      unreleased: "# Unreleased\n",
+      unreleased: "# Unreleased\n## Added\n<!-- change: TO-001; action: add -->\n- Trading.\n",
       metadata: "# Publisher Metadata\n- **Versión actual:** `0.1.0`\n"
     },
     {
@@ -26,10 +26,10 @@ function createTempRepoFixture() {
         type: "code",
         modid: "seraphqol",
         name: "Seraph QoL",
-        version: "0.1.1-dev.1",
+        version: "0.1.0",
         dependencies: { game: "1.22.0", survival: "1.22.0" }
       },
-      unreleased: "# Unreleased\n\n### Added\n- **Inventory selector hatching (`InventoryButtonsComposer`)**: Diagonal hatch on inactive slots.\n",
+      unreleased: "# Unreleased\n\n### Added\n<!-- change: SQ-001; action: add -->\n- **Inventory selector hatching (`InventoryButtonsComposer`)**: Diagonal hatch on inactive slots.\n",
       metadata: "# Publisher Metadata\n- **Versión actual:** `0.1.0`\n"
     }
   ];
@@ -50,23 +50,16 @@ test("bumpSemVer handles stable and dev transitions", () => {
   assert.equal(bumpSemVer("0.1.0", "fix"), "0.1.1");
   assert.equal(bumpSemVer("0.1.0", "minor"), "0.2.0");
   assert.equal(bumpSemVer("0.1.0", "major"), "1.0.0");
-  assert.equal(bumpSemVer("0.1.0", "dev"), "0.1.1-dev.0");
+  assert.equal(bumpSemVer("0.1.0", "fix-dev"), "0.1.1-dev.0");
+  assert.equal(bumpSemVer("0.1.0", "minor-dev"), "0.2.0-dev.0");
+  assert.equal(bumpSemVer("0.5.4", "major-dev"), "1.0.0-dev.0");
   assert.equal(bumpSemVer("0.1.1-dev.0", "dev"), "0.1.1-dev.1");
-  assert.equal(bumpSemVer("0.1.1-dev.2", "fix"), "0.1.1");
-  assert.equal(bumpSemVer("0.2.0-dev.1", "minor"), "0.2.0");
-  assert.equal(bumpSemVer("0.1.1-dev.1", "minor"), "0.2.0");
-  assert.equal(bumpSemVer("2.0.0-dev.3", "major"), "2.0.0");
-  assert.equal(bumpSemVer("1.2.0-dev.0", "major"), "2.0.0");
+  assert.equal(bumpSemVer("2.0.0-dev.3", "stable"), "2.0.0");
+  for (const kind of ["fix", "minor", "major", "major-dev"]) assert.throws(() => bumpSemVer("1.0.0-dev.2", kind));
+  for (const kind of ["dev", "stable"]) assert.throws(() => bumpSemVer("1.0.0", kind));
 });
 
-test("extractActiveChangelog strips empty sections and returns null when no bullets exist", () => {
-  assert.equal(extractActiveChangelog("# Unreleased\n\n### Added\n- \n\n### Fixed\n"), null);
-
-  const parsed = extractActiveChangelog("# Unreleased\n\n### Added\n- **Item (`Comp`)**: Did thing.\n\n### Fixed\n");
-  assert.equal(parsed, "### Added\n- **Item (`Comp`)**: Did thing.");
-});
-
-test("runReleaseBump updates selected mod, freezes changelog, and keeps fixed zipName", () => {
+test("runReleaseBump updates selected mod, freezes changelog, and versions zipName", () => {
   const root = createTempRepoFixture();
   try {
     const manifest = runReleaseBump({
@@ -85,7 +78,7 @@ test("runReleaseBump updates selected mod, freezes changelog, and keeps fixed zi
       isDev: false,
       version: "0.1.1",
       tag: "seraphqol-v0.1.1",
-      zipName: "seraphqol.zip",
+      zipName: "seraphqol-v0.1.1.zip",
       notesFile: "mods/seraph-qol/changelogs/v0.1.1.md"
     });
 
@@ -106,22 +99,26 @@ test("runReleaseBump updates selected mod, freezes changelog, and keeps fixed zi
   }
 });
 
-test("runReleaseBump dev release does not freeze unreleased.md", () => {
+test("cycle freezes deltas and closes with pending changes exactly once", () => {
   const root = createTempRepoFixture();
   try {
-    const manifest = runReleaseBump({
-      rootDir: root,
-      selectedMods: ["seraphqol"],
-      bumpType: "dev",
-      releaseDate: "2026-11-21"
-    });
-
-    assert.equal(manifest.releases.length, 1);
-    assert.equal(manifest.releases[0].version, "0.1.1-dev.2");
-    assert.equal(manifest.releases[0].tag, "seraphqol-v0.1.1-dev.2");
-    assert.equal(manifest.releases[0].isDev, true);
-    assert.equal(manifest.releases[0].notesFile, "mods/seraph-qol/changelogs/unreleased.md");
-    assert.equal(fs.existsSync(path.join(root, "mods/seraph-qol/changelogs/v0.1.1-dev.2.md")), false);
+    const bump = kind => runReleaseBump({rootDir: root, modBumps: {seraphqol: kind}}).releases[0];
+    const notes = release => fs.readFileSync(path.join(root, release.notesFile), "utf8");
+    const pending = path.join(root, "mods/seraph-qol/changelogs/unreleased.md");
+    const first = bump("major-dev");
+    const snapshot = notes(first);
+    assert.equal(first.notesFile, "mods/seraph-qol/changelogs/1.0.0/v1.0.0-dev.0.md");
+    assert.throws(() => bump("dev"), /empty/i);
+    for (let i = 1; i <= 10; i++) {
+      fs.writeFileSync(pending, `## Changed\n<!-- change: SQ-001; action: update -->\n- Revision ${i}.`);
+      assert.doesNotMatch(notes(bump("dev")), /Inventory selector/);
+    }
+    fs.writeFileSync(pending, "## Removed\n<!-- change: SQ-002; action: remove -->\n- Legacy feature.");
+    const stable = notes(bump("stable"));
+    assert.match(stable, /Revision 10\./);
+    assert.equal(stable.match(/Legacy feature/g).length, 1);
+    assert.equal(notes(first), snapshot);
+    assert.equal(fs.readFileSync(pending, "utf8"), "# Unreleased\n");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -168,7 +165,7 @@ test("runReleaseBump isolates mixed dev and stable releases per mod and rejects 
     const manifest = runReleaseBump({
       rootDir: root,
       modBumps: {
-        tradersoverhaul: "dev",
+        tradersoverhaul: "fix-dev",
         seraphqol: "none"
       },
       releaseDate: "2026-11-22"
@@ -180,7 +177,10 @@ test("runReleaseBump isolates mixed dev and stable releases per mod and rejects 
     assert.equal(manifest.releases[0].version, "0.1.1-dev.0");
 
     const qolModinfo = JSON.parse(fs.readFileSync(path.join(root, "mods/seraph-qol/modinfo.json"), "utf8"));
-    assert.equal(qolModinfo.version, "0.1.1-dev.1");
+    assert.equal(qolModinfo.version, "0.1.0");
+    assert.throws(() => runReleaseBump({rootDir: root, modBumps: {tradersoverhaul:"stable",seraphqol:"dev"}}));
+    const mixed = runReleaseBump({rootDir: root, modBumps: {tradersoverhaul:"stable",seraphqol:"minor-dev"}});
+    assert.deepEqual(mixed.releases.map(r => r.isDev), [false,true]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

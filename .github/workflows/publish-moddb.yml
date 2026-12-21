@@ -22,13 +22,8 @@ on:
           - tradersoverhaul-v0.2.0
           - tradersoverhaul-v0.1.1
           # END MODDB_PUBLISH_TAGS
-      update_description:
-        description: 'Replace the ModDB description with publisher/description.html'
-        required: true
-        type: boolean
-        default: true
       allow_dev:
-        description: 'Allow publishing a -dev.N version'
+        description: 'Allow a -dev.N upload (only stable tags update the ModDB description)'
         required: true
         type: boolean
         default: false
@@ -61,31 +56,46 @@ jobs:
       - name: Run publisher tests
         run: npm test
 
-      - name: Download release notes and zip
+      - name: Download immutable release files and legacy notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          mkdir -p dist
-          gh release view "${{ github.event.inputs.tag }}" --json body -q .body > /tmp/moddb-changelog.md
-          gh release download "${{ github.event.inputs.tag }}" --pattern "*.zip" --dir dist --clobber
+          gh release view "$TAG" --json body,isDraft | jq -er 'select(.isDraft == false) | .body // ""' > /tmp/moddb-changelog.md
+          gh release download "$TAG" --dir /tmp/moddb-assets
+
+      - name: Restore stable descriptions from the selected tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "$TAG" =~ -v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            git fetch --depth=1 --no-tags origin "refs/tags/$TAG"
+            case "$TAG" in
+              seraphqol-*) MOD=seraph-qol ;;
+              tradersoverhaul-*) MOD=comerciantes ;;
+              *) exit 1 ;;
+            esac
+            FILE="mods/$MOD/publisher/description.html"
+            git show "FETCH_HEAD:$FILE" > "$FILE"
+            test -s "$FILE"
+          fi
 
       - name: Publish to ModDB
         env:
           VSMODDB_COOKIE: ${{ secrets.VSMODDB_COOKIE }}
+          TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
           EXTRA_ARGS=()
-          if [ "${{ github.event.inputs.update_description }}" != "true" ]; then
-            EXTRA_ARGS+=("--no-description")
-          fi
           if [ "${{ github.event.inputs.allow_dev }}" = "true" ]; then
             EXTRA_ARGS+=("--allow-dev")
           fi
 
           node scripts/publish-moddb.mjs \
-            --tag "${{ github.event.inputs.tag }}" \
-            --file-dir dist \
+            --tag "$TAG" \
+            --file-dir /tmp/moddb-assets \
             --notes /tmp/moddb-changelog.md \
             --summary /tmp/moddb-publish.json \
             "${EXTRA_ARGS[@]}"

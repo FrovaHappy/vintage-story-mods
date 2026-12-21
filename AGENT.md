@@ -112,7 +112,9 @@ Formato [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) + SemVer,
 
 - Sin changelog global ni monolítico. Cada mod usa `mods/<mod>/changelogs/`:
   - En desarrollo: solo en `unreleased.md`.
-  - Al publicar: mover a `v{VERSION}.md` con encabezado `# Release v{VERSION} (YYYY-MM-DD)` y reiniciar `unreleased.md`.
+  - Antes de cada viñeta, escribir un comentario propio en una línea: `<!-- change: SQ-034; action: add; summary: Short public summary. -->`. Usar `SQ-` o `TO-` y un ID libre en el ciclo. El resumen es opcional. Para revisar la misma novedad reutilizar su ID con `update` o `fix`. Ver operaciones y ejemplos en [la guía](docs/mod-publisher-guide.md#41-flujo-de-publicación).
+  - **Build and Release** congela cada dev en `<objetivo>/v{VERSION}.md`, mantiene `<objetivo>/cycle.json` y reinicia `unreleased.md`. Las estables generan `v{VERSION}.md` en la raíz de `changelogs/` y actualizan `metadata.md`. Nunca modificar a mano un registro generado.
+  - `fix-dev`, `minor-dev` y `major-dev` abren un ciclo. Con un ciclo activo usar `dev` para continuar o `stable` para cerrarlo. `fix`, `minor` y `major` publican estables directas desde una estable. `none` omite el mod.
 - Secciones (omitir las vacías): `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`.
 - **Estilo**: inglés, una línea por ítem, sin detalles internos de implementación.
   Formato: `- **<Short title> (`<Component>`)**: <one-sentence description>.`

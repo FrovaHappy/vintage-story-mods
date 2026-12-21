@@ -111,13 +111,41 @@ ModDB no ofrece una API de escritura oficial (el endpoint `PUT /api/v2/mods/{id}
 ### 4.1. Flujo de publicación
 
 1. Ejecutar el workflow **Build and Release** con el bump deseado para `tradersoverhaul` y/o `seraphqol`. Ese workflow crea el commit, el tag (`<modid>-v<version>`), el `.zip` en `dist/` y el GitHub Release con su changelog.
-2. Ejecutar el workflow **Publish to ModDB** y elegir el **tag** desde el desplegable (no hace falta escribir nada). El nombre del tag ya indica el mod y la versión, por ejemplo `seraphqol-v0.5.4`. El workflow descarga el `.zip` y las notas del GitHub Release, actualiza la descripción de ModDB con el `publisher/description.html` **actual** de la rama por defecto y sube la release con el `.zip`, el changelog y las versiones de juego configuradas en `publisher/moddb.json`.
+2. Cada GitHub Release usa el changelog como cuerpo y adjunta `<tag>.zip`, `v<versión>.md`, `description.html` y `SHA256SUMS.txt` antes de publicarse. Las sumas cubren los tres primeros archivos. El nombre del ZIP local en `dist/` sigue siendo `<modid>.zip`.
+3. Ejecutar **Publish to ModDB** y seleccionar el tag. El workflow descarga los archivos, valida las sumas y usa las versiones de juego configuradas en el `publisher/moddb.json` actual. Para releases históricas admite `<modid>.zip` con su suma y usa el cuerpo si falta el Markdown. Un ZIP ambiguo, una suma ausente o incorrecta y una versión ya publicada bloquean la subida.
 
-Así, aunque publiques un tag antiguo, la ficha usa siempre la descripción y las versiones de juego más recientes del repo.
+- **Estable**: se recupera `publisher/description.html` del commit etiquetado, incluso para releases antiguas sin el adjunto. Si falta o está vacío, la publicación falla antes de subir el ZIP.
+- **Experimental**: se conserva la descripción pública. Para subir un `-dev.N` hay que marcar `allow_dev`. Esta autorización solo permite subir la versión.
 
 El desplegable de tags se regenera automáticamente al empujar un tag (`Refresh ModDB publish options`) y también dentro de cada release de `Build and Release`. Conserva los últimos 10 tags por mod, ordenados del más nuevo al más viejo.
 
 El workflow es manual y separado del build para poder reintentarlo sin volver a hacer bump ni crear otro release. Los `.zip` subidos a ModDB son inmutables: para corregir una release hay que retirarla desde el sitio y publicar una versión nueva.
+
+#### Ciclos y notas
+
+Cada selector empieza en `none`. Desde una estable, `fix`, `minor` y `major` publican directamente. Para abrir un ciclo usar `fix-dev`, `minor-dev` o `major-dev`. Por ejemplo, `major-dev` desde `0.5.4` genera `1.0.0-dev.0`. Luego `dev` avanza el contador y `stable` cierra en `1.0.0`. Cada mod puede estar en una fase distinta. La ejecución publica directamente en GitHub.
+
+Editar solo `changelogs/unreleased.md`. Cada viñeta ocupa una línea y lleva un comentario inmediatamente antes. Usar títulos de nivel 2 o 3 de Keep a Changelog y texto en inglés:
+
+```markdown
+# Unreleased
+
+## Added
+<!-- change: SQ-034; action: add; summary: Sort bags by name. -->
+- **Bag sorting**: Sort equipped bags alphabetically from the inventory menu.
+
+## Fixed
+<!-- change: SQ-035; action: fix -->
+- **Inventory**: Preserve locked slots after sorting (reported by @player).
+```
+
+Elegir un ID libre del ciclo (`SQ-` para SeraphQoL, `TO-` para Comerciantes). `add` crea la entrada; `update` o `fix` sobre ese ID sustituye el resumen. `fix` con ID nuevo corrige un problema de la estable anterior. El resumen opcional `summary` sustituye el texto largo en la estable y conserva los créditos. Para abandonar una novedad usar `discard`; para sustituirla por una ya registrada usar `<!-- change: SQ-034; action: replace; with: SQ-036 -->`. `remove` con un ID nuevo documenta una retirada de la estable anterior. `internal` queda fuera del resumen estable.
+
+Cada dev requiere cambios y guarda solo su entrega en `changelogs/<objetivo>/v<versión>.md`. El registro `cycle.json` se genera en esa carpeta. `stable` consolida las dev en orden numérico y añade una sola vez los cambios pendientes a `changelogs/v<objetivo>.md`. Se permite cerrar sin pendientes si hay cambios públicos. Cada entrega reinicia `unreleased.md`; solo las estables cambian la versión de `publisher/metadata.md`.
+
+#### Recuperar una publicación interrumpida
+
+Si el push creó el tag pero falta la GitHub Release, ejecutar **Build and Release** con ambos selectores en `none` y `recover_tag` igual al tag completo. El workflow prueba y empaqueta el commit etiquetado sin incrementar la versión. Crea la release faltante o completa su borrador; omite cualquier release pública. Repetir por cada tag incompleto. Si falló antes del push y no existe el tag, repetir los selectores originales con `recover_tag` vacío.
 
 ### 4.2. Secret `VSMODDB_COOKIE`
 
@@ -144,11 +172,12 @@ Cada mod declara las versiones de juego compatibles que se marcarán en ModDB:
 ```powershell
 npm ci
 $env:VSMODDB_COOKIE = "<valor de vs_websessionkey>"
-node scripts/publish-moddb.mjs --tag seraphqol-v0.5.4 --dry-run
+gh release download seraphqol-v0.5.4 --dir release-assets/seraphqol
+node scripts/publish-moddb.mjs --tag seraphqol-v0.5.4 --file-dir release-assets/seraphqol --dry-run
 ```
 
 - `--dry-run` valida el mod, el `.zip`, el changelog y las versiones sin autenticarse ni subir nada.
-- Sin `--dry-run` publica de verdad (release + descripción).
+- Sin `--dry-run` publica de verdad. En local, las estables usan el HTML del árbol de trabajo; comprueba que corresponde al tag seleccionado.
 - `--no-description` sube solo la release y deja la ficha de ModDB intacta.
 - `--allow-dev` permite publicar una versión `-dev.N` (por defecto se rechaza).
 - Si la versión ya existe en ModDB, el script aborta antes de subir para no duplicarla.

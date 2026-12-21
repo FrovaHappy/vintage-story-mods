@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { createHash } from "node:crypto";
+import { prepareAssets } from "./release-assets.mjs";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -58,6 +60,8 @@ function createFixture() {
     "# Release v0.5.4 (2026-12-09)\n\n### Fixed\n- **Sorting (`Inventory`)**: Keep locked slots in place.\n",
   );
   fs.writeFileSync(path.join(root, "dist", "seraphqol.zip"), "fake-zip");
+  const hash = createHash("sha256").update("fake-zip").digest("hex");
+  fs.writeFileSync(path.join(root, "dist", "SHA256SUMS.txt"), `${hash}  seraphqol.zip\n`);
   return root;
 }
 
@@ -134,7 +138,7 @@ test("parseReleaseTag derives the catalog entry and changelog path", () => {
     version: "0.5.4",
     isDev: false,
     tag: "seraphqol-v0.5.4",
-    zipName: "seraphqol.zip",
+    zipName: "seraphqol-v0.5.4.zip",
     notesFile: "mods/seraph-qol/changelogs/v0.5.4.md",
   });
   assert.equal(parseReleaseTag("tradersoverhaul-v1.0.0-dev.2").isDev, true);
@@ -234,6 +238,36 @@ test("publish refuses dev versions unless explicitly allowed", async () => {
     runPublish({ releases: [parseReleaseTag("seraphqol-v0.5.4-dev.1")] }),
     /Refusing to publish dev version/,
   );
+});
+
+test("allowed dev uploads use verified notes and never access the ModDB description", async t => {
+  const rootDir = createFixture();
+  t.after(() => fs.rmSync(rootDir, {recursive:true, force:true}));
+  const release = parseReleaseTag("seraphqol-v1.0.0-dev.0");
+  fs.writeFileSync(path.join(rootDir, release.dir, "modinfo.json"), JSON.stringify({modid:release.modId, version:release.version}));
+  const notes = path.join(rootDir, release.notesFile);
+  fs.mkdirSync(path.dirname(notes), {recursive:true});
+  fs.writeFileSync(notes, "# Release v1.0.0-dev.0 (2026-12-20)\n## Added\n<!-- change: A; action: add -->\n- Dev only.");
+  const distDir = prepareAssets(rootDir, release);
+  const {calls, fetchImpl} = createFakeFetch({});
+  const options = {
+    rootDir, distDir, fetchImpl, cookie:"test", log: () => {},
+    releases: [release],
+    allowDev: true,
+    updateDescription: true,
+  };
+  await publish(options);
+  const posts = calls.filter(({ options }) => options.method === "POST");
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].options.body.get("newfile").name, release.zipName);
+  assert.match(posts[0].options.body.get("text"), /Dev only/);
+  assert.doesNotMatch(posts[0].options.body.get("text"), /change:/);
+  assert.match(posts[0].url, /\/edit\/release\//);
+  assert.ok(calls.every(({ url }) => !url.includes("/edit/mod/")));
+  calls.length = 0;
+  fs.appendFileSync(path.join(distDir, release.zipName), "altered");
+  await assert.rejects(publish(options), /checksum/);
+  assert.equal(calls.length, 0);
 });
 
 test("client reports an expired session clearly", async () => {

@@ -31,6 +31,7 @@ test("parsePublishTag only accepts known mods and valid versions", () => {
   });
   assert.equal(parsePublishTag("seraphui-v0.1.1"), null);
   assert.equal(parsePublishTag("seraphqol-0.5.4"), null);
+  assert.equal(parsePublishTag("seraphqol-v1.0.0-dev.x"), null);
   assert.equal(parsePublishTag(""), null);
 });
 

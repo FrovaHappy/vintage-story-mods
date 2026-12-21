@@ -3,11 +3,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as cheerio from "cheerio";
 import { MOD_CATALOG } from "./bump-mods.mjs";
+import { parseReleaseTag, verifyAssets } from "./release-assets.mjs";
+export { parseReleaseTag };
 
 export const DEFAULT_BASE_URL = "https://mods.vintagestory.at";
 export const DEFAULT_MAX_UPLOAD_MB = 40;
 const USER_AGENT = "vintage-story-mods-publisher (+https://github.com/FrovaHappy/vintage-story-mods)";
-const TAG_RE = /^(tradersoverhaul|seraphqol)-v(\d+\.\d+\.\d+(?:-(?:rc|pre|dev)\.\d+)?)$/;
 
 export class PublishError extends Error {
   constructor(message, status) {
@@ -39,7 +40,7 @@ function inlineMarkdown(text) {
 export function markdownToHtml(markdown) {
   if (!markdown || !markdown.trim()) return "";
 
-  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  const lines = markdown.replace(/\r\n/g, "\n").split("\n").filter(line => !line.startsWith("<!-- change:"));
   const blocks = [];
   let bullets = [];
   let firstHeading = true;
@@ -221,27 +222,6 @@ export function scrapeReleaseForm(html) {
       .get()
       .filter(Boolean),
     versionDisabled: versionInput.attr("disabled") !== undefined,
-  };
-}
-
-export function parseReleaseTag(tag) {
-  const match = TAG_RE.exec(String(tag ?? "").trim());
-  if (!match) {
-    throw new PublishError(
-      `Invalid release tag "${tag}". Expected "<modid>-v<version>", for example "seraphqol-v0.5.4".`,
-    );
-  }
-  const [, modId, version] = match;
-  const spec = MOD_CATALOG[modId];
-  return {
-    modId,
-    name: spec.name,
-    dir: spec.dir,
-    version,
-    isDev: /-dev\.\d+$/.test(version),
-    tag: `${modId}-v${version}`,
-    zipName: `${modId}.zip`,
-    notesFile: path.posix.join(spec.dir, "changelogs", `v${version}.md`),
   };
 }
 
@@ -501,10 +481,7 @@ function loadManifestReleases(manifestPath) {
   if (!Array.isArray(manifest.releases) || !manifest.releases.length) {
     throw new PublishError(`No releases found in manifest: ${manifestPath}`);
   }
-  return manifest.releases.map((release) => ({
-    ...release,
-    isDev: release.isDev ?? /-dev\.\d+$/.test(release.version),
-  }));
+  return manifest.releases;
 }
 
 export async function publish(options) {
@@ -525,17 +502,17 @@ export async function publish(options) {
   const client = new ModdbClient({ baseUrl, cookie, fetchImpl });
   const summaries = [];
 
-  for (const release of releases) {
+  for (const input of releases) {
+    const release = parseReleaseTag(input.tag);
     if (release.isDev && !allowDev) {
       throw new PublishError(
         `Refusing to publish dev version ${release.modId} v${release.version}. Pass --allow-dev to publish it anyway.`,
       );
     }
 
-    const filePath = release.filePath ?? path.join(distDir, release.zipName);
-    if (!fs.existsSync(filePath)) {
-      throw new PublishError(`Release file not found: ${filePath}`);
-    }
+    const verified = verifyAssets(distDir, release);
+    const filePath = path.join(distDir, verified.zipName);
+    if (input.filePath && path.resolve(input.filePath) !== path.resolve(filePath)) throw new PublishError("Unexpected ZIP path");
     const sizeMb = fs.statSync(filePath).size / (1024 * 1024);
     if (sizeMb > maxUploadMb) {
       throw new PublishError(
@@ -543,18 +520,18 @@ export async function publish(options) {
       );
     }
 
-    const notesPath = release.notesFile
-      ? path.resolve(rootDir, release.notesFile)
-      : null;
-    const changelog = notesPath && fs.existsSync(notesPath)
+    const notesPath = verified.notesFile ?? path.resolve(rootDir, input.notesFile ?? release.notesFile);
+    const changelog = fs.existsSync(notesPath)
       ? fs.readFileSync(notesPath, "utf8")
       : "";
 
+    if (!changelog.trim()) throw new PublishError(`Missing release notes for ${release.tag}`);
     const descriptionPath = path.join(rootDir, release.dir, "publisher", "description.html");
-    const descriptionHtml = shouldUpdateDescription && fs.existsSync(descriptionPath)
+    const publishDescription = shouldUpdateDescription && !release.isDev;
+    const descriptionHtml = publishDescription && fs.existsSync(descriptionPath)
       ? fs.readFileSync(descriptionPath, "utf8")
       : null;
-    if (shouldUpdateDescription && !descriptionHtml) {
+    if (publishDescription && !descriptionHtml?.trim()) {
       throw new PublishError(`Description file not found: ${descriptionPath}`);
     }
 
@@ -581,7 +558,7 @@ export async function publish(options) {
     const gameVersions = loadGameVersions(rootDir, release);
     log(
       `${dryRun ? "[dry-run] " : ""}${release.modId} v${release.version} -> ModDB ${info.modid} ` +
-        `(${(sizeMb).toFixed(2)} MB, ${gameVersions.length} game versions, changelog: ${notesPath ? path.basename(notesPath) : "none"})`,
+        `(${sizeMb.toFixed(2)} MB, ${gameVersions.length} game versions, changelog: ${path.basename(notesPath)})`,
     );
 
     if (dryRun) {
@@ -693,14 +670,12 @@ async function main() {
     releases = loadManifestReleases(path.resolve(args.manifest));
   } else if (args.tag) {
     const release = parseReleaseTag(args.tag);
-    if (args.file) release.zipName = path.basename(args.file);
     if (args.notes) release.notesFile = args.notes;
     releases = [release];
   } else if (args.mod) {
     if (!MOD_CATALOG[args.mod]) throw new PublishError(`Unknown mod id: ${args.mod}`);
     if (!args.version) throw new PublishError("--version is required with --mod");
     const release = parseReleaseTag(`${args.mod}-v${args.version}`);
-    if (args.file) release.zipName = path.basename(args.file);
     if (args.notes) release.notesFile = args.notes;
     releases = [release];
   } else {
@@ -715,14 +690,13 @@ async function main() {
     releases = releases.map((release) => ({
       ...release,
       filePath,
-      zipName: path.basename(filePath),
     }));
   }
 
   const summaries = [];
   for (const release of releases) {
-    const singleDist = release.filePath ? path.dirname(release.filePath) : distDir;
-    if (release.filePath) release.zipName = path.basename(release.filePath);
+    const singleDist = release.filePath ? path.dirname(release.filePath)
+      : args.manifest ? path.join(distDir, parseReleaseTag(release.tag).modId) : distDir;
     summaries.push(
       ...(await publish({
         rootDir,

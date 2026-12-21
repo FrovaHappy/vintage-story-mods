@@ -9,7 +9,7 @@ export const END_MARKER = "# END MODDB_PUBLISH_TAGS";
 export const DEFAULT_LIMIT = 10;
 export const PUBLISH_MOD_ORDER = ["seraphqol", "tradersoverhaul"];
 const TAG_RE = new RegExp(
-  `^(${PUBLISH_MOD_ORDER.join("|")})-v(\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?)$`,
+  `^(${PUBLISH_MOD_ORDER.join("|")})-v(\\d+\\.\\d+\\.\\d+(?:-(?:dev|rc|pre)\\.\\d+)?)$`,
 );
 
 export function parsePublishTag(tag) {
