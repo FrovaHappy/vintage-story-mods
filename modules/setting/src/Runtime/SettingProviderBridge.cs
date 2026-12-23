@@ -27,6 +27,8 @@ public sealed class SettingProviderBridge
             ["logoAsset"] = _provider.LogoAsset,
             ["requiredApiRange"] = _provider.RequiredApiRange,
             ["schemaVersion"] = _provider.SchemaVersion,
+            ["clientOnly"] = _provider.ClientOnly,
+            ["localWorldOverrides"] = _provider.LocalWorldOverrides,
             ["implementationVersion"] = SettingsVersion.ImplementationVersionString
         }, Formatting.None);
     }
@@ -88,6 +90,10 @@ public sealed class SettingProviderBridge
                 ["labelKey"] = descriptor.LabelKey,
                 ["helpKey"] = descriptor.HelpKey,
                 ["sectionActivator"] = descriptor.SectionActivator,
+                ["cardRow"] = descriptor.CardRow,
+                ["gridKey"] = descriptor.Grid == null ? null : descriptor.GridKey,
+                ["automaticText"] = descriptor.AutomaticText,
+                ["overrideId"] = descriptor.OverrideId,
                 ["isVisible"] = descriptor.IsVisible,
                 ["primitiveKind"] = descriptor.PrimitiveKind.ToString(),
                 ["constraints"] = constraintsJson,
@@ -102,6 +108,9 @@ public sealed class SettingProviderBridge
             ["descriptors"] = descriptors
         }, Formatting.None);
     }
+
+    public string GetSettingGridJson(string id) => JsonConvert.SerializeObject(
+        _registry.Descriptors.FirstOrDefault(d => d.EffectiveId == id)?.Grid?.Invoke() ?? []);
 
     public string TryNormalizeDescriptorJson(string descriptorId, string? rawJson, bool hasToken)
     {

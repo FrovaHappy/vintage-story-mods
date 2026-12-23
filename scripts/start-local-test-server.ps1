@@ -154,13 +154,16 @@ foreach ($modId in $ownModIds) {
 }
 
 $serverConfigPath = Join-Path $DataPath 'serverconfig.json'
-if (-not (Test-Path $serverConfigPath)) {
+$newConfig = -not (Test-Path $serverConfigPath)
+if ($newConfig) {
     & $serverExe "--dataPath=$DataPath" --genconfig | Out-Null
     if (-not (Test-Path $serverConfigPath)) {
         throw "El servidor no genero $serverConfigPath."
     }
 
-    $serverConfig = Get-Content $serverConfigPath -Raw | ConvertFrom-Json
+}
+$serverConfig = Get-Content $serverConfigPath -Raw | ConvertFrom-Json
+if ($newConfig) {
     $serverConfig.ServerName = 'SeraphQoL Local Test'
     $serverConfig.ServerDescription = 'Servidor local para probar cambios de politica en vivo'
     $serverConfig.WelcomeMessage = 'Servidor local SeraphQoL. Eres admin: abre la configuracion con Ctrl+Alt+O para probar cambios.'
@@ -170,6 +173,17 @@ if (-not (Test-Path $serverConfigPath)) {
     $serverConfig.AdvertiseServer = $false
     $serverConfig.MaxClients = 4
     $serverConfig.DefaultRoleCode = 'admin'
+}
+
+# Existing saves keep their own world configuration. The client also checks role privileges.
+$configChanged = $newConfig
+foreach ($role in $serverConfig.Roles) {
+    if ($role.Privileges -cnotcontains 'colorAccurateWorldmap') {
+        $role.Privileges = @($role.Privileges) + 'colorAccurateWorldmap'
+        $configChanged = $true
+    }
+}
+if ($configChanged) {
     $serverConfig | ConvertTo-Json -Depth 100 | Set-Content $serverConfigPath -Encoding UTF8
 }
 

@@ -15,7 +15,7 @@ namespace Modules.Setting;
 /// scrollable panel containing every tab/subtab/section (sidebar = quick-jump),
 /// and schema-driven controls operating on a draft of the effective settings layer.
 /// </summary>
-public sealed class GuiDialogSettings : UiDialogBase
+public sealed partial class GuiDialogSettings : UiDialogBase
 {
     private const double SidebarWidth = 280;
     private const double SidebarGap = 12;
@@ -79,8 +79,23 @@ public sealed class GuiDialogSettings : UiDialogBase
     protected override string DialogTitle => Text("dialog-title");
     protected override double DialogWidth => 960;
     protected override double DialogHeight => 580;
+    public override bool ShouldReceiveMouseEvents() => _grid == null && base.ShouldReceiveMouseEvents();
+    public override bool ShouldReceiveKeyboardEvents() => _grid == null && base.ShouldReceiveKeyboardEvents();
 
-    public void Open() => TryOpen();
+    public void Open()
+    {
+#if SERAPH_INSTRUMENTATION
+        var diagnostics = Modules.Diagnostics.Probe.For(capi, "setting.client");
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int duplicates = 0;
+        foreach (var provider in _system.Manager.Providers)
+            if (!ids.Add(provider.ModId)) duplicates++;
+        diagnostics.Count("providers", ids.Count);
+        diagnostics.Count("duplicates", duplicates);
+        using var timing = diagnostics.Time("open.ms");
+#endif
+        TryOpen();
+    }
 
     public void Close()
     {
@@ -91,6 +106,7 @@ public sealed class GuiDialogSettings : UiDialogBase
 
     public void PrepareToOpen()
     {
+        _grid?.TryClose();
         SelectedModId = string.Empty;
         _selectedTabId = string.Empty;
         _selectedSubTabId = string.Empty;
@@ -114,6 +130,7 @@ public sealed class GuiDialogSettings : UiDialogBase
             {
                 SelectedModId = string.Empty;
                 _draft = null;
+                _grid?.TryClose();
             }
             else
             {
@@ -126,6 +143,11 @@ public sealed class GuiDialogSettings : UiDialogBase
 
     public override bool TryClose()
     {
+        if (!_forceClose && _grid != null)
+        {
+            _grid.TryClose();
+            return false;
+        }
         if (!_forceClose && (_discard != null || _globalAction != null))
         {
             CancelModal();
@@ -142,6 +164,9 @@ public sealed class GuiDialogSettings : UiDialogBase
 
     public override void OnGuiClosed()
     {
+#if SERAPH_INSTRUMENTATION
+        using var timing = Modules.Diagnostics.Probe.For(capi, "setting.client").Time("close.ms");
+#endif
         base.OnGuiClosed();
         DiscardAndReturnHome();
     }
@@ -162,6 +187,7 @@ public sealed class GuiDialogSettings : UiDialogBase
 
         double topY = contentBounds.fixedY;
 
+        _catalogs.Clear();
         if (_globalAction != null)
         {
             ComposeGlobalModal(composer, _globalAction, topY);
@@ -718,7 +744,7 @@ public sealed class GuiDialogSettings : UiDialogBase
     {
         double panelX = SidebarWidth + SidebarGap;
         double viewportW = DialogWidth - panelX - ScrollbarGap - ScrollbarWidth;
-        double textWidth = viewportW - (workspace.IsMultiplayer ? 48 : 84);
+        double textWidth = viewportW - (workspace.HasWorldOverrides ? 84 : 48);
         var schema = workspace.Schema;
 
         // Continuous documentation-style flow: every tab, subtab and section shares one
@@ -809,18 +835,15 @@ public sealed class GuiDialogSettings : UiDialogBase
                     measureY += sectionHeadingHeight + 6;
                 }
 
-                if (!workspace.IsMultiplayer)
+                if (workspace.HasWorldOverrides)
                 {
                     double headingY = sectionHeadingY ?? (firstBlockOfPair ? subHeadingY ?? tabHeadingY : null) ?? measureY;
                     measureY = Math.Max(measureY, headingY + 28);
                 }
                 double boxY = measureY;
-                double boxH = 12;
-                foreach (SettingDescriptor descriptor in sectionDescriptors)
-                {
-                    boxH += MeasureRowHeight(descriptor) + 4;
-                }
-                boxH += 8;
+                var lines = SettingCard.Rows(sectionDescriptors, viewportW)
+                    .Select(fields => MeasureLine(fields, viewportW / fields.Count, workspace.HasWorldOverrides)).ToList();
+                double boxH = 20 + lines.Sum(line => line.Height + 4);
 
                 layoutBlocks.Add(new SectionBlock(
                     firstBlockOfPair ? tabHeading : null,
@@ -837,7 +860,7 @@ public sealed class GuiDialogSettings : UiDialogBase
                     tabId,
                     subTabId,
                     sectionId,
-                    sectionDescriptors));
+                    sectionDescriptors, lines));
                 firstBlockOfPair = false;
 
                 measureY += boxH + 12;
@@ -866,7 +889,7 @@ public sealed class GuiDialogSettings : UiDialogBase
         foreach (SectionBlock block in layoutBlocks)
         {
             double headingY = block.SectionHeadingY ?? block.SubTabHeadingY ?? block.TabHeadingY
-                ?? (workspace.IsMultiplayer ? block.BoxY : block.BoxY - 28);
+                ?? (workspace.HasWorldOverrides ? block.BoxY - 28 : block.BoxY);
             void AddHeading(string title, CairoFont font, double y, double height, string key)
             {
                 if (y == headingY)
@@ -899,7 +922,7 @@ public sealed class GuiDialogSettings : UiDialogBase
 
             if (block.SectionHeadingY == null && block.SubTabHeadingY == null && block.TabHeadingY == null)
                 AddCount(composer, 2, headingY, block.TabId, block.SubTabId, block.SectionId);
-            if (!workspace.IsMultiplayer) ComposeGroupGlobe(composer, block, viewportW, headingY);
+            if (workspace.HasWorldOverrides) ComposeGroupGlobe(composer, block, viewportW, headingY);
             composer.AddDynamicPanelCard(
                 0,
                 block.BoxY,
@@ -912,12 +935,14 @@ public sealed class GuiDialogSettings : UiDialogBase
             bool sectionEnabled = activator == null || !activator.IsVisible || GetBool(_draft!, activator.EffectiveId);
 
             double rowY = block.BoxY + 8;
-            foreach (SettingDescriptor descriptor in block.Descriptors)
+            foreach (var line in block.Lines)
             {
-                bool isActivator = ReferenceEquals(descriptor, activator);
-                double rowH = MeasureRowHeight(descriptor);
-                ComposeRow(composer, descriptor, sectionEnabled, isActivator, rowY, rowH, viewportW);
-                rowY += rowH + 4;
+                for (int i = 0; i < line.Fields.Count; i++)
+                {
+                    var field = line.Fields[i];
+                    ComposeRow(composer, field, sectionEnabled, ReferenceEquals(field, activator), rowY, line, i);
+                }
+                rowY += line.Height + 4;
             }
         }
 
@@ -941,10 +966,17 @@ public sealed class GuiDialogSettings : UiDialogBase
         return Math.Max(20, height);
     }
 
-    private double MeasureRowHeight(SettingDescriptor descriptor)
+    private sealed record CardLine(List<SettingDescriptor> Fields, double Width, double LabelWidth,
+        double ControlOffset, double Height);
+
+    private CardLine MeasureLine(List<SettingDescriptor> fields, double width, bool world)
     {
-        double labelHeight = MeasureRichTextHeight(GetLabel(descriptor), Theme.BodyFont(), SettingLabelWidth);
-        return Math.Max(38, labelHeight + 12);
+        bool card = fields[0].CardRow > 0;
+        bool stacked = card && fields.Any(d => d.PrimitiveKind != SettingPrimitiveKind.Bool);
+        double labelWidth = !card ? SettingLabelWidth : stacked ? width - 38 : width - (world ? 150 : 116);
+        double labelHeight = fields.Max(d => MeasureRichTextHeight(GetLabel(d), Theme.BodyFont(), labelWidth));
+        double offset = stacked ? labelHeight + 4 : 0;
+        return new(fields, width, labelWidth, offset, Math.Max(offset + 38, labelHeight + 12));
     }
 
     private void ComposeGroupGlobe(GuiComposer composer, SectionBlock block, double width, double y)
@@ -1034,28 +1066,29 @@ public sealed class GuiDialogSettings : UiDialogBase
         bool sectionEnabled,
         bool isActivator,
         double rowY,
-        double rowH,
-        double panelW)
+        CardLine line,
+        int column)
     {
         string id = descriptor.EffectiveId;
         bool readOnly = _draft!.IsReadOnly(id);
         bool readable = isActivator || sectionEnabled;
         bool enabled = readable && !readOnly;
-        bool singleplayer = !_draft.Workspace.IsMultiplayer;
+        bool singleplayer = _draft.Workspace.HasWorldOverrides;
         string label = GetLabel(descriptor);
 
-        const double leftPad = 10;
+        double leftPad = column * line.Width + 10;
         const double iconBtnW = 28;
         const double iconBtnH = 26;
         const double gap = 6;
 
         double labelX = leftPad + 18;
-        double controlX = labelX + SettingLabelWidth + Theme.SectionGap;
-        double resetX = panelW - leftPad - iconBtnW;
+        double controlX = line.ControlOffset > 0 ? labelX : labelX + line.LabelWidth + Theme.SectionGap;
+        double resetX = (column + 1) * line.Width - 10 - iconBtnW;
         double globeX = resetX - gap - iconBtnW;
-        double controlW = Math.Max(120, (singleplayer ? globeX : resetX) - gap - controlX);
+        double controlW = Math.Max(28, (singleplayer ? globeX : resetX) - gap - controlX);
 
-        ElementBounds labelBounds = ElementBounds.Fixed(labelX, rowY + 6, SettingLabelWidth, rowH - 6);
+        ElementBounds labelBounds = ElementBounds.Fixed(labelX, rowY + 6, line.LabelWidth,
+            line.ControlOffset > 0 ? line.ControlOffset : line.Height - 6);
         var state = _draft.GetState(id);
         string origin = Text("origin-" + state.Origin.ToString().ToLowerInvariant());
         bool pending = state.Pending;
@@ -1094,6 +1127,7 @@ public sealed class GuiDialogSettings : UiDialogBase
             "lbl_" + id);
 
         // Control
+        rowY += line.ControlOffset;
         if (!readable)
         {
             composer.AddRichTextBlock(
@@ -1202,6 +1236,12 @@ public sealed class GuiDialogSettings : UiDialogBase
     {
         string id = descriptor.EffectiveId;
         SettingRawValue current = _draft!.GetValue(id);
+
+        if (descriptor.Grid != null && descriptor.PrimitiveKind == SettingPrimitiveKind.String)
+        {
+            ComposeGridButton(composer, descriptor, GetCurrentText(descriptor, current), x, y, width, enabled);
+            return;
+        }
 
         switch (descriptor.PrimitiveKind)
         {
@@ -1432,6 +1472,14 @@ public sealed class GuiDialogSettings : UiDialogBase
             {
                 string key = "ctrl_" + id;
                 string currentText = GetCurrentText(descriptor, current);
+                bool automatic = descriptor.AutomaticText.Length > 0;
+                bool swatch = descriptor.AutomaticText.StartsWith('#');
+                if (swatch)
+                {
+                    ComposeColorPreview(composer, descriptor, x, y);
+                    x += 22;
+                    width -= 22;
+                }
                 if (!composer.Composed)
                 {
                     composer.AddInteractiveElement(
@@ -1441,12 +1489,31 @@ public sealed class GuiDialogSettings : UiDialogBase
                             text =>
                             {
                                 if (_syncingControl || !CanEdit(id)) return;
-                                Edit(id, SettingRawValue.From(text ?? string.Empty));
+                                Edit(id, SettingRawValue.From(automatic && string.IsNullOrWhiteSpace(text)
+                                    ? "*" : text ?? string.Empty));
                             },
                             Theme.BodyFont()),
                         key);
                 }
-                composer.GetTextInput(key)?.SetValue(currentText, setCaretPosToEnd: false);
+                var input = composer.GetTextInput(key);
+                input?.SetValue(automatic && currentText == "*" ? "" : currentText, setCaretPosToEnd: false);
+                if (automatic && input != null)
+                {
+                    if (!swatch) input.SetPlaceHolderText(ModText(SelectedModId, descriptor.AutomaticText));
+                    else
+                    {
+                        string? previous = null;
+                        void UpdateHint()
+                        {
+                            string color = SharedColor(descriptor) ?? descriptor.AutomaticText;
+                            if (color == previous) return;
+                            input.SetPlaceHolderText(color);
+                            previous = color;
+                        }
+                        UpdateHint();
+                        _updateState.Add(UpdateHint);
+                    }
+                }
                 if (!enabled) _disabledControlKeys.Add(key);
                 break;
             }
@@ -1604,6 +1671,8 @@ public sealed class GuiDialogSettings : UiDialogBase
 
     private void DiscardAndReturnHome()
     {
+        _grid?.TryClose();
+        _catalogs.Clear();
         SelectedModId = string.Empty;
         _selectedTabId = string.Empty;
         _selectedSubTabId = string.Empty;
@@ -1715,7 +1784,8 @@ public sealed class GuiDialogSettings : UiDialogBase
         string TabId,
         string SubTabId,
         string SectionId,
-        List<SettingDescriptor> Descriptors);
+        List<SettingDescriptor> Descriptors,
+        List<CardLine> Lines);
 
     /// <summary>
     /// Vanilla switch that keeps its background out of the shared static texture, so it

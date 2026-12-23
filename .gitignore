@@ -24,7 +24,6 @@ Thumbs.db
 # Vintage Story logs and local data caches
 *.log
 .vs-sdk/
-.zed/.runtime/
 
 # Node tooling
 node_modules/

@@ -113,7 +113,8 @@ public sealed partial class SettingModuleRuntime
         if (now - _requested > 5000 && _clientWorkspaces.Values.Any(ws => ws.RefreshPending)) RequestState();
         if (_session == null && now - _requested > 10000)
         {
-            foreach (var mod in _clientWorkspaces.Keys) _statuses[mod] = "incompatible";
+            foreach (var (mod, workspace) in _clientWorkspaces)
+                if (!workspace.ClientOnly) _statuses[mod] = "incompatible";
             _dialog?.RefreshFromExternal();
             RequestState();
         }
@@ -214,7 +215,7 @@ public sealed partial class SettingModuleRuntime
     {
         string mod = state.ModId;
         if (_disposed || state.Client != _clientId || _session != null && _session != state.Session
-            || !Guid.TryParseExact(state.Session, "N", out _) || GetWorkspace(mod) is not { } ws) return;
+            || !Guid.TryParseExact(state.Session, "N", out _) || GetWorkspace(mod) is not { } ws || ws.ClientOnly) return;
         if (state.Protocol != SettingsAuthority.Protocol || state.Schema != ws.SchemaVersion || !state.CanApply
             || ProviderHost(mod).GetType().GetMethod(nameof(BridgePrepare)) == null)
         {

@@ -84,6 +84,9 @@ public sealed class AnimalSexIndicatorRenderer : IRenderer
 
     public void OnRenderFrame(float deltaTime, EnumRenderStage stage)
     {
+#if SERAPH_INSTRUMENTATION
+        using var timing = Modules.Diagnostics.Probe.For(_capi, "qol.client").Time("animals.ms");
+#endif
         if (_disposed || stage != EnumRenderStage.Opaque) return;
 
         EntityPlayer? playerEntity = _capi.World?.Player?.Entity;

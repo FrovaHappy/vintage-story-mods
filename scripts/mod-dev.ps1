@@ -16,8 +16,8 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $modsRoot = Join-Path $repoRoot "mods"
 $gameDir = if ($env:VINTAGE_STORY) { $env:VINTAGE_STORY } else { Join-Path $env:APPDATA "Vintagestory" }
 $dataDir = if ($env:VINTAGE_STORY_DATA) { $env:VINTAGE_STORY_DATA } else { Join-Path $env:APPDATA "VintagestoryData" }
+$runtimeLinksDir = Join-Path $env:LOCALAPPDATA "VintageStoryMods"
 $modsDir = Join-Path $dataDir "Mods"
-$runtimeLinksDir = Join-Path $repoRoot ".zed\.runtime"
 $markerFileName = ".mod-dev-managed"
 $legacyMarkerFileName = ".seraphqol-dev-managed"
 
@@ -36,7 +36,7 @@ function Ensure-DirectoryJunction([string]$linkPath, [string]$targetPath) {
         if ($item.LinkType -eq "Junction" -and $item.Target -contains $targetPath) {
             return
         }
-        Remove-Item -LiteralPath $linkPath -Force -Recurse
+        throw "Unexpected runtime path: $linkPath. Check the junction target before deploying."
     }
 
     New-Item -ItemType Junction -Path $linkPath -Target $targetPath | Out-Null
@@ -67,6 +67,7 @@ function Get-DiscoveredMods {
 
     $discovered = @()
     foreach ($dir in (Get-ChildItem -LiteralPath $modsRoot -Directory | Sort-Object Name)) {
+        if ($dir.Name -eq 'seraph-diagnostics') { continue }
         $modInfoPath = Join-Path $dir.FullName "modinfo.json"
         $csproj = Get-ChildItem -LiteralPath $dir.FullName -Filter "*.csproj" -File | Select-Object -First 1
         if (-not (Test-Path -LiteralPath $modInfoPath) -or -not $csproj) {

@@ -951,6 +951,11 @@ public sealed class ComerciantesModSystem : ModSystem, ITraderClientGateway
 
     private void OnClientDirectorySync(KnownTradersSyncPacket packet)
     {
+#if SERAPH_INSTRUMENTATION
+        var probe = Modules.Diagnostics.Probe.For(_capi!, "traders.client");
+        probe.Count("known", packet.Traders.Count);
+        using var timing = probe.Time("directory.ms");
+#endif
         if (_diagnostics.Enabled) _diagnostics.Log("Directory", "received traders={0} live={1}", packet.Traders.Count, packet.IsLiveSyncMode);
         _directoryDialog?.UpdateData(packet);
         if (_directoryDialog != null && !_directoryDialog.IsOpened())

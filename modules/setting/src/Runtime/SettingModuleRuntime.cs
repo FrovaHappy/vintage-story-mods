@@ -129,13 +129,9 @@ public sealed partial class SettingModuleRuntime
         {
             if (_clientWorkspaces.TryGetValue(modId, out SettingsWorkspace? existing)) return existing;
             string worldId = ResolveWorldId(_capi.World);
-            bool isSingle = _capi.IsSinglePlayer;
-            SettingsWorkspace? created = isSingle
-                ? SettingsWorkspace.OpenSingleplayer(_manager, _manager.GetRuntime(modId), worldId, true, replica: true)
-                : _manager.OpenMultiplayerClient(modId, worldId, false);
-            if (created == null) return null;
+            var created = _manager.OpenClient(modId, worldId, _capi.IsSinglePlayer);
             _clientWorkspaces[modId] = created;
-            created.Replica = true;
+            if (created.ClientOnly) return created;
             created.PromoteRequest = (draft, key) => SendProposal(draft, created.Proposal(draft, key), key).Success;
             return created;
         }
@@ -282,7 +278,8 @@ public sealed partial class SettingModuleRuntime
         RegisterCandidate();
         if (!SettingModuleHub.IsActiveHost(this)) return;
         EnsureRemoteProvidersRegistered();
-        if (!api.IsSinglePlayer)
+        bool sync = Manager.Providers.Any(p => !p.ClientOnly);
+        if (sync && !api.IsSinglePlayer)
         {
             _clientChannel = api.Network.RegisterChannel(ChannelName)
                 .RegisterMessageType<SettingsSnapshotPacket>()
@@ -293,9 +290,12 @@ public sealed partial class SettingModuleRuntime
                 .SetMessageHandler<SettingsCommitResultPacket>(OnClientCommitResult);
 
         }
-        _onLevelFinalize = () => RequestState();
-        api.Event.LevelFinalize += _onLevelFinalize;
-        _tick = api.Event.RegisterGameTickListener(_ => CheckTimeout(), 1000);
+        if (sync)
+        {
+            _onLevelFinalize = () => RequestState();
+            api.Event.LevelFinalize += _onLevelFinalize;
+            _tick = api.Event.RegisterGameTickListener(_ => CheckTimeout(), 1000);
+        }
 
         _dialog = new GuiDialogSettings(api, this);
         api.Input.RegisterHotKey(OpenHotkeyCode, SettingLocalization.Get("seraphsettinglib", "hotkey-open"), GlKeys.O, HotkeyType.GUIOrOtherControls, ctrlPressed: true, altPressed: true);
@@ -337,6 +337,7 @@ public sealed partial class SettingModuleRuntime
     public string GetProviderMetadataJson() => _localProviderBridge?.GetMetadataJson() ?? string.Empty;
 
     public string GetProviderSchemaJson() => _localProviderBridge?.GetSchemaJson() ?? string.Empty;
+    public string GetSettingGridJson(string id) => _localProviderBridge?.GetSettingGridJson(id) ?? "[]";
 
     public string TryNormalizeDescriptorJson(string descriptorId, string? rawJson, bool hasToken) =>
         _localProviderBridge?.TryNormalizeDescriptorJson(descriptorId, rawJson, hasToken) ?? "{\"success\":false}";

@@ -33,6 +33,9 @@ internal sealed class InteractionIndicatorRenderer(ICoreClientAPI api, SeraphQoL
 
     public void OnRenderFrame(float deltaTime, EnumRenderStage stage)
     {
+#if SERAPH_INSTRUMENTATION
+        using var timing = Modules.Diagnostics.Probe.For(api, "qol.client").Time("interaction.ms");
+#endif
         var config = mod.ClientConfig;
         var client = api.World?.Player;
         if (!config.EnableInteractionIndicator || api.HideGuis || client?.Entity is not { Alive: true } player

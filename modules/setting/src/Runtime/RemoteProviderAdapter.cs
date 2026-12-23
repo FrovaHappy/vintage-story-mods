@@ -25,6 +25,8 @@ public sealed class RemoteProviderAdapter : ISettingsProvider, ISettingHook
         _logoAsset = meta.Value<string>("logoAsset") ?? string.Empty;
         _requiredApiRange = meta.Value<string>("requiredApiRange") ?? "[1.0,2.0)";
         _schemaVersion = meta.Value<int?>("schemaVersion") ?? 1;
+        ClientOnly = meta.Value<bool?>("clientOnly") ?? false;
+        LocalWorldOverrides = meta.Value<bool?>("localWorldOverrides") ?? false;
     }
 
     public string ModId => _modId;
@@ -32,6 +34,8 @@ public sealed class RemoteProviderAdapter : ISettingsProvider, ISettingHook
     public string LogoAsset => _logoAsset;
     public string RequiredApiRange => _requiredApiRange;
     public int SchemaVersion => _schemaVersion;
+    public bool ClientOnly { get; }
+    public bool LocalWorldOverrides { get; }
 
     public void Register(ISettingRegistry registry)
     {
@@ -73,9 +77,17 @@ public sealed class RemoteProviderAdapter : ISettingsProvider, ISettingHook
             ? parsedKind
             : SettingPrimitiveKind.String;
         JToken defaultToken = json["defaultToken"]?.DeepClone() ?? JValue.CreateNull();
+        string? gridKey = json.Value<string>("gridKey");
+        string id = json.Value<string>("id") ?? string.Empty;
         return new RemoteSettingDescriptor(_remoteHost, kind, constraints, defaultToken)
         {
-            Id = json.Value<string>("id") ?? string.Empty,
+            Id = id,
+            CardRow = json.Value<int?>("cardRow") ?? 0,
+            GridKey = gridKey ?? "",
+            AutomaticText = json.Value<string>("automaticText") ?? "",
+            OverrideId = json.Value<string>("overrideId") ?? "",
+            Grid = gridKey == null ? null : () => JsonConvert.DeserializeObject<SettingGridChoice[]>(
+                SettingModuleHub.Invoke<string>(_remoteHost, "GetSettingGridJson", id) ?? "[]") ?? [],
             JsonKey = json.Value<string>("jsonKey") ?? string.Empty,
             TabId = json.Value<string>("tabId") ?? string.Empty,
             SubTabId = json.Value<string>("subTabId") ?? string.Empty,

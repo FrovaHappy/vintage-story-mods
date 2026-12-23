@@ -19,7 +19,7 @@
 param(
     [int]$Port = 42421,
     [string]$DataPath = (Join-Path $env:LOCALAPPDATA 'Temp\opencode\seraphqol-local-server'),
-    [string[]]$Mods = @('seraphqol', 'tradersoverhaul'),
+    [string[]]$Mods = @('seraphqol', 'tradersoverhaul', 'seraphatlas'),
     [switch]$Fresh
 )
 
@@ -33,6 +33,8 @@ $normalizedMods = @(
 )
 if ($normalizedMods.Count -eq 0) { throw 'Selecciona al menos un mod con -Mods.' }
 $modsArg = $normalizedMods -join ','
+$serverMods = ($normalizedMods | Where-Object { $_ -ne 'seraphatlas' }) -join ','
+if (-not $serverMods) { throw 'Seraph Atlas es de cliente. Selecciona también un mod de servidor.' }
 
 Write-Host "1/2 Desplegando mods Debug en el cliente ($modsArg)..."
 & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'mod-dev.ps1') `
@@ -47,7 +49,7 @@ $serverArgs = @(
     '-File', (Join-Path $PSScriptRoot 'start-local-test-server.ps1'),
     '-Port', $Port,
     '-DataPath', $DataPath,
-    '-Mods', $modsArg,
+    '-Mods', $serverMods,
     '-Build', '-Visible', '-Wait'
 )
 if ($Fresh) { $serverArgs += '-Fresh' }

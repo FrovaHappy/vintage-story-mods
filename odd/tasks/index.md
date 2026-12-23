@@ -1,6 +1,6 @@
 # Índice de tareas ODD
 
-- **Última actualización:** 2026-12-20
+- **Última actualización:** 2026-12-22
 - **Convención:** P0 = regresión activa; P1 = base transversal; P2 = reemplazo estructural; P3 = feature pendiente; P4 = cierre visual (sin tareas activas); P5 = cierre documental.
 - **Regla:** cada tarea pendiente vive en su ODD. Los ODD cerrados y no relacionados se conservan en `archive/`.
 
@@ -42,8 +42,10 @@ El [tablero de Settings](../../roadmap.md#settings) reúne los ODD pendientes. C
 | Prioridad | Tarea | ODD | Estado | Depende de |
 |---|---|---|---|---|
 | **P0** | AutoLoot V2 · acceso al cuerpo | [ODD](archive/autoloot-inaccessible-corpse.md) | `completed`, 2026-12-20 | — |
+| **P1** | Seraph Diagnostics: arranque directo y rendimiento | [Ficha](./seraph-diagnostics.md) · [ODD](../seraph-diagnostics.md) | `completed`, 2026-12-22 | Dos mundos SP aislados |
 | **P1** | Política compartida y autoridad cliente/servidor | [`shared-policy-authority.md`](./shared-policy-authority.md) | `completed`, 0 abiertos; MP dedicado verificado 2026-12-10 | — |
 | **P1** | Estado por jugador (favoritos y bloqueos) | [`player-state-authority.md`](./archive/player-state-authority.md) | `completed` | Política compartida |
+| **P2** | Seraph Atlas: mapa y minimapa | [Ficha](./seraph-atlas.md) · [ODD](../seraph-atlas.md) | `in-progress` | Prototipo local; aislamiento pendiente |
 | **P2** | Item Activity V2: historial y notificaciones | [`item-event-history.md`](./archive/item-event-history.md) | `completed`, 2026-12-20 | Entrega local SP/MP |
 | **P3** | Indicador de interacción · cuchillo y engranaje temporal | [ODD](archive/interaction-indicator.md) | `completed`, 2026-12-20 | — |
 | **P5** | Cierre documental de utilidades compartidas | [`shared-utils-extraction.md`](./shared-utils-extraction.md) | `completed`, 0 abiertos | — |

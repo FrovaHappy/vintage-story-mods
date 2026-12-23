@@ -28,6 +28,9 @@ public sealed class ItemActivityOverlayRenderer : IRenderer
 
     public void OnRenderFrame(float deltaTime, EnumRenderStage stage)
     {
+#if SERAPH_INSTRUMENTATION
+        using var timing = Modules.Diagnostics.Probe.For(_capi, "qol.client").Time("activity.ms");
+#endif
         if (stage != EnumRenderStage.Ortho || !_config.ItemActivityNotifierEnabled ||
             !_config.ItemActivityOverlayEnabled || _capi.World?.Player?.Entity == null || _notifications.Count == 0) return;
 

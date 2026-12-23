@@ -1,0 +1,11 @@
+{
+  "type": "code",
+  "modid": "seraphdiagnostics",
+  "name": "Seraph Diagnostics",
+  "authors": ["FrovaHappy"],
+  "description": "Local development measurements for Vintage Story.",
+  "side": "Universal",
+  "requiredOnServer": false,
+  "version": "0.1.0-dev.0",
+  "dependencies": { "game": "1.22.7" }
+}

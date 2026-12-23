@@ -60,6 +60,8 @@ public interface ISettingsProvider
     string LogoAsset { get; }
     string RequiredApiRange { get; }
     int SchemaVersion => 1;
+    bool ClientOnly => false;
+    bool LocalWorldOverrides => false;
     void Register(ISettingRegistry registry);
 }
 

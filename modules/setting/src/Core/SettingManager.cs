@@ -12,9 +12,9 @@ public enum SettingsEnvironment
 public static class SettingsVersion
 {
     public static readonly Version ApiVersion = new(1, 0, 0);
-    public static readonly Version ImplementationVersion = new(1, 2, 1);
+    public static readonly Version ImplementationVersion = new(1, 4, 2);
     public const string ApiVersionString = "1.0.0";
-    public const string ImplementationVersionString = "1.2.1";
+    public const string ImplementationVersionString = "1.4.2";
 
     public static bool IsCompatible(string requiredApiRange, Version? apiVersion = null)
     {
@@ -133,6 +133,11 @@ public sealed class SettingManager
 
         var registry = new SettingRegistry();
         provider.Register(registry);
+        if (provider.ClientOnly && registry.Descriptors.Any(d => d.Authority != SettingAuthority.Client))
+        {
+            error = "Client-only providers cannot declare server settings.";
+            return false;
+        }
         var runtime = new ProviderRuntime { Provider = provider, Registry = registry };
         runtime.BuildDefaults();
         _providers[provider.ModId] = runtime;
@@ -140,6 +145,19 @@ public sealed class SettingManager
     }
 
     public bool IsProviderActive(string modId) => _providers.ContainsKey(modId);
+
+    internal SettingsWorkspace OpenClient(string modId, string worldId, bool singlePlayer)
+    {
+        var runtime = GetRuntime(modId);
+        // Only providers installed on both sides have a single-player savegame replica.
+        if (singlePlayer && !runtime.Provider.ClientOnly)
+            return SettingsWorkspace.OpenSingleplayer(this, runtime, worldId, true, replica: true);
+        if (singlePlayer && runtime.Provider.LocalWorldOverrides)
+            return SettingsWorkspace.OpenSingleplayer(this, runtime, worldId, false);
+        var workspace = SettingsWorkspace.OpenLocalPreferences(this, runtime, worldId, false, singlePlayer);
+        workspace.Replica = !runtime.Provider.ClientOnly;
+        return workspace;
+    }
 
     public IReadOnlyList<ISettingsProvider> Providers =>
         _providers.Values.OrderBy(p => p.Provider.DisplayName, StringComparer.OrdinalIgnoreCase).Select(p => p.Provider).ToList();
@@ -155,19 +173,20 @@ public sealed class SettingManager
     public SettingsWorkspace? OpenSingleplayer(string modId, string worldId, bool isAdmin = true)
     {
         if (!_providers.TryGetValue(modId, out ProviderRuntime? runtime)) return null;
+        if (runtime.Provider.ClientOnly) return OpenClient(modId, worldId, true);
         return SettingsWorkspace.OpenSingleplayer(this, runtime, worldId, isAdmin);
     }
 
     public SettingsWorkspace? OpenMultiplayerServer(string modId, string worldId, bool isAdmin)
     {
-        if (!_providers.TryGetValue(modId, out ProviderRuntime? runtime)) return null;
+        if (!_providers.TryGetValue(modId, out ProviderRuntime? runtime) || runtime.Provider.ClientOnly) return null;
         return SettingsWorkspace.OpenMultiplayerServer(this, runtime, worldId, isAdmin);
     }
 
     public SettingsWorkspace? OpenMultiplayerClient(string modId, string worldId, bool isAdmin)
     {
         if (!_providers.TryGetValue(modId, out ProviderRuntime? runtime)) return null;
-        return SettingsWorkspace.OpenMultiplayerClient(this, runtime, worldId, isAdmin);
+        return SettingsWorkspace.OpenLocalPreferences(this, runtime, worldId, isAdmin, false);
     }
 }
 
@@ -234,18 +253,22 @@ public sealed partial class SettingsWorkspace
         return ws;
     }
 
-    internal static SettingsWorkspace OpenMultiplayerClient(SettingManager manager, ProviderRuntime runtime, string worldId, bool isAdmin)
+    internal bool ClientOnly => _runtime.Provider.ClientOnly;
+    internal bool HasWorldOverrides => !IsMultiplayer && (!ClientOnly || _runtime.Provider.LocalWorldOverrides);
+
+    internal static SettingsWorkspace OpenLocalPreferences(SettingManager manager, ProviderRuntime runtime, string worldId, bool isAdmin, bool singlePlayer)
     {
-        var ws = new SettingsWorkspace(manager, runtime, SettingsEnvironment.MultiplayerClient, worldId, isAdmin);
-        ws.LoadMultiplayerClient();
+        var environment = singlePlayer ? SettingsEnvironment.Singleplayer : SettingsEnvironment.MultiplayerClient;
+        var ws = new SettingsWorkspace(manager, runtime, environment, worldId, isAdmin);
+        ws.LoadLocalPreferences();
         return ws;
     }
 
     private void LoadSingleplayer()
     {
-        JObject? worldRaw = Replica ? null : Recover(_manager.Storage.LoadWorldOverride(WorldId, ModId));
+        JObject? worldRaw = Replica ? null : Recover(ReadWorld());
         JObject? clientRaw = _manager.Storage.LoadGlobal(ModId, SettingAuthority.Client);
-        JObject? serverRaw = _manager.Storage.LoadGlobal(ModId, SettingAuthority.Server);
+        JObject? serverRaw = ClientOnly ? null : _manager.Storage.LoadGlobal(ModId, SettingAuthority.Server);
         bool clientChanged = false, serverChanged = false;
 
         // Migración genérica del formato combinado legado: mover claves de servidor al archivo de servidor.
@@ -304,9 +327,10 @@ public sealed partial class SettingsWorkspace
         UpdateBaselineFromValues();
     }
 
-    private void LoadMultiplayerClient()
+    private void LoadLocalPreferences()
     {
-        JObject? raw = _manager.Storage.LoadIsolatedClient(ModId, WorldId);
+        JObject? raw = !IsMultiplayer ? _manager.Storage.LoadGlobal(ModId, SettingAuthority.Client)
+            : _manager.Storage.LoadIsolatedClient(ModId, WorldId);
         bool changed = false;
         LayerDocument doc = ParseLayer(raw, SettingAuthority.Client, ref changed);
         _isolatedClient.Clear(); CopyInto(_isolatedClient, doc.Values);
@@ -464,7 +488,7 @@ public sealed partial class SettingsWorkspace
         }
 
         if (tree.Count == 0) return;
-        var context = new SettingHookContext { ModId = ModId, IsMultiplayer = IsMultiplayer, IsAdmin = IsAdmin, WorldId = WorldId, IsServer = !Replica && Environment != SettingsEnvironment.MultiplayerClient };
+        var context = new SettingHookContext { ModId = ModId, IsMultiplayer = IsMultiplayer, IsAdmin = IsAdmin, WorldId = WorldId, IsServer = !ClientOnly && !Replica && Environment != SettingsEnvironment.MultiplayerClient };
         foreach (ISettingHook hook in _runtime.Registry.Hooks)
         {
             tree = hook.Normalize(tree, changedKey, authority, context);
@@ -528,6 +552,7 @@ public sealed partial class SettingsWorkspace
 
     public bool IsSettingReadOnly(SettingDescriptor descriptor)
     {
+        if (ClientOnly) return descriptor.Authority != SettingAuthority.Client;
         if (Replica && (!IsMultiplayer || descriptor.Authority == SettingAuthority.Server) && (!_receivedSnapshot || !IsAdmin)) return true;
         if (Environment == SettingsEnvironment.Singleplayer)
         {
@@ -588,7 +613,7 @@ public sealed partial class SettingsWorkspace
         var descriptor = _runtime.Descriptors[id];
         var origin = descriptor.Authority == SettingAuthority.Client ? SettingOrigin.Local : SettingOrigin.Server;
         JToken? global = null, world = null;
-        if (!IsMultiplayer)
+        if (HasWorldOverrides)
         {
             global = ResolveGlobalEffective()[id];
             if (descriptor.SupportsWorldOverride) _worldOverrides.TryGetValue(id, out world);
@@ -617,12 +642,13 @@ public sealed partial class SettingsWorkspace
         {
             if (Blocked || _saving || draft.BaseRevision != _serverVersion && Environment != SettingsEnvironment.MultiplayerClient)
                 return new() { Error = "conflict" };
+            if (ClientOnly && !HasWorldOverrides) return SaveLocalPreferences(draft);
             if (Replica && !IsMultiplayer) return Proposal(draft);
             return Environment switch
             {
                 SettingsEnvironment.Singleplayer => SaveSingleplayer(draft),
                 SettingsEnvironment.MultiplayerServer => SaveMultiplayerServer(draft),
-                _ => SaveMultiplayerClient(draft)
+                _ => SaveLocalPreferences(draft)
             };
         }
         catch (Exception ex)
@@ -677,7 +703,7 @@ public sealed partial class SettingsWorkspace
         {
             var keys = group.ToArray();
             InvokeCommitted(_values, group.Key, new SettingCommitContext { ModId = ModId,
-                IsMultiplayer = false, IsServer = true, IsAdmin = IsAdmin, ChangedKeys = keys,
+                IsMultiplayer = false, IsServer = !ClientOnly, IsAdmin = IsAdmin, ChangedKeys = keys,
                 ChangedKey = keys.Length == 1 ? keys[0] : null });
         }
         return new SettingCommitResult { Success = true, Version = _serverVersion, ChangedKeys = changed };
@@ -714,7 +740,7 @@ public sealed partial class SettingsWorkspace
         return new SettingCommitResult { Success = true, Version = _serverVersion, ServerSnapshotJson = snapshot, ChangedKeys = changed };
     }
 
-    private SettingCommitResult SaveMultiplayerClient(SettingsDraft draft)
+    private SettingCommitResult SaveLocalPreferences(SettingsDraft draft)
     {
         NormalizeValues(draft.Values, null);
         List<string> changed = ChangedIds(draft);
@@ -726,7 +752,8 @@ public sealed partial class SettingsWorkspace
         }
         JObject isolated = BuildFullJson(SettingAuthority.Client, clientValues, _isolatedClientExtras);
         bool local = changed.Any(id => _runtime.Descriptors[id].Authority == SettingAuthority.Client);
-        if (local) _manager.Storage.SaveIsolatedClient(ModId, WorldId, isolated);
+        if (local && !IsMultiplayer) _manager.Storage.SaveGlobal(ModId, SettingAuthority.Client, isolated);
+        else if (local) _manager.Storage.SaveIsolatedClient(ModId, WorldId, isolated);
         _isolatedClient.Clear(); CopyInto(_isolatedClient, clientValues);
         _values.Clear(); CopyInto(_values, _defaults);
         ApplyLayer(_values, _isolatedClient);
@@ -770,7 +797,7 @@ public sealed partial class SettingsWorkspace
         CopyInto(draft.Baseline, _baseline);
         if (local) InvokeCommitted(_values, SettingAuthority.Client, new SettingCommitContext
         {
-            ModId = ModId, IsMultiplayer = true, IsServer = false, IsAdmin = IsAdmin,
+            ModId = ModId, IsMultiplayer = IsMultiplayer, IsServer = false, IsAdmin = IsAdmin,
             ChangedKeys = changed.AsReadOnly(),
             ChangedKey = changed.Count == 1 ? changed[0] : null
         });
@@ -779,7 +806,7 @@ public sealed partial class SettingsWorkspace
 
     public SettingCommitResult CommitServerSettings(JObject proposedJson, bool isAdmin, string? promote = null)
     {
-        if (Replica || Environment == SettingsEnvironment.MultiplayerClient)
+        if (ClientOnly || Replica || Environment == SettingsEnvironment.MultiplayerClient)
         {
             return new SettingCommitResult { Success = false, Error = "Server commit is only valid on the server workspace." };
         }
@@ -812,7 +839,7 @@ public sealed partial class SettingsWorkspace
 
     public bool ApplyServerSnapshot(JObject snapshot, long version, bool? isAdmin = null)
     {
-        if (Environment == SettingsEnvironment.MultiplayerServer) return false;
+        if (ClientOnly || Environment == SettingsEnvironment.MultiplayerServer) return false;
         if (version < 0 || (_receivedSnapshot && version < _serverVersion)) return false;
         bool permissionsChanged = isAdmin.HasValue && IsAdmin != isAdmin.Value;
         if (isAdmin.HasValue) IsAdmin = isAdmin.Value;
@@ -872,7 +899,7 @@ public sealed partial class SettingsWorkspace
 
     public bool PromoteToGlobal(SettingsDraft draft, string id)
     {
-        if (Environment != SettingsEnvironment.Singleplayer) return false;
+        if (!HasWorldOverrides) return false;
         if (!_runtime.Descriptors.TryGetValue(id, out SettingDescriptor? descriptor)) return false;
         if (!descriptor.IsVisible || IsSettingReadOnly(descriptor)) return false;
         if (!draft.Values.TryGetValue(id, out JToken? current)) return false;
@@ -941,7 +968,7 @@ public sealed partial class SettingsWorkspace
 
         InvokeCommitted(_values, descriptor.Authority, new SettingCommitContext
         {
-            ModId = ModId, IsMultiplayer = false, IsServer = true, IsAdmin = IsAdmin,
+            ModId = ModId, IsMultiplayer = false, IsServer = !ClientOnly, IsAdmin = IsAdmin,
             IsGlobalPromotion = true, ChangedKey = descriptor.JsonKey, ChangedKeys = changedIds.AsReadOnly()
         });
         return true;
@@ -949,7 +976,7 @@ public sealed partial class SettingsWorkspace
 
     public bool ResetWorldOverridesForMod()
     {
-        if (Environment != SettingsEnvironment.Singleplayer) return false;
+        if (!HasWorldOverrides) return false;
         if (Replica) return false;
         var draft = CreateDraft(false);
         return _worldOverrides.Keys.All(draft.InheritGlobal) && SaveDraft(draft).Success;
@@ -1062,7 +1089,7 @@ public sealed class SettingsDraft
 
     public GlobalActionPreview? PrepareGlobalAction(string id)
     {
-        if (_workspace.IsMultiplayer) return null;
+        if (!_workspace.HasWorldOverrides) return null;
         var descriptor = _workspace.VisibleDescriptors.FirstOrDefault(d => d.EffectiveId == id);
         if (descriptor == null || _workspace.IsSettingReadOnly(descriptor)) return null;
         return new GlobalActionPreview(descriptor, GetState(id).Global, GetValue(id));
@@ -1070,7 +1097,7 @@ public sealed class SettingsDraft
 
     public bool InheritGlobal(string id)
     {
-        if (_workspace.IsMultiplayer || IsReadOnly(id)) return false;
+        if (!_workspace.HasWorldOverrides || IsReadOnly(id)) return false;
         var state = GetState(id);
         var candidate = new SettingsDraft(_workspace);
         foreach (var pair in Values) candidate.Values[pair.Key] = pair.Value.DeepClone();
@@ -1083,7 +1110,7 @@ public sealed class SettingsDraft
 
     public bool InheritGlobalGroup(IReadOnlyList<string> ids)
     {
-        if (_workspace.IsMultiplayer || ids.Count == 0 || ids.Any(IsReadOnly)) return false;
+        if (!_workspace.HasWorldOverrides || ids.Count == 0 || ids.Any(IsReadOnly)) return false;
         var candidate = new SettingsDraft(_workspace);
         foreach (var pair in Values) candidate.Values[pair.Key] = pair.Value.DeepClone();
         var states = ids.Select(id => (Id: id, State: GetState(id))).ToArray();
@@ -1123,7 +1150,7 @@ public sealed class SettingsDraft
     public bool IsResetActive(string id) => Values.TryGetValue(id, out var value)
         && !JToken.DeepEquals(value, _workspace.GetDefaultValue(id).Token);
 
-    public bool IsGlobeActive(string id) => !_workspace.IsMultiplayer && Values.TryGetValue(id, out var value)
+    public bool IsGlobeActive(string id) => _workspace.HasWorldOverrides && Values.TryGetValue(id, out var value)
         && JToken.DeepEquals(value, GetState(id).Global.Token);
 
     public bool PromoteToGlobal(string id) => _workspace.PromoteToGlobal(this, id);

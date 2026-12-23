@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <VintageStoryDir Condition="'$(VINTAGE_STORY)' != ''">$(VINTAGE_STORY)</VintageStoryDir>
+    <VintageStoryDir Condition="'$(VintageStoryDir)' == ''">$(AppData)\Vintagestory</VintageStoryDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" PrivateAssets="all" />
+    <ProjectReference Include="../../mods/seraph-atlas/SeraphAtlas.csproj" />
+    <Reference Include="Microsoft.Data.Sqlite" HintPath="$(VintageStoryDir)\Lib\Microsoft.Data.Sqlite.dll" />
+    <Reference Include="$(VintageStoryDir)\Lib\SQLitePCLRaw*.dll" />
+    <Reference Include="VintagestoryAPI" HintPath="$(VintageStoryDir)\VintagestoryAPI.dll" />
+    <Reference Include="0Harmony" HintPath="$(VintageStoryDir)\Lib\0Harmony.dll" />
+    <Reference Include="cairo-sharp" HintPath="$(VintageStoryDir)\Lib\cairo-sharp.dll" />
+    <Reference Include="VSEssentials" HintPath="$(VintageStoryDir)\Mods\VSEssentials.dll" />
+    <Reference Include="protobuf-net" HintPath="$(VintageStoryDir)\Lib\protobuf-net.dll" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(VintageStoryDir)\Lib\Newtonsoft.Json.dll" />
+    <None Include="$(VintageStoryDir)\Lib\e_sqlite3.dll" Link="e_sqlite3.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

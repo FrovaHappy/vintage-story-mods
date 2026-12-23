@@ -6,7 +6,7 @@ public sealed partial class SettingsWorkspace
 {
     internal bool Replica { get; set; }
     internal bool RefreshPending { get; private set; }
-    internal bool Ready => _receivedSnapshot;
+    internal bool Ready => ClientOnly || _receivedSnapshot;
     internal bool Blocked { get; private set; }
     internal int SchemaVersion => _runtime.Provider.SchemaVersion;
     internal Func<SettingsDraft, string, bool>? PromoteRequest { get; set; }
@@ -54,6 +54,16 @@ public sealed partial class SettingsWorkspace
         draft.BaseRevision = _serverVersion;
     }
 
+    private JObject? ReadWorld() => ClientOnly
+        ? _manager.Storage.LoadIsolatedClient(ModId, "sp:" + WorldId)
+        : _manager.Storage.LoadWorldOverride(WorldId, ModId);
+
+    private void WriteWorld(JObject data)
+    {
+        if (ClientOnly) _manager.Storage.SaveIsolatedClient(ModId, "sp:" + WorldId, data);
+        else _manager.Storage.SaveWorldOverride(WorldId, ModId, data);
+    }
+
     private JObject? Recover(JObject? previous)
     {
         if (previous?["__intent"] == null) return previous;
@@ -62,7 +72,8 @@ public sealed partial class SettingsWorkspace
         {
             if (!IsMultiplayer && previous["__rollbackGlobal"] is JObject backup
                 && previous["__proposedGlobal"] is JObject proposed
-                && Enum.TryParse<SettingAuthority>(previous.Value<string>("__rollbackSide"), out var side))
+                && Enum.TryParse<SettingAuthority>(previous.Value<string>("__rollbackSide"), out var side)
+                && (!ClientOnly || side == SettingAuthority.Client))
             {
                 var current = store.LoadGlobal(ModId, side) ?? new JObject();
                 if (JToken.DeepEquals(current, proposed)) WriteGlobal(side, backup);
@@ -71,7 +82,7 @@ public sealed partial class SettingsWorkspace
             foreach (var name in new[] { "__intent", "__rollbackGlobal", "__rollbackSide", "__proposedGlobal" })
                 previous.Remove(name);
             if (IsMultiplayer) store.SaveServerConfig(ModId, WorldId, previous);
-            else store.SaveWorldOverride(WorldId, ModId, previous);
+            else WriteWorld(previous);
         }
         catch (Exception ex)
         {
@@ -97,11 +108,11 @@ public sealed partial class SettingsWorkspace
         document["__revision"] = revision;
         document.Remove("__intent");
         var store = _manager.Storage;
-        JObject? Read() => IsMultiplayer ? store.LoadServerConfig(ModId, WorldId) : store.LoadWorldOverride(WorldId, ModId);
+        JObject? Read() => IsMultiplayer ? store.LoadServerConfig(ModId, WorldId) : ReadWorld();
         void Write(JObject data)
         {
             if (IsMultiplayer) store.SaveServerConfig(ModId, WorldId, data);
-            else store.SaveWorldOverride(WorldId, ModId, data);
+            else WriteWorld(data);
         }
         var previous = Read() ?? new JObject();
         previous.Remove("__intent");

@@ -37,7 +37,7 @@ vintage-story-mods/
 │   ├── package-mods.ps1            # Compilación, empaquetado (.zip) y despliegue aislado
 │   ├── mod-dev.ps1                 # Despliegue Debug del cliente (carpetas *-dev) y restauración
 │   ├── start-local-test-server.ps1 # Servidor dedicado local aislado para pruebas MP
-│   └── start-multiplayer-dev.ps1   # Preparación MP para VS Code: cliente Debug + servidor listo
+│   └── start-multiplayer-dev.ps1   # Despliegue manual MP en el cliente habitual
 ├── mods/
 │   ├── comerciantes/               # Traders Overhaul (tradersoverhaul)
 │   │   ├── Comerciantes.csproj
@@ -91,11 +91,11 @@ vintage-story-mods/
    La publicación a ModDB se hace con el workflow manual **Publish to ModDB** (o localmente con `scripts/publish-moddb.mjs`). El tag se elige desde un desplegable que se refresca automáticamente al empujar un tag (`Refresh ModDB publish options`). Requiere el secret `VSMODDB_COOKIE`; ver [`docs/mod-publisher-guide.md`](docs/mod-publisher-guide.md#4-publicación-automática-a-moddb-github-actions).
 4. **Herramientas de Inspección recomendadas**:
    - [ILSpy](https://github.com/icsharpcode/ILSpy) o [JetBrains dotPeek](https://www.jetbrains.com/decompiler/) para analizar `VintagestoryAPI.dll`, `VintagestoryLib.dll` y `VSEssentials.dll`.
-5. **Depuración en juego (VS Code, `Run and Debug`)**: los perfiles de lanzamiento compilan en `Debug`, despliegan los mods como carpetas con símbolos en `%APPDATA%\VintagestoryData\Mods` y activan `VSMODS_DEV_MODE=1` para el proceso del juego. Para depurar un servidor dedicado, define la variable al arrancar ese proceso o usa los ajustes de servidor. Seraph QoL también admite `SERAPHQOL_DEV_MODE=1`.
+5. **Depuración en juego (VS Code, `Run and Debug`)**: los perfiles con mods compilan en `Debug` y activan `VSMODS_DEV_MODE=1` para el proceso del juego. Para depurar un servidor dedicado, define la variable al arrancar ese proceso o usa los ajustes de servidor. Seraph QoL también admite `SERAPHQOL_DEV_MODE=1`.
    - Sin variables de entorno, usa `Ctrl+Alt+O`. Seraph QoL separa `EnableDebugLogging` (cliente) de `EnableServerDebugLogging` (servidor). Traders Overhaul usa `EnableDebugLogging` en sus ajustes de servidor. Los diagnósticos se envían al log de depuración de cada lado con el prefijo `[mod:categoría]`, sin mensajes en el chat.
-   - **`Vintage Story - MP: Server + Game (All Mods)`** (pruebas en servidor dedicado): el `preLaunchTask` despliega el cliente en Debug, compila/empaqueta en Release, arranca el servidor dedicado aislado en una ventana visible (`scripts/start-local-test-server.ps1`, datos en `%LOCALAPPDATA%\Temp\opencode\seraphqol-local-server`, puerto `42421`, admin por defecto sin contraseña) y espera a que esté listo; el juego se lanza ya conectado con `-c 127.0.0.1:42421`. Solo SeraphQoL en servidor y cliente: `pwsh -File scripts/start-multiplayer-dev.ps1 -Mods seraphqol`.
-   - **`Vintage Story - SP: Game Only (All Mods)`** (singleplayer): despliega en Debug y lanza el juego sin servidor. Secundarios: `SP: SeraphQoL Only` y `SP: TradersOverhaul Only` para un solo mod.
-   - Al terminar la sesión, `postDebugTask` restaura los ZIP instalados originalmente (`Dev: restore ...`). Si el juego sigue abierto, cerrarlo y ejecutar la tarea manualmente. En modo MP el servidor **no** se detiene solo: cierra su ventana (Ctrl+C, apagado limpio) o usa la tarea `MP: stop local server` (cierre inmediato). Si el servidor ya corre, el arranque lo reutiliza sin recargar paquetes: si cambiaste código, deténlo antes de volver a lanzar.
-   - Servidor suelto (sin VS Code): `pwsh -File scripts/start-local-test-server.ps1 -Build -Visible -Wait` (acepta `-Mods seraphqol|tradersoverhaul`, `-Port`, `-Fresh`, `-Foreground` y `-Stop`). Para breakpoints del lado servidor con el servidor ya levantado, usar la configuración `Vintage Story - Attach: Local Server`.
+   - F5 reutiliza la sesión de `%LOCALAPPDATA%\VintageStoryMods\vanilla-sp`, compila la selección con Diagnostics y retira los mods al cerrar el cliente. [Preparación, recarga en caliente y recuperación](mods/seraph-diagnostics/README.md).
+   - **SP**: Vanilla, SeraphAtlas, SeraphQoL, TradersOverhaul y All Mods abren directamente `Saves/vanilla.vcdbs`. Cambiar de perfil conserva todos los cambios de la partida.
+   - **`MP: All Mods Diagnostics`** arranca el servidor dedicado local y conecta el mismo cliente a `127.0.0.1:42421`. El servidor guarda su propio mundo y sigue activo al salir. Para actualizar sus mods, ciérralo con Ctrl+C antes de volver a lanzar.
+   - Servidor suelto (sin VS Code): `pwsh -File scripts/start-local-test-server.ps1 -Build -Visible -Wait` (acepta `-Mods seraphqol|tradersoverhaul`, `-Port`, `-Fresh`, `-Foreground` y `-Stop`). El servidor local habilita el mapa en color para todos los roles.
    - Para ver los tiempos y bytes asignados en búsqueda, construcción de candidatos, planificación y render de objetos del suelo, busca `[SeraphQoL:GroundItem/Perf]` en los logs de depuración del cliente.
    - Para reproducir los microtirones, anotar el frametime y comparar el mismo combate/loot con `EnableGroundItemHighlight` activado y desactivado.

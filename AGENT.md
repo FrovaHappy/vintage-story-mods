@@ -18,6 +18,13 @@ Flujo y reglas obligatorias para mods en este monorepo (`VintageStoryMods.sln`).
 - **Verificación**:
   - `dotnet test VintageStoryMods.sln --no-restore -m:1`
   - `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly`
+  - Seraph Atlas: al cerrar cada tarea, incluso puntual, añadir una entrada al [registro de rendimiento y almacenamiento](mods/seraph-atlas/docs/performance.md). Comparar almacenamiento en B/chunk con datos y condiciones idénticos según ese protocolo. Identificar la compilación probada y dejar explícitas las mediciones pendientes.
+
+- **Acción de depuración recomendada**: al terminar cada cambio, indicar en la respuesta qué acción concreta conviene para probarlo y por qué. Elegir la menos disruptiva que permita observar el cambio según la [guía de recarga](mods/seraph-diagnostics/README.md#probar-cambios-sin-cerrar-el-cliente):
+  - Solo documentación o pruebas sin cambios en ejecución: **ninguna recarga**.
+  - Cambios compatibles dentro de métodos C# en una sesión F5: **Hot Reload** (`Ctrl+Shift+Enter`). Comprobar que se aplicó en la salida del depurador e indicar si hay que repetir una acción o reabrir una ventana para ejecutar el código modificado.
+  - Recursos: actualizar también la copia desplegada e indicar el comando `.reload` específico. Si hace falta reinicializar el mundo en SP tras aplicar el cambio, indicar `Ctrl+F1`.
+  - Si Hot Reload rechaza el cambio, hay que sustituir DLL, cambiar de perfil o repetir el arranque: cerrar el cliente y volver a iniciar con **F5**. En MP, distinguir cliente y servidor dedicado; indicar por separado si el servidor requiere reinicio.
 
 ## 2. ODD — Organic Driven Development
 
@@ -120,6 +127,7 @@ Formato [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) + SemVer,
   Formato: `- **<Short title> (`<Component>`)**: <one-sentence description>.`
   Ejemplo: `- **Inventory selector hatching (`InventoryButtonsComposer`)**: Warm brown diagonal hatch on inactive slots while Favorite or Lock mode is active.`
 - Registrar la entrada en cada mod afectado ante features, mejoras visibles, balance, config o fixes relevantes. En Verify, `unreleased.md` debe acompañar las actualizaciones de `description.html` y `metadata.md`.
+- **Excepción: Seraph Diagnostics** es una herramienta interna de desarrollo sin publicación. Omitirla del versionado y de los changelogs, incluida su instrumentación exclusiva de desarrollo en otros mods y módulos. Documentar su uso en `mods/seraph-diagnostics/README.md` y los resultados de Atlas en `mods/seraph-atlas/docs/performance.md`.
 - **Bug reportado por un usuario**: al ver un bug, crash o excepción reportado por un usuario (p. ej. en un comentario del mod), registrarlo en el `unreleased.md` del mod afectado **mencionando al usuario** (p. ej. `reported by @user`), aunque el fix aún no esté implementado; la mención se conserva al mover la entrada a `v{VERSION}.md`. Si el análisis queda abierto, abrir además el ODD correspondiente (§2).
 
 ### Recomendación de versión (solo en chat)

@@ -1,0 +1,13 @@
+Waypoint icon sources
+
+The 204 SVGs under assets/seraphatlas/textures/icons/worldmap/waypointsnextgen/
+come from Waypoints NextGen 2.1.2 by iSanax.
+https://mods.vintagestory.at/waypointsnextgen
+Source archive SHA-256: A535C58F1E6D6BFD76EA8EA2C8D882918280213A3315D6BC6D49F8FEC860C5C2
+
+The original directories were flattened. A wng_ prefix distinguishes 25
+files from built-in icons. The SVG contents are unchanged.
+No third-party executable code was imported from this archive.
+The archive did not include a separate license file. Redistribution
+permission has not been verified. The Atlas code license does not grant
+rights to these third-party assets.

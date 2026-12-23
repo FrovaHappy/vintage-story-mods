@@ -40,90 +40,6 @@
       }
     },
     {
-      "label": "Dev: deploy SeraphQoL",
-      "type": "process",
-      "command": "pwsh",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}\\scripts\\mod-dev.ps1",
-        "-Action",
-        "Deploy",
-        "-Mods",
-        "seraphqol"
-      ],
-      "problemMatcher": "$msCompile",
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated"
-      }
-    },
-    {
-      "label": "Dev: restore SeraphQoL",
-      "type": "process",
-      "command": "pwsh",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}\\scripts\\mod-dev.ps1",
-        "-Action",
-        "Restore",
-        "-Mods",
-        "seraphqol"
-      ],
-      "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated"
-      }
-    },
-    {
-      "label": "Dev: deploy TradersOverhaul",
-      "type": "process",
-      "command": "pwsh",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}\\scripts\\mod-dev.ps1",
-        "-Action",
-        "Deploy",
-        "-Mods",
-        "tradersoverhaul"
-      ],
-      "problemMatcher": "$msCompile",
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated"
-      }
-    },
-    {
-      "label": "Dev: restore TradersOverhaul",
-      "type": "process",
-      "command": "pwsh",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}\\scripts\\mod-dev.ps1",
-        "-Action",
-        "Restore",
-        "-Mods",
-        "tradersoverhaul"
-      ],
-      "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated"
-      }
-    },
-    {
       "label": "MP: prepare and start local server",
       "type": "process",
       "command": "pwsh",
@@ -132,11 +48,12 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}\\scripts\\start-multiplayer-dev.ps1",
+        "${workspaceFolder}\\scripts\\start-local-test-server.ps1",
+        "-Build",
+        "-Visible",
+        "-Wait",
         "-Port",
-        "42421",
-        "-Mods",
-        "seraphqol,tradersoverhaul"
+        "42421"
       ],
       "problemMatcher": "$msCompile",
       "presentation": {
@@ -163,6 +80,123 @@
         "reveal": "always",
         "panel": "dedicated"
       }
+    },
+    {
+      "label": "SP: Prepare world",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}/scripts/sp.mjs",
+        "setup"
+      ],
+      "type": "process",
+      "problemMatcher": []
+    },
+    {
+      "label": "SP: Recover deployment",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}/scripts/sp.mjs",
+        "recover"
+      ],
+      "type": "process",
+      "problemMatcher": []
+    },
+    {
+      "label": "SP: Benchmark Vanilla vs Atlas",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}/scripts/sp.mjs",
+        "benchmark"
+      ],
+      "type": "process",
+      "problemMatcher": []
+    },
+    {
+      "label": "SP: Benchmark Vanilla vs Atlas (Small)",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}/scripts/sp.mjs",
+        "benchmark-small"
+      ],
+      "type": "process",
+      "problemMatcher": []
+    },
+    {
+      "label": "SP: Atlas Stress",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}/scripts/sp.mjs",
+        "stress"
+      ],
+      "type": "process",
+      "problemMatcher": []
+    },
+    {
+      "label": "SP: Vanilla Diagnostics",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}/scripts/sp.mjs",
+        "deploy",
+        "vanilla-diag"
+      ],
+      "type": "process",
+      "problemMatcher": []
+    },
+    {
+      "label": "SP: SeraphAtlas Diagnostics",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}/scripts/sp.mjs",
+        "deploy",
+        "atlas-diag"
+      ],
+      "type": "process",
+      "problemMatcher": []
+    },
+    {
+      "label": "SP: SeraphQoL Diagnostics",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}/scripts/sp.mjs",
+        "deploy",
+        "qol-diag"
+      ],
+      "type": "process",
+      "problemMatcher": []
+    },
+    {
+      "label": "SP: TradersOverhaul Diagnostics",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}/scripts/sp.mjs",
+        "deploy",
+        "traders-diag"
+      ],
+      "type": "process",
+      "problemMatcher": []
+    },
+    {
+      "label": "SP: All Mods Diagnostics",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}/scripts/sp.mjs",
+        "deploy",
+        "all-diag"
+      ],
+      "type": "process",
+      "problemMatcher": []
+    },
+    {
+      "label": "MP: All Mods Diagnostics",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}/scripts/sp.mjs",
+        "deploy",
+        "mp-diag"
+      ],
+      "type": "process",
+      "problemMatcher": [],
+      "dependsOn": "MP: prepare and start local server"
     }
   ]
 }

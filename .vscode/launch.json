@@ -2,117 +2,116 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Vintage Story - MP: Server + Game (All Mods)",
+      "name": "SP: Vanilla Diagnostics",
       "type": "coreclr",
+      "preLaunchTask": "SP: Vanilla Diagnostics",
       "request": "launch",
-      "preLaunchTask": "MP: prepare and start local server",
-      "postDebugTask": "Dev: restore all mods",
-      "program": "${env:APPDATA}\\Vintagestory\\Vintagestory.exe",
-      "cwd": "${env:APPDATA}\\Vintagestory",
-      "args": ["-c", "127.0.0.1:42421"],
+      "program": "${env:LOCALAPPDATA}/VintageStoryMods/game/Vintagestory.exe",
+      "cwd": "${env:LOCALAPPDATA}/VintageStoryMods/game",
+      "args": [
+        "--dataPath=${env:LOCALAPPDATA}/VintageStoryMods/vanilla-sp",
+        "--openWorld=vanilla"
+      ],
       "env": {
-        "VSMODS_DEV_MODE": "1"
+        "VSMODS_DEV_MODE": "1",
+        "SERAPH_DIAGNOSTICS": "vanilla-diag"
       },
-      "console": "internalConsole",
       "justMyCode": false,
-      "stopAtEntry": false,
-      "symbolOptions": {
-        "searchPaths": [
-          "${workspaceFolder}\\mods\\seraph-qol\\bin\\Debug\\net10.0",
-          "${workspaceFolder}\\mods\\comerciantes\\bin\\Debug\\net10.0",
-          "${env:APPDATA}\\VintagestoryData\\Mods\\seraphqol-dev",
-          "${env:APPDATA}\\VintagestoryData\\Mods\\tradersoverhaul-dev"
-        ],
-        "searchMicrosoftSymbolServer": false
-      }
+      "stopAtEntry": false
     },
     {
-      "name": "Vintage Story - SP: Game Only (All Mods)",
+      "name": "SP: SeraphAtlas Diagnostics",
       "type": "coreclr",
+      "preLaunchTask": "SP: SeraphAtlas Diagnostics",
       "request": "launch",
-      "preLaunchTask": "Dev: deploy all mods",
-      "postDebugTask": "Dev: restore all mods",
-      "program": "${env:APPDATA}\\Vintagestory\\Vintagestory.exe",
-      "cwd": "${env:APPDATA}\\Vintagestory",
-      "args": [],
+      "program": "${env:LOCALAPPDATA}/VintageStoryMods/game/Vintagestory.exe",
+      "cwd": "${env:LOCALAPPDATA}/VintageStoryMods/game",
+      "args": [
+        "--dataPath=${env:LOCALAPPDATA}/VintageStoryMods/vanilla-sp",
+        "--openWorld=vanilla"
+      ],
       "env": {
-        "VSMODS_DEV_MODE": "1"
+        "VSMODS_DEV_MODE": "1",
+        "SERAPH_DIAGNOSTICS": "atlas-diag",
+        "SERAPH_ATLAS_SP": "${env:LOCALAPPDATA}/VintageStoryMods/vanilla-sp"
       },
-      "console": "internalConsole",
       "justMyCode": false,
-      "stopAtEntry": false,
-      "symbolOptions": {
-        "searchPaths": [
-          "${workspaceFolder}\\mods\\seraph-qol\\bin\\Debug\\net10.0",
-          "${workspaceFolder}\\mods\\comerciantes\\bin\\Debug\\net10.0",
-          "${env:APPDATA}\\VintagestoryData\\Mods\\seraphqol-dev",
-          "${env:APPDATA}\\VintagestoryData\\Mods\\tradersoverhaul-dev"
-        ],
-        "searchMicrosoftSymbolServer": false
-      }
+      "stopAtEntry": false
     },
     {
-      "name": "Vintage Story - SP: SeraphQoL Only",
+      "name": "SP: SeraphQoL Diagnostics",
       "type": "coreclr",
+      "preLaunchTask": "SP: SeraphQoL Diagnostics",
       "request": "launch",
-      "preLaunchTask": "Dev: deploy SeraphQoL",
-      "postDebugTask": "Dev: restore SeraphQoL",
-      "program": "${env:APPDATA}\\Vintagestory\\Vintagestory.exe",
-      "cwd": "${env:APPDATA}\\Vintagestory",
-      "args": [],
+      "program": "${env:LOCALAPPDATA}/VintageStoryMods/game/Vintagestory.exe",
+      "cwd": "${env:LOCALAPPDATA}/VintageStoryMods/game",
+      "args": [
+        "--dataPath=${env:LOCALAPPDATA}/VintageStoryMods/vanilla-sp",
+        "--openWorld=vanilla"
+      ],
       "env": {
-        "VSMODS_DEV_MODE": "1"
+        "VSMODS_DEV_MODE": "1",
+        "SERAPH_DIAGNOSTICS": "qol-diag"
       },
-      "console": "internalConsole",
       "justMyCode": false,
-      "stopAtEntry": false,
-      "symbolOptions": {
-        "searchPaths": [
-          "${workspaceFolder}\\mods\\seraph-qol\\bin\\Debug\\net10.0",
-          "${env:APPDATA}\\VintagestoryData\\Mods\\seraphqol-dev"
-        ],
-        "searchMicrosoftSymbolServer": false
-      }
+      "stopAtEntry": false
     },
     {
-      "name": "Vintage Story - SP: TradersOverhaul Only",
+      "name": "SP: TradersOverhaul Diagnostics",
       "type": "coreclr",
+      "preLaunchTask": "SP: TradersOverhaul Diagnostics",
       "request": "launch",
-      "preLaunchTask": "Dev: deploy TradersOverhaul",
-      "postDebugTask": "Dev: restore TradersOverhaul",
-      "program": "${env:APPDATA}\\Vintagestory\\Vintagestory.exe",
-      "cwd": "${env:APPDATA}\\Vintagestory",
-      "args": [],
+      "program": "${env:LOCALAPPDATA}/VintageStoryMods/game/Vintagestory.exe",
+      "cwd": "${env:LOCALAPPDATA}/VintageStoryMods/game",
+      "args": [
+        "--dataPath=${env:LOCALAPPDATA}/VintageStoryMods/vanilla-sp",
+        "--openWorld=vanilla"
+      ],
       "env": {
-        "VSMODS_DEV_MODE": "1"
+        "VSMODS_DEV_MODE": "1",
+        "SERAPH_DIAGNOSTICS": "traders-diag"
       },
-      "console": "internalConsole",
       "justMyCode": false,
-      "stopAtEntry": false,
-      "symbolOptions": {
-        "searchPaths": [
-          "${workspaceFolder}\\mods\\comerciantes\\bin\\Debug\\net10.0",
-          "${env:APPDATA}\\VintagestoryData\\Mods\\tradersoverhaul-dev"
-        ],
-        "searchMicrosoftSymbolServer": false
-      }
+      "stopAtEntry": false
     },
     {
-      "name": "Vintage Story - Attach: Local Server",
+      "name": "SP: All Mods Diagnostics",
       "type": "coreclr",
-      "request": "attach",
-      "processName": "VintagestoryServer.exe",
+      "preLaunchTask": "SP: All Mods Diagnostics",
+      "request": "launch",
+      "program": "${env:LOCALAPPDATA}/VintageStoryMods/game/Vintagestory.exe",
+      "cwd": "${env:LOCALAPPDATA}/VintageStoryMods/game",
+      "args": [
+        "--dataPath=${env:LOCALAPPDATA}/VintageStoryMods/vanilla-sp",
+        "--openWorld=vanilla"
+      ],
+      "env": {
+        "VSMODS_DEV_MODE": "1",
+        "SERAPH_DIAGNOSTICS": "all-diag",
+        "SERAPH_ATLAS_SP": "${env:LOCALAPPDATA}/VintageStoryMods/vanilla-sp"
+      },
       "justMyCode": false,
-      "stopAtEntry": false,
-      "symbolOptions": {
-        "searchPaths": [
-          "${workspaceFolder}\\mods\\seraph-qol\\bin\\Release\\net10.0",
-          "${workspaceFolder}\\mods\\comerciantes\\bin\\Release\\net10.0",
-          "${workspaceFolder}\\mods\\seraph-qol\\bin\\Debug\\net10.0",
-          "${workspaceFolder}\\mods\\comerciantes\\bin\\Debug\\net10.0"
-        ],
-        "searchMicrosoftSymbolServer": false
-      }
+      "stopAtEntry": false
+    },
+    {
+      "name": "MP: All Mods Diagnostics",
+      "type": "coreclr",
+      "preLaunchTask": "MP: All Mods Diagnostics",
+      "request": "launch",
+      "program": "${env:LOCALAPPDATA}/VintageStoryMods/game/Vintagestory.exe",
+      "cwd": "${env:LOCALAPPDATA}/VintageStoryMods/game",
+      "args": [
+        "--dataPath=${env:LOCALAPPDATA}/VintageStoryMods/vanilla-sp",
+        "-c",
+        "127.0.0.1:42421"
+      ],
+      "env": {
+        "VSMODS_DEV_MODE": "1",
+        "SERAPH_DIAGNOSTICS": "mp-diag",
+        "SERAPH_ATLAS_MP": "127.0.0.1:42421"
+      },
+      "justMyCode": false,
+      "stopAtEntry": false
     }
   ]
 }

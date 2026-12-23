@@ -15,6 +15,13 @@ public abstract class SettingDescriptor
     public string LabelKey { get; init; } = string.Empty;
     public string HelpKey { get; init; } = string.Empty;
     public bool SectionActivator { get; init; }
+    // Adjacent fields with the same positive row share a card line. Zero keeps the standard layout.
+    public int CardRow { get; init; }
+    public Func<SettingGridChoice[]>? Grid { get; init; }
+    public string GridKey { get; init; } = string.Empty;
+    // Opt-in preview for automatic ("*") text: a localization key or a hex color.
+    public string AutomaticText { get; init; } = string.Empty;
+    public string OverrideId { get; init; } = string.Empty;
     public bool IsVisible { get; init; } = true;
     public string EffectiveId => string.IsNullOrWhiteSpace(Id) ? JsonKey : Id;
 

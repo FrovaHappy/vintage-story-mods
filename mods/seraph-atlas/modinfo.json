@@ -1,0 +1,13 @@
+{
+  "type": "code",
+  "modid": "seraphatlas",
+  "name": "Seraph Atlas",
+  "authors": ["FrovaHappy"],
+  "description": "Experimental client terrain renderer for the world map and minimap.",
+  "side": "Client",
+  "requiredOnServer": false,
+  "version": "0.1.0-dev.0",
+  "dependencies": {
+    "game": "1.22.0"
+  }
+}

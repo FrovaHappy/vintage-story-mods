@@ -11,6 +11,8 @@ Elegir objetos y bloques por icono, nombre traducido o código, y comprobar qué
 
 ## Decisiones
 
+- Reutilizar [tarjetas y grilla de Settings](../settings-card-grid.md) para distribuir campos y paginar resultados. Añadir el renderizado de objetos y la validación de patrones en esta tarea.
+
 - El proveedor habilita el selector por ruta y declara si acepta códigos exactos o patrones. Aplicarlo a entradas de `SaturationGroups` y claves de `ItemValueOverrides` compatibles con sus reglas. Mantener ocultos los ajustes internos de Seraph QoL.
 - Mostrar cuadrícula con iconos, selector **Todos / Objetos / Bloques**, búsqueda y detalle del elemento seleccionado. **Usar objeto en mano** copia el código si es admisible. Conservar la entrada manual y los códigos ausentes del catálogo local.
 - Para campos con comodines, reutilizar la semántica del proveedor. Mostrar recuento y ejemplos paginados sobre el catálogo local, indicando el alcance de la vista previa. Preservar el patrón al aplicar, sin expandirlo a una lista fija.

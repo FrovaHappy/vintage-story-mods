@@ -97,6 +97,9 @@ public sealed class CompassHudRenderer : IRenderer
 
     public void OnRenderFrame(float deltaTime, EnumRenderStage stage)
     {
+#if SERAPH_INSTRUMENTATION
+        using var timing = Modules.Diagnostics.Probe.For(_capi, "qol.client").Time("compass.ms");
+#endif
         if (stage != EnumRenderStage.Ortho) return;
 
         try

@@ -7,6 +7,19 @@ namespace Setting.Tests;
 
 public sealed class LiveSyncTests
 {
+    [Fact]
+    public void SharedProvidersStillRequireTheSingleplayerReplica()
+    {
+        var manager = CreateManager().Manager;
+        var local = manager.OpenClient("testmod", "world", true);
+        Assert.False(local.Ready);
+        Assert.True(local.HasWorldOverrides);
+        Assert.True(local.CreateDraft().IsReadOnly("ClientFlag"));
+        var online = manager.OpenClient("testmod", "world", false);
+        Assert.False(online.CreateDraft().IsReadOnly("ClientFlag"));
+        Assert.True(online.CreateDraft().IsReadOnly("Count"));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <SettingAssetDomain>seraphatlas</SettingAssetDomain>
+    <UiComponents>Theme;RichText;DialogBase;DynamicElements;IconButton;ComposerLayout;ComposerText;ComposerDynamic;ComposerIconButton</UiComponents>
+    <UtilsComponents>Debug;Compatibility</UtilsComponents>
+    <VintageStoryDir Condition="'$(VINTAGE_STORY)' != ''">$(VINTAGE_STORY)</VintageStoryDir>
+    <VintageStoryDir Condition="'$(VintageStoryDir)' == ''">$(AppData)\Vintagestory</VintageStoryDir>
+  </PropertyGroup>
+  <Import Project="..\..\modules\ui\UI.props" />
+  <Import Project="..\..\modules\utils\Utils.props" />
+  <Import Project="..\..\modules\setting\Setting.props" />
+  <ItemGroup>
+    <Reference Include="0Harmony" HintPath="$(VintageStoryDir)\Lib\0Harmony.dll" Private="false" />
+    <Reference Include="VintagestoryLib" HintPath="$(VintageStoryDir)\VintagestoryLib.dll" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(VintageStoryDir)\Lib\Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="protobuf-net" HintPath="$(VintageStoryDir)\Lib\protobuf-net.dll" Private="false" />
+    <Reference Include="cairo-sharp" HintPath="$(VintageStoryDir)\Lib\cairo-sharp.dll" Private="false" />
+    <PackageReference Include="K4os.Compression.LZ4" Version="1.3.10" />
+    <None Update="LICENSE-K4os.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="WAYPOINT-ICONS.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="modinfo.json;assets\**\*" Exclude="assets\**\.gitkeep" CopyToOutputDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="SeraphAtlas.Tests" />
+    <Reference Include="VintagestoryAPI" HintPath="$(VintageStoryDir)\VintagestoryAPI.dll" Private="false" />
+    <Reference Include="VSEssentials" HintPath="$(VintageStoryDir)\Mods\VSEssentials.dll" Private="false" />
+    <Reference Include="VSSurvivalMod" HintPath="$(VintageStoryDir)\Mods\VSSurvivalMod.dll" Private="false" />
+    <Reference Include="Microsoft.Data.Sqlite" HintPath="$(VintageStoryDir)\Lib\Microsoft.Data.Sqlite.dll" Private="false" />
+  </ItemGroup>
+</Project>

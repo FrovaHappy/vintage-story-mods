@@ -1,0 +1,20 @@
+[
+  {
+    "Kind": "block",
+    "Code": "examplemod:plumtree-*",
+    "Name": "Ciruelo",
+    "Icon": "orchard",
+    "Color": "#BF73E5",
+    "Radius": 16,
+    "Pin": false
+  },
+  {
+    "Kind": "entity",
+    "Code": "examplemod:lynx",
+    "Name": "Lince",
+    "Icon": "cat",
+    "Color": "#F2AD52",
+    "Radius": 32,
+    "Pin": true
+  }
+]

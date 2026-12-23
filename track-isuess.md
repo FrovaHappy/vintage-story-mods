@@ -17,6 +17,12 @@ Registrar aquí las anomalías ajenas a la tarea en curso. Incluir sesión, evid
 - **Revisión:** comprobar `SeraphQoLModSystem.OnClientPolicyChanged` y `PolicyApplyPipeline`. Omitir la aplicación de apilado si su política efectiva coincide con la última aplicada correctamente. Conservar la aplicación inicial, la reconexión, los reintentos tras fallo y el retorno a vanilla.
 - **Validación:** repetir la secuencia con apilado activo. Confirmar cero recorridos de apilado al cambiar solo mochilas o fauna y una aplicación por cada cambio real de apilado.
 
+### BR-004 · Mostrar la versión de Setting y el mod que aporta el menú
+
+- **Mejora · 22/12/2026.** Al abrir el menú con `Ctrl+Alt+O`, mostrar una nota con la versión de la implementación activa de Setting y el nombre del mod desde el que se cargó. Ejemplo: «Setting 1.2.2 · Cargado desde Seraph Atlas».
+- **Impacto:** cuando varios mods incluyen Setting, la nota permite identificar qué copia gestiona el diálogo.
+- **Validación:** abrir el menú con uno y con varios mods. Comprobar que los datos coinciden con el anfitrión elegido por `SettingModuleHub` en el cliente y se mantienen al cambiar de mod dentro del menú.
+
 ## Resueltas
 
 ### BR-002 · Acceso al cadáver después de AutoLoot
