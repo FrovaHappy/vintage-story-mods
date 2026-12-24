@@ -145,13 +145,19 @@ public class AutoMarkerTests
     }
 
     [Fact]
-    public void DarkBackingHasSoftEdgesAndRespectsOpacity()
+    public void BorderWidthExpandsOnlyAroundTheGlyph()
     {
-        var pixels = MarkerShade.Pixels(80);
-        int side = MarkerShade.Side;
-        Assert.Equal(0, pixels[0]);
-        Assert.Equal(204u, (uint)pixels[(side / 2) * side + side / 2] >> 24);
-        Assert.All(MarkerShade.Pixels(0), x => Assert.Equal(0, x));
+        int side = 32;
+        var alpha = new byte[side * side];
+        int center = side * 16 + 16;
+        alpha[center] = 255;
+        var pixels = MarkerShade.Outline(alpha, side, 4);
+        Assert.Equal(255, pixels[center + 4]);
+        Assert.Equal(0, pixels[center + 5]);
+        Assert.Equal(0, pixels[center + 4 * side + 4]);
+        Assert.Equal(0, pixels[center]);
+        Assert.Equal(0, MarkerShade.Outline(alpha, side, 1)[center + 2]);
+        Assert.All(MarkerShade.Outline(alpha, side, 0), x => Assert.Equal(0, x));
     }
 
     [Fact]

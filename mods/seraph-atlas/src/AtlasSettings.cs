@@ -6,9 +6,17 @@ namespace SeraphAtlas;
 internal sealed class AtlasClientConfig
 {
     public bool EnableDebugLogging { get; set; }
+    public bool ShowSurveyChunks { get; set; }
+    public int SurveyChunkOpacity { get; set; } = 30;
+    public bool PlayerArrow { get; set; }
+    public int PlayerSize { get; set; } = 100;
+    public string PlayerColor { get; set; } = "*";
+    public int PlayerBorderWidth { get; set; } = 2;
+    public bool PinPlayer { get; set; }
     public bool MoveMarkerDialog { get; set; } = true;
     public int WaypointSize { get; set; } = 100;
-    public int MarkerShadeOpacity { get; set; } = 65;
+    public int MarkerShadeOpacity { get; set; } = 100;
+    public int MarkerBorderWidth { get; set; } = 2;
     public bool MarkBoats { get; set; } = true;
     public bool MarkOnDismount { get; set; }
     public Dictionary<string, MarkerProfile> Profiles { get; } =
@@ -72,6 +80,7 @@ internal sealed class AtlasSettingsProvider(Func<string[]>? icons = null) : ISet
                     "name" => MarkerProfile.NameHint(section),
                     "color" => MarkerProfile.DefaultColor(section),
                     "group-color" => "config-individual",
+                    "player-color" => "#FFFFFF",
                     _ => ""
                 },
                 OverrideId = label == "color" ? tab + "StyleColor" : "",
@@ -85,6 +94,8 @@ internal sealed class AtlasSettingsProvider(Func<string[]>? icons = null) : ISet
         Toggle(nameof(defaults.MoveMarkerDialog), "move", c => c.MoveMarkerDialog, (c,v) => c.MoveMarkerDialog = v, "style");
         Add(nameof(defaults.WaypointSize), "size", new IntSettingPrimitive(), c => c.WaypointSize,
             (c,v) => c.WaypointSize = v, SettingConstraints.Range(50, 200, 5), "style");
+        Add(nameof(defaults.MarkerBorderWidth), "border-width", new IntSettingPrimitive(), c => c.MarkerBorderWidth,
+            (c,v) => c.MarkerBorderWidth = v, SettingConstraints.Range(0, 4, 1), "style");
         Add(nameof(defaults.MarkerShadeOpacity), "shade", new IntSettingPrimitive(), c => c.MarkerShadeOpacity,
             (c,v) => c.MarkerShadeOpacity = v, SettingConstraints.Range(0, 100, 5), "style");
         Toggle(nameof(defaults.AutoMarkers), "auto", c => c.AutoMarkers, (c,v) => c.AutoMarkers = v);
@@ -102,7 +113,18 @@ internal sealed class AtlasSettingsProvider(Func<string[]>? icons = null) : ISet
         Toggle(nameof(defaults.LabelCoordinates), "coords", c => c.LabelCoordinates, (c,v) => c.LabelCoordinates = v);
         Add(nameof(defaults.MarkerRadius), "radius", new IntSettingPrimitive(), c => c.MarkerRadius,
             (c,v) => c.MarkerRadius = v, SettingConstraints.Range(1, 128, 1));
-        int index = 1;
+        tab = "player";
+        registry.AddSubTab("client", tab, "config-player", 1);
+        registry.AddSection("client", tab, "player", "config-style", 0);
+        Toggle(nameof(defaults.PlayerArrow), "player-arrow", c => c.PlayerArrow, (c,v) => c.PlayerArrow = v, tab);
+        Add(nameof(defaults.PlayerSize), "player-size", new IntSettingPrimitive(), c => c.PlayerSize,
+            (c,v) => c.PlayerSize = v, SettingConstraints.Range(50, 250, 5), tab);
+        Add(nameof(defaults.PlayerColor), "player-color", new StringSettingPrimitive(), c => c.PlayerColor,
+            (c,v) => c.PlayerColor = v, SettingConstraints.None, tab);
+        Add(nameof(defaults.PlayerBorderWidth), "player-border", new IntSettingPrimitive(), c => c.PlayerBorderWidth,
+            (c,v) => c.PlayerBorderWidth = v, SettingConstraints.Range(0, 4, 1), tab);
+        Toggle(nameof(defaults.PinPlayer), "player-pin", c => c.PinPlayer, (c,v) => c.PinPlayer = v, tab);
+        int index = 2;
         foreach (var (group, keys) in MarkerProfile.Groups)
         {
             tab = group;
@@ -128,6 +150,13 @@ internal sealed class AtlasSettingsProvider(Func<string[]>? icons = null) : ISet
                     (c,v) => c.Profiles[key].Radius = v, SettingConstraints.Range(0, 128, 1), key, 3);
             }
         }
+        tab = "survey";
+        registry.AddSubTab("client", tab, "config-survey", index++);
+        registry.AddSection("client", tab, "survey", "config-style", 0);
+        Toggle(nameof(defaults.ShowSurveyChunks), "survey-chunks", c => c.ShowSurveyChunks,
+            (c,v) => c.ShowSurveyChunks = v, "survey");
+        Add(nameof(defaults.SurveyChunkOpacity), "survey-opacity", new IntSettingPrimitive(), c => c.SurveyChunkOpacity,
+            (c,v) => c.SurveyChunkOpacity = v, SettingConstraints.Range(0, 100, 5), "survey");
         registry.AddSubTab("client", "debug", "config-section-debug", index);
         registry.AddSection("client", "debug", "debug", "config-section-debug", 0);
         registry.AddDescriptor(new SettingDescriptor<AtlasClientConfig, bool>

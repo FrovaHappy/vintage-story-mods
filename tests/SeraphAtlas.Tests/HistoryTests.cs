@@ -11,6 +11,52 @@ public sealed class HistoryTests : IDisposable
     private readonly string root = Directory.CreateTempSubdirectory("atlas-history-").FullName;
     private readonly AtlasIdentity owner = new("local", "a", "one");
 
+    [Fact]
+    public void TranslocatorDiscoveryDoesNotStoreUnvisitedDestinations()
+    {
+        var path = Path.Combine(root, owner.Key + ".translocators");
+        var map = TranslocatorNetwork.Load(path);
+        Gate a = new(1, 20, 3), b = new(401, 40, 503);
+        Assert.True(map.Observe(a, b));
+        Assert.False(map.Observe(a, b));
+        map.Save(path);
+        Assert.Equal(21, new FileInfo(path).Length);
+        map = TranslocatorNetwork.Load(path);
+        Assert.Equal(a, Assert.Single(map.Sites));
+        Assert.Null(map.Destination(a));
+        Assert.True(map.Observe(b, a));
+        map.Save(path);
+        map = TranslocatorNetwork.Load(path);
+        Assert.Equal(b, map.Destination(a));
+        Assert.Equal(a, map.Destination(b));
+        Assert.False(map.Observe(a, b));
+        Assert.Empty(TranslocatorNetwork.Load(Path.Combine(root, "other.translocators")).Sites);
+    }
+
+    [Fact]
+    public void TranslocatorCorrectionsRemoveStaleLinksInBothDirections()
+    {
+        var map = new TranslocatorNetwork();
+        Gate a = new(1, 20, 3), b = new(1, 40, 3), c = new(-500, 15, -600);
+        map.Observe(a, null);
+        map.Observe(b, a);
+        Assert.Equal(b, map.Destination(a));
+        map.Observe(c, b);
+        Assert.Null(map.Destination(a));
+        Assert.Equal(c, map.Destination(b));
+        map.Observe(b, b);
+        Assert.Null(map.Destination(b));
+        Assert.Null(map.Destination(c));
+    }
+
+    [Fact]
+    public void TruncatedTranslocatorRecordsCannotCreatePhantomLinks()
+    {
+        var path = Path.Combine(root, "broken.translocators");
+        File.WriteAllBytes(path, [.. "STL1"u8, 1, 0, 0, 0, 2]);
+        Assert.Throws<EndOfStreamException>(() => TranslocatorNetwork.Load(path));
+    }
+
     private string Fixture(int length)
     {
         string path = Path.Combine(root, "copy.db");

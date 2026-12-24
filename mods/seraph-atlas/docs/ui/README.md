@@ -8,6 +8,8 @@ Estas seis maquetas estáticas de 1440 × 900 ilustran la interfaz propuesta. El
 
 El buscador admite lugares y coordenadas. El botón de ubicación, encima de «+» y «−», vuelve a centrar el mapa en el jugador. La escala y las coordenadas se leen sobre el terreno y la barra de acceso rápido del juego queda visible bajo la ventana.
 
+En **Ctrl+Alt+O → Seraph Atlas → Cliente → Jugador**, elige el símbolo clásico o una flecha, ajusta el tamaño (50–250 %), escribe un color como `#FFCC00` y elige un borde de 0 a 4 px. El borde se adapta al contraste. «Fijar al borde del mapa» mantiene el indicador en la dirección de tu posición cuando desplazas la vista. La flecha sigue mostrando hacia dónde miras. Los demás jugadores conservan sus símbolos. Con los valores originales se usa el dibujo del juego. Atlas cede el dibujo a Alternative Map Icon Renderer, su variante Continued y Waypoints NextGen.
+
 **En Debug:** el buscador centrado admite `X, Z` o `X, Y, Z` relativos al origen del juego; se ignora la altura. Con la capa de marcadores visible, busca por nombre entre los recibidos del servidor. Una coincidencia exacta tiene prioridad. Pulsa Intro o «Buscar» varias veces para recorrer coincidencias.
 
 **Prueba pendiente:** abrir el mapa con M, buscar `0, 0`, volver con el pin y comprobar que + y − conservan el centro. Buscar un nombre parcial repetido, arrastrar fuera del buscador y volver al minimapa. Verificar que los controles desaparecen y que al reabrir el mapa no hay paneles laterales. Repetir con otra escala de interfaz.
@@ -24,14 +26,20 @@ En Debug, «Depósitos» está desplegado y el control de opacidad se aplica al 
 
 ## Atlas 3 · Filtrar minerales y consultar muestras
 
-En Debug se oculta la ventana lateral de prospección. «Capas» permite alternar las muestras del juego. El filtro de minerales de esta maqueta sigue pendiente.
+La casilla del juego identifica el mineral activo. Pulsa la misma fila para desmarcarlo y volver a «Todo». Los marcadores del mapa y del minimapa conservan la sombra original. Un borde fino sigue la silueta del icono y se aclara en símbolos oscuros.
+
+En Debug, abre **M → Capas → Prospección → …**. El interruptor de la fila controla los puntos nativos. En el panel, activa «Chunks analizados», ajusta la opacidad, busca por nombre o código y usa la rueda o las flechas. Pulsa un mineral para filtrar ambas vistas. «Todo» elimina el filtro. Vuelve con ‹ y cierra Capas para consultar las lecturas.
+
+Si tienes **ProspectTogether 2.2.1**, activa su interruptor dentro del panel para añadir los chunks visibles de su memoria local. Al hacerlo se apaga su capa independiente para evitar el dibujo doble. Reactivar esa capa devuelve el control al mod. Reabre el panel para recoger nuevas lecturas compartidas. Atlas mantiene la última muestra propia por chunk con prioridad, conserva todos los puntos propios y nunca asigna una posición exacta a datos compartidos. El envío, los grupos y los permisos se gestionan en ProspectTogether.
+
+La imagen es una maqueta anterior. El panel tiene fondo opaco. El relleno y el borde de cada chunk usan el color del punto de su última muestra. Las lecturas de ProspectTogether solo indican la banda de densidad, por lo que su tono es aproximado. Los marcadores personales llevan un contorno del mismo tono, aclarado u oscurecido para contrastar.
 
 ![Prospección con Todo activo, el cursor sobre Cobre nativo y puntos de colores sobre chunks neutros](atlas-3-vanilla.png)
 
 El selector de mineral incluye búsqueda y una lista desplazable. En la imagen sigue seleccionado «Todo». Para consultar cobre, elegir «Cobre nativo».
 
-- **Puntos de prospección:** cada punto marca la posición exacta de una muestra. En «Todo», el color representa la concentración media de ese punto. Al filtrar, indica la concentración del mineral elegido.
-- **Chunks analizados:** se pueden mostrar u ocultar independientemente de los puntos. En «Todo» tienen un tono neutro, con la opacidad ajustada al **30 %** en la maqueta. Las zonas sin medir quedan transparentes.
+- **Puntos de prospección:** cada punto marca la posición exacta de una muestra. En «Todo», el juego usa la concentración máxima de ese punto. Al filtrar, indica la concentración del mineral elegido.
+- **Chunks analizados:** se pueden mostrar u ocultar independientemente de los puntos. La opacidad inicial es del **30 %**. Atlas recuerda la visibilidad y la opacidad al volver a la partida, incluso si ocultas los chunks. También puedes cambiarlas en **Ctrl+Alt+O → Seraph Atlas → Cliente → Prospección**. Las zonas sin medir quedan transparentes.
 - **Escala:** rojo oscuro → naranja → amarillo → verde, de menor a mayor concentración. El rojo oscuro indica una lectura positiva baja. Los umbrales se mantienen al mover el mapa o cambiar el zoom y quedan pendientes de validación en el juego.
 
 Al pasar el cursor por un chunk, un tooltip muestra las lecturas en ‰, primero el mineral filtrado y después los demás minerales y las trazas. La celda conserva su aspecto. Al salir de ella o abrir un menú, el tooltip desaparece.

@@ -102,6 +102,7 @@ Avance en Debug SP: diálogo para mapas existentes y conversión al volver a ent
   - [x] Apertura confirmada por el usuario tras corregir el dibujo de la barra.
   - [x] 23/12/2026: distribución de Atlas 1, sustitución de pestañas y ventana de prospección por «Capas», depósitos desplegados con opacidad compartida. Restauración de píxeles probada a las tres escalas. 111 pruebas Atlas, 1.169 de solución, 18 de scripts y Release sin avisos ni errores.
   - [x] La captura del usuario confirma que se ocultaron los laterales y que «Capas» se abre sobre el mapa. Ajustados el fondo de la cabecera y el buscador, las muestras de color, el contraste y el margen para la barra rápida. 112 pruebas Atlas, 1.170 de solución, 18 de scripts y Release sin avisos ni errores.
+  - [x] SA-038: recordar visibilidad y opacidad de los chunks analizados entre partidas con los ajustes de cliente. Pruebas de reapertura SP y MP con los chunks visibles y ocultos. Pendiente comprobar la interacción en partida.
   - [ ] [Validar distribución y controles](../mods/seraph-atlas/docs/ui/README.md#atlas-1--explorar-el-mapa) en SP y MP tras los ajustes, incluidos foco, arrastre, escala, capas y minimapa. Primera copia SP: dos aperturas y cierres, prospección lateral desactivada. Segunda copia bloqueada por sesión rechazada antes de entrar. Pendiente selector de minerales de Atlas 3.
   - [x] 23/12/2026: el usuario confirmó en SP la distribución anterior. Implementada la grilla de sepia, temperatura, viento, nieve visible, roca expuesta y altitud sobre terreno conocido. Ajustados follaje, terra preta y turba. 121 pruebas Atlas, 1.179 de solución, 18 de scripts y Release sin avisos ni errores.
   - [x] 23/12/2026: retirados nieve, roca y altitud a petición del usuario. Una fila con sepia, temperatura y viento. Reutilización de 16 secciones y textura de clima de 16 × 16. [Comparación de repintado y sesión SP con Diagnostics](../mods/seraph-atlas/docs/performance.md). 1.179 pruebas de solución, incluidas 121 de Atlas, 18 de scripts y Release sin avisos ni errores.
@@ -134,7 +135,12 @@ Avance en Debug SP: diálogo para mapas existentes y conversión al volver a ent
 ### 8 · Ampliaciones posteriores
 
 - [ ] Prospección (Atlas 3): muestras exactas, selector desplazable, escala fija validada, chunks independientes y lecturas en ‰ al pasar el cursor.
-- [ ] Evaluar nieve estacional, roca subyacente y conexiones entre translocadores descubiertos.
+  - [x] SA-033: conservar puntos y operaciones de OreMapLayer, filtrar por mineral y pintar chunks con leyenda fija. Lectura opcional de ClientStorage.Data de ProspectTogether 2.2.1, sin ocultos y con prioridad local. Red, grupos y consentimiento siguen en ProspectTogether. 1.272 pruebas de solución, 214 de Atlas, 17 de scripts y Release limpio.
+  - [x] SA-034: panel opaco por encima de los puntos, relleno y borde del color de la última muestra, contornos de marcadores del mismo tono que el icono. 1.274 pruebas de solución, 216 de Atlas, 17 de scripts y Release limpio.
+  - [x] SA-035: restaurar la sombra nativa y el fondo oscuro bajo el contorno de color. Casilla nativa por mineral visible; desmarcar restaura «Todo». 1.275 pruebas de solución, 217 de Atlas, 17 de scripts y Release limpio. Pendiente confirmar contraste y selección en partida.
+  - [x] SA-036: retirar el disco oscuro tras revisar la captura del pico. Mantener sombra nativa y contorno fino con más luz en símbolos oscuros. 1.275 pruebas de solución, 217 de Atlas, 17 de scripts y Release limpio. Pendiente revisión visual en partida.
+  - [ ] Validar en SP y MP la rueda, el filtro, los colores y la alternancia con la capa de ProspectTogether. Confirmar lectura compartida al reabrir el panel. Los puntos en «Todo» conservan el máximo vanilla en lugar de la media de la maqueta.
+- [ ] Evaluar nieve estacional y roca subyacente.
 - [x] Añadir ajustes de cliente para posición del diálogo, tamaño de marcadores y marcado opcional por acción, categoría, radio, coordenadas y fijación. Usar los iconos registrados y ceder cada función coincidente a More Waypoint Icons, Auto Map Markers o AltMap.
 - [ ] Validar en SP y MP la creación, los duplicados, la selección y la edición con los tres mods, por separado y juntos.
 - [x] SA-020: 36 perfiles con nombre, icono, color, fijación y radio. Ocho iconos propios y fondo oscuro graduable. Atajos para marcar el objetivo, colocar tres marcas y abrir el editor vanilla más cercano. Ajustes locales por mundo SP con herencia global. 1.224 pruebas de solución, incluidas 166 de Atlas, 17 de scripts y Release sin avisos ni errores.
@@ -151,7 +157,12 @@ Avance en Debug SP: diálogo para mapas existentes y conversión al volver a ent
 - [x] SA-031: nombres de familia estables, valores automáticos visibles en Ajustes, catálogo JSON de bloques y entidades y alta manual en la posición del jugador al pulsar B sin coincidencia. 1.263 pruebas de solución, 205 de Atlas, 17 de scripts y Release limpio. Pendiente comprobar en partida los colores, las reglas con mods externos y la creación con B en SP y MP.
 - [ ] Verificar en SP y MP creación, edición, cancelación, color personalizado tras reabrir, botones visibles con escala de interfaz alta y contornos en ambas vistas. Repetir con Waypoints NextGen activo para comprobar la cesión del selector.
 - [ ] Validar en SP y MP la legibilidad del fondo, el filtro de cultivos, el desembarco, la edición y los atajos con Atlas solo. Verificar la herencia de ajustes en dos mundos SP.
-- [ ] Ampliar estilos, contornos, tamaño, color y fijación del jugador.
+- [x] SA-037: rasterizar los iconos a 80 px, sustituir la sombra desplazada por un borde de 0 a 4 px y compartir escala al pasar el cursor. 1.277 pruebas de solución, 219 de Atlas y Release limpio. Pendiente comparar visualmente el cofre y la mochila en ambas vistas.
+- [x] SA-039: personalizar el indicador local con símbolo clásico o flecha, tamaño, color, borde y fijación al borde del mapa. Pruebas de persistencia, proyección e instalación del parche. Pendiente verificar orientación, escala, bordes y otros jugadores en partida SP/MP.
+- [x] SA-040: corregir la inversión de 180° de la flecha sin cambiar el símbolo clásico. Cuatro pruebas de rotación; pendiente confirmar los rumbos en partida.
+- [x] SA-041: registrar translocadores estáticos descubiertos y unir extremos conocidos. Persistencia por identidad, interruptor y detalle al pasar el cursor. Pruebas de privacidad, corrección y lectura incompleta.
+- [ ] SA-041: verificar un viaje real, reconexión, recorte en minimapa y visibilidad de la capa en SP y MP.
+- [x] SA-042: reutilizar el marcador vanilla `spiral` en ambos extremos con tamaño y contorno de los marcadores. Pendiente verificar visualmente.
 - [ ] Evaluar por separado las [capas ambientales](../mods/seraph-atlas/docs/layers.md#capas-ambientales-futuras).
 
 ## Verificación por etapa

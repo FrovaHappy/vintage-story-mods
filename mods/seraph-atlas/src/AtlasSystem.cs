@@ -14,6 +14,7 @@ public sealed class AtlasSystem : ModSystem
     private ICoreClientAPI? client;
     private WorldMapManager? manager;
     private AtlasStore? staged;
+    internal string TranslocatorPath { get; private set; } = null!;
     private GuiDialogConfirm? prompt;
     private long? callback;
     private readonly SettingModuleRuntime settings = new();
@@ -36,6 +37,18 @@ public sealed class AtlasSystem : ModSystem
     {
         if (args.ModId == AtlasSettingsProvider.Id && args.Authority == SettingAuthority.Client)
             ApplyConfig(args.EffectiveJson);
+    }
+
+    internal void SaveSurvey(bool chunks, int opacity)
+    {
+        if (config.ShowSurveyChunks == chunks && config.SurveyChunkOpacity == opacity) return;
+        var changes = new List<(string, SettingRawValue)>(2);
+        if (config.ShowSurveyChunks != chunks)
+            changes.Add((nameof(config.ShowSurveyChunks), SettingRawValue.From(chunks)));
+        if (config.SurveyChunkOpacity != opacity)
+            changes.Add((nameof(config.SurveyChunkOpacity), SettingRawValue.From(opacity)));
+        var result = settings.SetValuesAndSave(AtlasSettingsProvider.Id, changes.ToArray());
+        if (!result.Success) client?.Logger.Warning("[SeraphAtlas] Could not save survey preferences: {0}", result.Error);
     }
 
     private void LoadConfig()
@@ -160,6 +173,7 @@ public sealed class AtlasSystem : ModSystem
             }
             else staged = new AtlasStore(root, id);
             Diagnostics.Log("Storage", "Opened {0} terrain.", staged.Format);
+            TranslocatorPath = Path.Combine(root, id.Key + ".translocators");
             if ((gate with { Consented = true, StorageVerified = staged != null }).CanReplace)
             {
                 if (sandbox != null && migration.HasState)

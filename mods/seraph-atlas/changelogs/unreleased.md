@@ -2,6 +2,27 @@
 
 ## Changed
 
+<!-- change: SA-042; action: change; summary: Use the game's spiral waypoint icon for translocators. -->
+- **Translocators** now use the spiral waypoint icon with your marker size, outline width and opacity.
+
+<!-- change: SA-038; action: add; summary: Remember surveyed chunk visibility and opacity across sessions. -->
+- **Surveyed chunks (`Prospecting`)**: Atlas remembers whether to show chunk borders and fills and restores the selected opacity when you return.
+
+<!-- change: SA-037; action: fix; summary: Render sharper waypoints with adjustable outlines. -->
+- **Waypoints**: Atlas draws higher-resolution icons and replaces the offset shadow with a black or white outline that scales with the icon on hover. Adjust its width (0–4 px) and opacity in Waypoints.
+
+<!-- change: SA-036; action: fix; summary: Trace waypoint silhouettes without a dark disc. -->
+- **Waypoint contrast**: The outline follows the icon shape, leaving the surrounding terrain visible.
+
+<!-- change: SA-035; action: fix; summary: Show native switches for ore selection. -->
+- **Map readability**: Click a mineral row to check its switch, or click it again to show all ores.
+
+<!-- change: SA-034; action: fix; summary: Match surveyed chunk fills and borders to marker colors. -->
+- **Map contrast**: Surveyed chunks now use the reading’s color for both fill and border. Map controls draw above markers, with an opaque prospecting panel and a visible opacity percentage.
+
+<!-- change: SA-033; action: add; summary: Filter prospecting readings and display surveyed chunks with optional ProspectTogether data. -->
+- **Prospecting**: Open the dots beside Prospecting in Layers to search ores, adjust chunk opacity and read densities in ‰. Optionally include visible ProspectTogether chunks without changing sharing preferences.
+
 <!-- change: SA-032; action: remove; summary: Remove the three numbered waypoint profiles and hotkeys. -->
 - **Travel settings**: Only raft and sailboat profiles remain. Use B and the game's saved suggestions for custom places. Existing waypoints are unchanged.
 
@@ -31,6 +52,9 @@
 - Allow the shared debug client profile for singleplayer Atlas sessions.
 
 ## Fixed
+
+<!-- change: SA-040; action: fix; summary: Correct the reversed player arrow. -->
+- **Direction (`Player`)**: Fixed the arrow pointing 180° away from the player's heading on both maps.
 
 <!-- change: SA-027; action: add; summary: Keep white waypoint outlines clear. -->
 - **Waypoint contrast**: Hide the game's offset black shadow when Atlas draws a white background behind a dark icon.
@@ -69,6 +93,12 @@
 - **Map migration (`Storage`)**: New imports use a shorter database name to avoid Windows path limits in benchmark folders. Existing imports retain their original filenames.
 
 ## Added
+
+<!-- change: SA-041; action: add; summary: Map discovered static translocators and their connections. -->
+- **Translocators**: Look at a static translocator or stand on it to mark it in amber. Once you discover both ends of a confirmed route, Atlas connects them in turquoise. Hover over an endpoint for its height and destination coordinates.
+
+<!-- change: SA-039; action: add; summary: Customize the local player indicator on both maps. -->
+- **Player indicator (`Player`)**: Choose the classic shape or a directional arrow, adjust size, color and outline width, and optionally keep your indicator visible at the map edge.
 
 <!-- change: SA-024; action: add; summary: Include the waypoint SVG collection in both builds. -->
 - **Waypoint library**: Added 204 SVGs from Waypoints NextGen 2.1.2 by iSanax alongside the eight Atlas icons. Existing waypoint IDs are preserved.

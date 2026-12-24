@@ -13,6 +13,7 @@ public sealed class AtlasTerrainLayer : MapLayer
     private readonly ClientSurface sampler;
     private readonly AtlasStore store;
     private readonly TerrainTextures textures;
+    private readonly TranslocatorMap translocators;
     private TerrainView? view;
     private readonly ChunkQueue dirty = new(4096);
     private readonly Queue<(int X, int Z, ulong Missing)> reads = new();
@@ -126,7 +127,13 @@ public sealed class AtlasTerrainLayer : MapLayer
 
     public override void OnMouseMoveClient(MouseEvent args, GuiElementMap mapElem, System.Text.StringBuilder hoverText)
     {
-        if (navigation?.IsCurrent(mapElem) == true) AtlasLayout.RemoveCoordinates(hoverText);
+        if (navigation?.IsCurrent(mapElem) == true)
+        {
+            AtlasLayout.RemoveCoordinates(hoverText);
+            navigation.SurveyHover(args, hoverText);
+            if (enabled && Active && deposits.Translocators && navigation.BrowsingMap)
+                translocators.Hover(mapElem, args, hoverText);
+        }
     }
 
     public AtlasTerrainLayer(ICoreAPI api, IWorldMapManager manager) : base(api, manager)
@@ -136,6 +143,7 @@ public sealed class AtlasTerrainLayer : MapLayer
         diagnostics = atlas.Diagnostics;
         markers = new(client, (WorldMapManager)manager, atlas.Config);
         store = atlas.Claim();
+        translocators = new(client, atlas.TranslocatorPath, atlas.Config);
         writes = new(store);
         commit = Commit;
         sampler = new(client);
@@ -227,6 +235,7 @@ public sealed class AtlasTerrainLayer : MapLayer
         enabled = !closed && AtlasSystem.Allowed(client, (WorldMapManager)mapSink);
         markers.UpdateScale(enabled);
         if (!enabled) return;
+        translocators.Observe();
 #if SERAPH_INSTRUMENTATION
         if (Environment.TickCount64 >= nextSample)
         {
@@ -482,7 +491,8 @@ public sealed class AtlasTerrainLayer : MapLayer
         DrainReady();
         bool drawn = textures.Draw(mapElem);
         navigation?.DrawOverlay(mapElem, textures);
-        markers.Draw(mapElem);
+        if (navigation?.IsCurrent(mapElem) == true) navigation.DrawSurvey();
+        if (deposits.Translocators) translocators.Draw(mapElem);
         if (drawn && viewStarted != 0 && !reading && ready.IsEmpty && hits.Count == 0)
         {
             lock (reads)
@@ -526,6 +536,7 @@ public sealed class AtlasTerrainLayer : MapLayer
             client.Event.ChunkDirty -= Changed;
             client.Event.ChatMessage -= OnChat;
             markers.Dispose();
+            translocators.Dispose();
             try
             {
                 writes.Finish(commit);

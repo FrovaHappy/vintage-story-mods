@@ -10,9 +10,9 @@ internal sealed class AtlasMarkers(ICoreClientAPI client, WorldMapManager maps, 
 {
     private readonly MarkerPolicy policy = MarkerPolicy.Detect(id => client.ModLoader.IsModEnabled(id));
     private readonly MarkerCooldown cooldown = new();
-    private readonly MarkerShade shade = new(client);
+    private MarkerShade? shade;
+    private PlayerIndicator? player;
     private WaypointPickerPatch? picker;
-    private MarkerShadowPatch? shadow;
     private readonly List<string> hotkeys = [];
     private (MarkerRule Rule, string Name, BlockPos Position)? mounted;
     private GuiDialog? editor;
@@ -26,9 +26,12 @@ internal sealed class AtlasMarkers(ICoreClientAPI client, WorldMapManager maps, 
     public void Start()
     {
         layer = maps.MapLayers.OfType<WaypointMapLayer>().FirstOrDefault();
+        if (policy.Style && maps.MapLayers.OfType<PlayerMapLayer>().FirstOrDefault() is { } players)
+            player = PlayerIndicator.Install(client, players, config, message =>
+                client.Logger.Warning("[SeraphAtlas] Keeping native player indicator: {0}", message));
         if (policy.Style && layer != null)
-            shadow = MarkerShadowPatch.Install(message =>
-                client.Logger.Warning("[SeraphAtlas] Keeping native waypoint shadows: {0}", message));
+            shade = MarkerShade.Install(client, layer, config, message =>
+                client.Logger.Warning("[SeraphAtlas] Keeping native waypoint rendering: {0}", message));
         if (policy.MoveDialog && layer != null)
             picker = WaypointPickerPatch.Install(message =>
                 client.Logger.Warning("[SeraphAtlas] Keeping native icon list: {0}", message));
@@ -66,12 +69,6 @@ internal sealed class AtlasMarkers(ICoreClientAPI client, WorldMapManager maps, 
         });
     }
 
-    public void Draw(GuiElementMap map)
-    {
-        shadow?.White.Clear();
-        if (policy.Style && layer != null) shade.Draw(map, layer, config.MarkerShadeOpacity, shadow);
-    }
-
     public void UpdateScale(bool enabled)
     {
         if (pendingEdit is { } request)
@@ -84,8 +81,8 @@ internal sealed class AtlasMarkers(ICoreClientAPI client, WorldMapManager maps, 
             TrackBoat();
         else mounted = null;
         if (!policy.Style) return;
-        if (!enabled || config.MarkerShadeOpacity <= 0) shadow?.White.Clear();
-        if (enabled && config.MarkerShadeOpacity > 0) shade.Prepare();
+        shade?.Prepare(enabled);
+        player?.Prepare(enabled);
         int requested = enabled ? config.WaypointSize : 100;
         if (size == requested) return;
         if (size == 100) originalScale = WaypointMapComponent.IconScale;
@@ -236,8 +233,8 @@ internal sealed class AtlasMarkers(ICoreClientAPI client, WorldMapManager maps, 
         UpdateScale(false);
         editor?.Dispose();
         picker?.Dispose();
-        shadow?.Dispose();
-        shade.Dispose();
+        shade?.Dispose();
+        player?.Dispose();
         layer = null;
     }
 }

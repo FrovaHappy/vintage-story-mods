@@ -43,6 +43,10 @@ internal static class AtlasLayout
 
 internal sealed class DepositFilters
 {
+    public bool Chunks, Together;
+    public bool Translocators = true;
+    public int ChunkOpacity = 30;
+    public string? Ore;
     public bool Visible = true;
     public bool Clay = true;
     public bool Peat = true;

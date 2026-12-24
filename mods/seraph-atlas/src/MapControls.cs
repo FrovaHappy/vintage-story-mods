@@ -13,6 +13,11 @@ internal sealed partial class MapNavigation
 
     private bool TogglePanel()
     {
+        if (showSurvey)
+        {
+            showSurvey = false;
+            surveyPanel.UnfocusOwnElements();
+        }
         showPanel = !showPanel;
         return true;
     }
@@ -22,7 +27,7 @@ internal sealed partial class MapNavigation
         // Match WorldMapManager.getTabsOrdered, including groups registered by other mods.
         var groups = map.mapLayers.GroupBy(layer => layer.LayerGroupCode)
             .OrderBy(group => positions.GetValueOrDefault(group.Key, 1)).ToArray();
-        int rows = 207 + 33 * groups.Length;
+        int rows = 240 + 33 * groups.Length;
         bool compact = AtlasLayout.Size(api.Render.FrameWidth / scaled(1), api.Render.FrameHeight / scaled(1)).Height < rows + 139;
         int height = rows + (compact ? 0 : 76);
         var box = Part("panel", EnumDialogArea.LeftBottom, 14, -57, 287, height)
@@ -61,6 +66,9 @@ internal sealed partial class MapNavigation
                     }, Box(53, y + 130, 207, 18), "opacity");
                 box.GetSlider("opacity").SetValues(filters.Opacity, 0, 100, 5, "%");
                 y += 162;
+                Row("translocators", Text("translocators"), 20, y, filters.Translocators,
+                    on => filters.Translocators = on);
+                y += 33;
             }
             if (i == groups.Length) break;
             int index = i;
@@ -70,7 +78,19 @@ internal sealed partial class MapNavigation
                 tabs.SetValue(index);
                 ClearOverlay();
                 HideProspecting();
+                if (group.Key == "prospect-together")
+                {
+                    if (group.First().Active)
+                    {
+                        filters.Together = false;
+                        surveyPanel.GetSwitch("pt").On = false;
+                    }
+                    LoadSurvey();
+                }
             });
+            if (group.Key == "prospect-together") togetherIndex = index;
+            if (group.Key == "prospecting")
+                box.AddSmallButton("…", ToggleSurvey, Box(235, y - 2, 39, 27));
             y += 33;
         }
         return box;
@@ -125,7 +145,7 @@ internal sealed partial class MapNavigation
     private sealed class Symbol(ICoreClientAPI client, ElementBounds bounds, Symbol.Kind kind, MapNavigation? owner = null, int row = 0)
         : GuiElement(client, bounds)
     {
-        internal enum Kind { North, Pin, Scale, Search, Header, Deposits }
+        internal enum Kind { North, Pin, Scale, Search, Header, Survey, Deposits }
         public override void ComposeElements(Context ctx, ImageSurface surface)
         {
             ctx.Save();
@@ -140,8 +160,21 @@ internal sealed partial class MapNavigation
                 ctx.Rectangle(403, 1, 82, 32);
                 ctx.Fill();
             }
-            else if (kind == Kind.Header)
+            else if (kind is Kind.Header or Kind.Survey)
             {
+                if (kind == Kind.Survey)
+                {
+                    ctx.SetSourceRGBA(.235, .19, .15, 1);
+                    ctx.Rectangle(2, 2, 283, row - 4);
+                    ctx.Fill();
+                    ctx.SetSourceRGBA(.15, .115, .09, 1);
+                    ctx.Rectangle(12, 132, 261, 34);
+                    ctx.Rectangle(12, 204, 261, 174);
+                    ctx.Fill();
+                    ctx.SetSourceRGBA(.33, .26, .19, .45);
+                    for (int i = 0; i < Rows; i += 2) ctx.Rectangle(12, 204 + 29 * i, 261, 29);
+                    ctx.Fill();
+                }
                 ctx.SetSourceRGBA(.35, .29, .22, 1);
                 ctx.Rectangle(2, 2, 283, 28);
                 ctx.Fill();

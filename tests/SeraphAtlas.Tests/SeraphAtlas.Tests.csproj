@@ -19,6 +19,7 @@
     <Reference Include="0Harmony" HintPath="$(VintageStoryDir)\Lib\0Harmony.dll" />
     <Reference Include="cairo-sharp" HintPath="$(VintageStoryDir)\Lib\cairo-sharp.dll" />
     <Reference Include="VSEssentials" HintPath="$(VintageStoryDir)\Mods\VSEssentials.dll" />
+    <Reference Include="VSSurvivalMod" HintPath="$(VintageStoryDir)\Mods\VSSurvivalMod.dll" />
     <Reference Include="protobuf-net" HintPath="$(VintageStoryDir)\Lib\protobuf-net.dll" />
     <Reference Include="Newtonsoft.Json" HintPath="$(VintageStoryDir)\Lib\Newtonsoft.Json.dll" />
     <None Include="$(VintageStoryDir)\Lib\e_sqlite3.dll" Link="e_sqlite3.dll" CopyToOutputDirectory="PreserveNewest" />

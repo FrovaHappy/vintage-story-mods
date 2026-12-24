@@ -12,7 +12,7 @@ Ambas vistas parten de las mismas coordenadas del mundo. Cada una aplica su posi
 | Translocadores | Líneas entre extremos conocidos, por debajo de los iconos de entrada y salida. | Descubrimiento o corrección de una conexión. |
 | Marcadores | Iconos pintados sobre una superficie transparente, incluidos los extremos de los translocadores cuando se incorpore esa integración. | Alta, edición, movimiento, eliminación o cambio de escala visible. |
 
-El primer alcance incluye **mundo, depósitos y marcadores**. Geología y translocadores quedan para etapas posteriores. La prospección tendrá su propia capa para distinguir estimaciones de depósitos observados. Los datos ausentes se muestran como desconocidos. Ninguna capa solicita generar chunks para completar huecos.
+**Capas → Translocadores** muestra los translocadores estáticos de la dimensión principal que miras o pisas. Ámbar indica destino sin confirmar. Una línea turquesa une dos extremos descubiertos cuando el juego comunica un destino absoluto conocido. Pasa el cursor por encima para ver altura y destino. El interruptor solo controla el dibujo durante la sesión. Los descubrimientos se guardan en `<identidad>.translocators`, fuera del respaldo de terreno vanilla. No se importan viajes anteriores ni se generan chunks para completar huecos.
 
 Las capas son separaciones de contenido. No hace falta guardar una imagen completa de cada capa ni de cada combinación de filtros. Guardar las posiciones y propiedades editables de los marcadores permite reconstruir su dibujo sin modificar los píxeles del mundo.
 

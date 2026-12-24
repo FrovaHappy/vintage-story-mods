@@ -24,6 +24,7 @@ internal sealed partial class MapNavigation : GuiElement
 
     internal static bool CanCompose(bool open, bool full) => open && full;
     internal bool IsCurrent(GuiElementMap current) => !disposed && current == map && host?.Enabled == true;
+    internal bool BrowsingMap => !showPanel && !showSurvey;
 
     public MapNavigation(ICoreClientAPI client, GuiElementMap map, GuiDialogWorldMap dialog,
         GuiComposer composer, Dictionary<string, double> positions, DepositFilters filters, Action refresh, AtlasMarkers markers)
@@ -52,7 +53,8 @@ internal sealed partial class MapNavigation : GuiElement
             var layers = Part("layers", EnumDialogArea.LeftBottom, 14, -15, 80, 32)
                 .AddSmallButton(Text("layers"), TogglePanel, Box(1, 1, 78, 30));
             panel = Layers(positions);
-            interactive = [grid, panel, layers, controls, bar];
+            MakeSurvey();
+            interactive = [surveyPanel, grid, panel, layers, controls, bar];
             Readouts();
         }
         catch
@@ -105,7 +107,12 @@ internal sealed partial class MapNavigation : GuiElement
     private void Open()
     {
         host!.Enabled = dialog.DialogType == EnumDialogType.Dialog;
-        if (host.Enabled) HideProspecting();
+        if (host.Enabled)
+        {
+            RestoreSurvey();
+            HideProspecting();
+            if (filters.Chunks || filters.Ore != null) LoadSurvey();
+        }
     }
 
     private void HideProspecting()
@@ -115,10 +122,12 @@ internal sealed partial class MapNavigation : GuiElement
 
     private void Close()
     {
+        if (pressed == surveyPanel) SaveSurvey();
         positionedDialog = null;
         ClearOverlay();
         host!.Enabled = false;
         bar.UnfocusOwnElements();
+        surveyPanel.UnfocusOwnElements();
         pressed = null;
     }
 
@@ -198,8 +207,15 @@ internal sealed partial class MapNavigation : GuiElement
             if (!host.Enabled || controls.disposed) return;
             controls.PositionWaypointDialog();
             controls.UpdateReadouts();
-            foreach (var part in controls.parts)
-                if (controls.Visible(part)) part.Render(deltaTime);
+            // Native ore and waypoint glyphs sit at z=60; composers start at 50.
+            api.Render.GlPushMatrix();
+            try
+            {
+                api.Render.GlTranslate(0f, 0f, 20f);
+                foreach (var part in controls.parts)
+                    if (controls.Visible(part)) part.Render(deltaTime);
+            }
+            finally { api.Render.GlPopMatrix(); }
         }
     }
 
@@ -209,16 +225,25 @@ internal sealed partial class MapNavigation : GuiElement
             if (Visible(part)) part.PostRender(deltaTime);
     }
 
-    private bool Visible(GuiComposer part) => (part != panel && part != grid || showPanel) &&
+    private bool Visible(GuiComposer part)
+    {
+        int row = Array.IndexOf(oreRows, part);
+        if (row >= 0) return showSurvey && firstOre + row < choices.Length &&
+            surveyPanel.Bounds.OuterWidth <= map.Bounds.InnerWidth;
+        return (part != panel && part != grid || showPanel) &&
+        (part != surveyPanel || showSurvey) &&
         (part != reading || filters.Mode != MapMode.None) &&
         part.Bounds.OuterWidth <= map.Bounds.InnerWidth;
+    }
 
     public override void OnMouseDown(ICoreClientAPI client, MouseEvent args)
     {
         pressed = interactive.FirstOrDefault(p => Visible(p) && p.Bounds.PointInside(args.X, args.Y));
         if (pressed != bar) bar.UnfocusOwnElements();
+        if (pressed != surveyPanel) surveyPanel.UnfocusOwnElements();
         if (pressed == null) return;
         if (pressed == grid) downMode = GridHit(args);
+        if (pressed == surveyPanel) pressedOre = OreHit(args);
         if (args.Button == EnumMouseButton.Left) pressed.OnMouseDown(args);
         args.Handled = true;
     }
@@ -228,6 +253,9 @@ internal sealed partial class MapNavigation : GuiElement
         if (current != map || pressed is not { } target) return;
         pressed = null;
         if (args.Button == EnumMouseButton.Left) target.OnMouseUp(args);
+        if (target == surveyPanel) SaveSurvey();
+        if (target == surveyPanel && args.Button == EnumMouseButton.Left && pressedOre >= 0 && pressedOre == OreHit(args))
+            SelectOre(Survey.Toggle(filters.Ore, choices[pressedOre]));
         if (target == grid && args.Button == EnumMouseButton.Left && downMode != MapMode.None && downMode == GridHit(args))
         {
             filters.Toggle(downMode);
@@ -249,6 +277,13 @@ internal sealed partial class MapNavigation : GuiElement
 
     public override void OnKeyDown(ICoreClientAPI client, KeyEvent args)
     {
+        if (showSurvey && surveyPanel.GetTextInput("ore").HasFocus)
+        {
+            if (args.KeyCode == (int)GlKeys.Escape) surveyPanel.UnfocusOwnElements();
+            else surveyPanel.OnKeyDown(args, true);
+            args.Handled = true;
+            return;
+        }
         if (!input.HasFocus) return;
         if (args.KeyCode == (int)GlKeys.Enter) Find();
         else if (args.KeyCode == (int)GlKeys.Escape) bar.UnfocusOwnElements();
@@ -259,12 +294,14 @@ internal sealed partial class MapNavigation : GuiElement
     public override void OnKeyPress(ICoreClientAPI client, KeyEvent args)
     {
         if (input.HasFocus) bar.OnKeyPress(args);
+        else if (showSurvey && surveyPanel.GetTextInput("ore").HasFocus) surveyPanel.OnKeyPress(args);
     }
 
     public override void Dispose()
     {
         if (disposed) return;
         disposed = true;
+        chunkFill?.Dispose();
         positionedDialog = null;
         ClearOverlay();
         dialog.OnOpened -= Open;

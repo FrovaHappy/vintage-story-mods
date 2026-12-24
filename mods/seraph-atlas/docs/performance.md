@@ -1,5 +1,45 @@
 # Seraph Atlas · Rendimiento y almacenamiento
 
+## 2026-12-24 · Espiral de translocadores (SA-042)
+
+Atlas `0.1.0-dev.0` Debug, Vintage Story 1.22.7. `OptionalLocalSnapshotRoundTrip` verificó 5.273 chunks SP en copias compactadas a 4 KiB: vanilla 12.304,31 B/chunk y Atlas LZ4 4.611,01 B/chunk. Los extremos comparten una máscara de espiral y su contorno. Pendiente medir el coste gráfico en ambas vistas en SP y MP.
+
+## 2026-12-24 · Translocadores (SA-041)
+
+Atlas `0.1.0-dev.0` Debug, Vintage Story 1.22.7. `OptionalLocalSnapshotRoundTrip` verificó 5.273 chunks SP en copias compactadas a 4 KiB: vanilla 12.304,31 B/chunk y Atlas LZ4 4.611,01 B/chunk. El archivo independiente ocupa 8 B de cabecera y 13 B por extremo sin confirmar o 25 B por extremo enlazado. Se inspeccionan hasta cuatro posiciones locales cada 250 ms. Pendiente medir en SP y MP el coste de dibujo con muchos enlaces y las pausas al guardar descubrimientos.
+
+## 2026-12-24 · Orientación de la flecha (SA-040)
+
+Atlas `0.1.0-dev.0` Debug, Vintage Story 1.22.7. `OptionalLocalSnapshotRoundTrip` verificó los mismos 5.273 chunks SP píxel a píxel en copias compactadas a 4 KiB. Vanilla: 12.304,31 B/chunk; Atlas LZ4: 4.611,01 B/chunk. Solo cambia el ángulo de dibujo. Pendiente comprobar la orientación y medir el tiempo por fotograma en ambas vistas.
+
+## 2026-12-24 · Indicador del jugador (SA-039)
+
+Atlas `0.1.0-dev.0` Debug, Vintage Story 1.22.7. `OptionalLocalSnapshotRoundTrip` verificó los mismos 5.273 chunks SP píxel a píxel en copias compactadas a 4 KiB. Vanilla: 12.304,31 B/chunk; Atlas LZ4: 4.611,01 B/chunk. Las máscaras del jugador se reutilizan al girar y cambiar de color. Pendiente medir el coste por fotograma en ambas vistas y la memoria gráfica a distintas escalas en SP y MP.
+
+## 2026-12-24 · Preferencias de prospección (SA-038)
+
+Atlas `0.1.0-dev.0` Debug, Vintage Story 1.22.7. `OptionalLocalSnapshotRoundTrip` verificó los mismos 5.273 chunks SP píxel a píxel en copias compactadas a 4 KiB. Vanilla: 12.304,31 B/chunk; Atlas LZ4: 4.611,01 B/chunk. Las preferencias se guardan fuera de la base de datos del mapa al soltar el control. Pendiente medir la latencia de guardado y comprobar la restauración visual en SP y MP.
+
+## 2026-12-24 · Resolución y borde de marcadores (SA-037)
+
+Atlas `0.1.0-dev.0` Debug, Vintage Story 1.22.7. `OptionalLocalSnapshotRoundTrip` comparó los mismos 5.273 chunks SP píxel a píxel en copias compactadas a 4 KiB. Vanilla: 12.304,31 B/chunk (BLOB 11.264,00); Atlas LZ4: 4.611,01 B/chunk (BLOB 3.673,15). El cambio afecta al dibujo, sin modificar el almacenamiento. Pendiente medir la preparación inicial de máscaras, memoria de vídeo y tiempo por fotograma con muchos iconos en SP y MP.
+
+## 2026-12-23 · Contorno sin disco oscuro (SA-036)
+
+Atlas `0.1.0-dev.0` Debug, Vintage Story 1.22.7. `OptionalLocalSnapshotRoundTrip` verificó los píxeles de los mismos 201 chunks SP en copias compactadas a 4 KiB: Vanilla 12.349,13 B/chunk y Atlas LZ4 4.686,97 B/chunk (−62,05 %). Se elimina el dibujo del disco por marcador. Pendiente comprobar el contraste del pico en partida y medir el coste con muchos marcadores.
+
+## 2026-12-23 · Sombra de marcadores y casillas de minerales (SA-035)
+
+Atlas `0.1.0-dev.0` Debug, Vintage Story 1.22.7. `OptionalLocalSnapshotRoundTrip` verificó los píxeles de los mismos 201 chunks SP en copias compactadas a 4 KiB: Vanilla 12.349,13 B/chunk y Atlas LZ4 4.686,97 B/chunk (−62,05 %). Se reutiliza la textura circular para la sombra de todos los iconos. Pendiente medir el dibujo adicional con muchos marcadores y la apertura del panel de seis filas.
+
+## 2026-12-23 · Relleno y contornos de color (SA-034)
+
+Atlas `0.1.0-dev.0` Debug, Vintage Story 1.22.7. `OptionalLocalSnapshotRoundTrip` verificó píxeles de los mismos 201 chunks SP en copias compactadas a 4 KiB: Vanilla 12.349,13 B/chunk y Atlas LZ4 4.686,97 B/chunk (−62,05 %). Se reutiliza una textura blanca para teñir las celdas. Pendiente medir los cuatro segmentos adicionales de borde en celdas visibles de al menos 12 px con opacidad parcial y comprobar el orden visual en partida.
+
+## 2026-12-23 · Prospección y ProspectTogether (SA-033)
+
+Atlas `0.1.0-dev.0` Debug, Vintage Story 1.22.7. `OptionalLocalSnapshotRoundTrip` verificó los píxeles de los mismos 201 chunks SP en copias compactadas a 4 KiB: Vanilla 12.349,13 B/chunk y Atlas LZ4 4.686,97 B/chunk (−62,05 %). El índice de prospección reside en memoria. Queda medir en partida la apertura del selector y el coste de dibujar muchos chunks, con y sin ProspectTogether.
+
 ## 2026-12-23 · Retirada de los tres perfiles numerados (SA-032)
 
 Atlas `0.1.0-dev.0` Debug, Vintage Story 1.22.7. `OptionalLocalSnapshotRoundTrip` verificó los píxeles de los mismos 201 chunks SP en copias compactadas a 4 KiB: Vanilla 12.349,13 B/chunk y Atlas LZ4 4.686,97 B/chunk (−62,05 %). Queda comprobar en partida la apertura de Viajes con los dos perfiles de embarcaciones.

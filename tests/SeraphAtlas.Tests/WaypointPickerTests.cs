@@ -5,21 +5,26 @@ namespace SeraphAtlas.Tests;
 public class WaypointPickerTests
 {
     [Fact]
-    public void NativeShadowOnlyDisappearsBehindWhiteBackingsForThisDraw()
+    public void BlackPickGetsLightEdgeWithoutFillingEmptySpace()
     {
-        var dark = new Vintagestory.GameContent.Waypoint { Color = -16777216 };
-        var light = new Vintagestory.GameContent.Waypoint { Color = -1 };
-        for (int i = 0; i < 2; i++)
-        {
-            using var patch = MarkerShadowPatch.Install(Assert.Fail);
-            Assert.NotNull(patch);
-            patch.White.Add(dark);
-            Assert.Equal(0f, MarkerShadowPatch.Alpha(dark));
-            Assert.Equal(.6f, MarkerShadowPatch.Alpha(light));
-            Assert.Equal(.6f, MarkerShadowPatch.Alpha(dark));
-            patch.White.Add(dark);
-        }
-        Assert.Equal(.6f, MarkerShadowPatch.Alpha(dark));
+        var tint = new Vintagestory.API.MathTools.Vec4f();
+        MarkerShade.SetTint(tint, 0);
+        Assert.True(tint.X >= .8f && tint.Y >= .8f && tint.Z >= .8f);
+        var alpha = new byte[32 * 32];
+        alpha[16 * 32 + 16] = 255;
+        var pixels = MarkerShade.Outline(alpha, 32, 2);
+        Assert.Equal(0, pixels[16 * 32 + 19]);
+        Assert.Equal(0, pixels[16 * 32 + 16]);
+    }
+
+    [Fact]
+    public void BrightIconsGetBlackAndDarkIconsGetWhite()
+    {
+        var tint = new Vintagestory.API.MathTools.Vec4f();
+        MarkerShade.SetTint(tint, 0x00ff00);
+        Assert.Equal(0, tint.X + tint.Y + tint.Z);
+        MarkerShade.SetTint(tint, 0x003300);
+        Assert.Equal(3, tint.X + tint.Y + tint.Z);
     }
 
     [Fact]
@@ -36,10 +41,12 @@ public class WaypointPickerTests
     }
 
     [Fact]
-    public void ShadeScalesItsInnerTwentyPixelsLikeTheNativeIcon()
+    public void BorderAndGlyphShareTheNativeZoomAndHoverScale()
     {
-        Assert.Equal(18.5f * .85f, MarkerShade.Radius(20, 1, .85f) * 20 / 16, 4);
-        Assert.Equal(27f * .85f, MarkerShade.Radius(30, .5f, .85f) * 20 / 16, 4);
+        Assert.Equal(18.5f * .85f, MarkerShade.Diameter(20, 1, .85f, false), 4);
+        Assert.Equal(33f * .85f, MarkerShade.Diameter(30, .5f, .85f, true), 4);
+        Assert.Equal(30f, MarkerShade.PaddedSize(20f));
+        Assert.Equal(60f, MarkerShade.PaddedSize(40f));
     }
 
     [Fact]
@@ -118,6 +125,24 @@ public class WaypointPickerTests
     }
 
     [Fact]
+    public void SubpixelStrokesRetainCoverageWithoutDarkeningTransparentPixels()
+    {
+        byte[] alpha = [255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0, 255, 255];
+        var pixels = MarkerShade.Reduce(alpha, 4, 2);
+        Assert.Equal(new[] { 0x40ffffff, 0xffffff, 0xffffff, -1 }, pixels);
+    }
+
+    [Fact]
+    public void MarkerRenderPatchCanBeReinstalledAfterLeavingWorld()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            using var patch = MarkerShade.Install(null!, null!, new(), Assert.Fail);
+            Assert.NotNull(patch);
+        }
+    }
+
+    [Fact]
     public void PickerCanAttachAndDetachAcrossWorlds()
     {
         for (int i = 0; i < 2; i++)
@@ -156,8 +181,8 @@ public class WaypointPickerTests
     {
         var alpha = new byte[32 * 32];
         alpha[16 * 32 + 31] = 255;
-        var mask = MarkerShade.Outline(alpha, 60);
-        Assert.Equal(153u, (uint)mask[16 * 32 + 30] >> 24);
+        var mask = MarkerShade.Outline(alpha, 32, 2);
+        Assert.Equal(255, mask[16 * 32 + 30]);
         Assert.Equal(0, mask[17 * 32]);
         Assert.Equal(0, mask[0]);
     }

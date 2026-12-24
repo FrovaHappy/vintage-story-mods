@@ -8,6 +8,66 @@ namespace SeraphAtlas.Tests;
 public sealed class SettingsTests
 {
     [Fact]
+    public void PlayerStyleSurvivesReopeningWithoutChangingWaypoints()
+    {
+        var manager = new SettingManager(new InMemorySettingsStorage());
+        var provider = new AtlasSettingsProvider();
+        Assert.True(manager.RegisterProvider(provider, out _));
+        var draft = manager.OpenClient(provider.ModId, "world", true).CreateDraft();
+        Assert.True(draft.SetValue("PlayerArrow", SettingRawValue.From(true)));
+        Assert.True(draft.SetValue("PlayerSize", SettingRawValue.From(175)));
+        Assert.True(draft.SetValue("PlayerColor", SettingRawValue.From("#12Ab34")));
+        Assert.True(draft.SetValue("PlayerBorderWidth", SettingRawValue.From(4)));
+        Assert.True(draft.SetValue("PinPlayer", SettingRawValue.From(true)));
+        Assert.True(draft.Save().Success);
+        var config = new AtlasClientConfig();
+        var reopened = manager.OpenClient(provider.ModId, "world", true);
+        SettingConfigMapper.Apply(reopened.ExportEffectiveJson(), manager.GetSchema(provider.ModId)!, config,
+            SettingAuthority.Client);
+        Assert.Equal(new PlayerStyle(true, 175, 0x12ab34, 4, true), PlayerStyle.From(config));
+        Assert.Equal(100, config.WaypointSize);
+        Assert.Equal(2, config.MarkerBorderWidth);
+        config.PlayerColor = "bad";
+        Assert.Equal(0xffffff, PlayerStyle.From(config).Color);
+    }
+
+    [Theory]
+    [InlineData(0, 0, 1)]
+    [InlineData(90, 1, 0)]
+    [InlineData(180, 0, -1)]
+    [InlineData(270, -1, 0)]
+    public void ArrowTipTracksCardinalTurnsWithoutReversingClassicIcon(int degrees, int x, int y)
+    {
+        var classic = PlayerStyle.From(new());
+        var arrow = classic with { Arrow = true };
+        float yaw = degrees * MathF.PI / 180;
+        float rotation = arrow.Rotation(yaw);
+        // The arrow tip starts below the center at (52, 84) in the 104 px texture.
+        Assert.Equal((float)x, -MathF.Sin(rotation), 5);
+        Assert.Equal((float)y, MathF.Cos(rotation), 5);
+        Assert.Equal(MathF.PI - yaw, classic.Rotation(yaw));
+    }
+
+    [Fact]
+    public void PlayerPinPreservesBearingAndLeavesVisiblePositionsAlone()
+    {
+        Assert.Equal((70f, 35f), PlayerStyle.PinToEdge(70, 35, 200, 100, 10));
+        Assert.Equal((190f, 68f), PlayerStyle.PinToEdge(300, 90, 200, 100, 10));
+        Assert.Equal((80f, 10f), PlayerStyle.PinToEdge(50, -50, 200, 100, 10));
+        Assert.Equal((5f, 5f), PlayerStyle.PinToEdge(80, 90, 10, 10, 10));
+    }
+
+    [Fact]
+    public void PlayerLayerPatchCanBeReinstalled()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            using var patch = PlayerIndicator.Install(null!, null!, new(), Assert.Fail);
+            Assert.NotNull(patch);
+        }
+    }
+
+    [Fact]
     public void TravelSettingsOnlyOfferBoatProfiles()
     {
         Assert.Equal(new[] { "Raft", "Sailboat" }, MarkerProfile.Groups["travel"]);
@@ -121,6 +181,41 @@ public sealed class SettingsTests
         Assert.Empty(new SettingGrid([], "*").Visible);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SurveyPreferencesSurviveClientRestart(bool singlePlayer)
+    {
+        var storage = new InMemorySettingsStorage();
+        SettingsWorkspace Reopen()
+        {
+            var manager = new SettingManager(storage);
+            Assert.True(manager.RegisterProvider(new AtlasSettingsProvider(), out _));
+            return manager.OpenClient(AtlasSettingsProvider.Id, "world", singlePlayer);
+        }
+        var schema = new SettingRegistry();
+        new AtlasSettingsProvider().Register(schema);
+        AtlasClientConfig Read()
+        {
+            var config = new AtlasClientConfig();
+            SettingConfigMapper.Apply(Reopen().ExportEffectiveJson(), schema, config, SettingAuthority.Client);
+            return config;
+        }
+        Assert.False(Read().ShowSurveyChunks);
+        Assert.Equal(30, Read().SurveyChunkOpacity);
+        var draft = Reopen().CreateDraft();
+        Assert.True(draft.SetValue("ShowSurveyChunks", SettingRawValue.From(true)));
+        Assert.True(draft.SetValue("SurveyChunkOpacity", SettingRawValue.From(65)));
+        Assert.True(draft.Save().Success);
+        Assert.True(Read().ShowSurveyChunks);
+        Assert.Equal(65, Read().SurveyChunkOpacity);
+        draft = Reopen().CreateDraft();
+        Assert.True(draft.SetValue("ShowSurveyChunks", SettingRawValue.From(false)));
+        Assert.True(draft.Save().Success);
+        Assert.False(Read().ShowSurveyChunks);
+        Assert.Equal(65, Read().SurveyChunkOpacity);
+    }
+
     [Fact]
     public void RemoteAtlasCanSaveWithoutServerOrWorldWrites()
     {
@@ -137,6 +232,7 @@ public sealed class SettingsTests
         Assert.True(draft.SetValue("EnableDebugLogging", SettingRawValue.From(true)));
         Assert.True(draft.SetValue("AutoMarkers", SettingRawValue.From(true)));
         Assert.True(draft.SetValue("WaypointSize", SettingRawValue.From(125)));
+        Assert.True(draft.SetValue("MarkerBorderWidth", SettingRawValue.From(4)));
         Assert.True(draft.SetValue("SurfaceCopperIcon", SettingRawValue.From("atlasvein")));
         Assert.True(draft.SetValue("mineralsStyleColor", SettingRawValue.From("#118833")));
         Assert.True(draft.SetValue("BerriesRadius", SettingRawValue.From(48)));
@@ -149,6 +245,7 @@ public sealed class SettingsTests
         var saved = manager.OpenSingleplayer(remote.ModId, "world")!;
         Assert.True(saved.GetValue("AutoMarkers").Token!.Value<bool>());
         Assert.Equal(125, saved.GetValue("WaypointSize").Token!.Value<int>());
+        Assert.Equal(4, saved.GetValue("MarkerBorderWidth").Token!.Value<int>());
         var schema = new SettingRegistry();
         new AtlasSettingsProvider().Register(schema);
         var config = new AtlasClientConfig();
