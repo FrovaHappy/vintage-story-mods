@@ -1,5 +1,10 @@
 # Unreleased
 
+- Show the active Settings version and host mod in the selector. Render search results above icons and scrollbars.
+
+- Settings 1.8.0: add local favorites, basic and advanced views and clipboard JSON import/export by mod and authority. Review imports before applying them as one undoable draft edit.
+- Add an opt-in item and block picker to JSON maps and grouped lists, with held items and local prefix previews.
+
 - Review changes now groups pending settings in a collapsible tree with configured and pending values side by side. JSON paths appear under their setting.
 
 - Fixed a crash when moving the pointer over Review changes. Row tooltips now use the bounds of the rendered text.

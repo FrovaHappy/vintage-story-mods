@@ -14,6 +14,9 @@ public sealed class SettingsTests
         var provider = new AtlasSettingsProvider();
         Assert.True(manager.RegisterProvider(provider, out _));
         var draft = manager.OpenClient(provider.ModId, "world", true).CreateDraft();
+        string profile = draft.ExportSettings(SettingAuthority.Client);
+        Assert.Null(draft.Profile(profile, SettingAuthority.Client).Error);
+        Assert.Empty(draft.Profile(profile, SettingAuthority.Client).Changes);
         Assert.True(draft.SetValue("PlayerArrow", SettingRawValue.From(true)));
         Assert.True(draft.SetValue("PlayerSize", SettingRawValue.From(175)));
         Assert.True(draft.SetValue("PlayerColor", SettingRawValue.From("#12Ab34")));

@@ -87,6 +87,7 @@ public sealed class RemoteProviderAdapter : ISettingsProvider, ISettingHook
             AutomaticText = json.Value<string>("automaticText") ?? "",
             Editor = JsonField.Read(json["editor"]),
             Requires = json.Value<string>("requires"),
+            Advanced = json.Value<bool>("advanced"),
             Applies = Enum.TryParse<SettingApplication>(json.Value<string>("applies"), out var mode) ? mode : null,
             Unit = json.Value<string>("unit"),
             Example = json.Value<bool?>("example") == true ? value =>

@@ -46,8 +46,14 @@ public sealed class ProviderRoundtripTests
         foreach (var d in ws.VisibleDescriptors.Where(d => d.Editor != null))
             Assert.True(new JsonEditSession(d.Editor!, draft.GetValue(d.Id).Token!).Validate(), d.Id);
         Assert.Equal(5, ws.VisibleDescriptors.Count(d => d.Editor != null));
+        Assert.All(ws.VisibleDescriptors.Where(d => d.Editor != null), d => Assert.True(d.Advanced));
+        Assert.True(ws.VisibleDescriptors.Single(d => d.Id == "SaturationGroups").Editor!.Item!.Item!.AllowPrefix);
+        string profile = draft.ExportSettings(SettingAuthority.Server);
+        Assert.DoesNotContain("SaturationS50", profile);
+        Assert.Null(draft.Profile(profile, SettingAuthority.Server).Error);
         const string id = "ItemValueOverrides";
         var field = ws.VisibleDescriptors.Single(d => d.Id == id).Editor!;
+        Assert.True(field.PickCode);
         var edit = new JsonEditSession(field, draft.GetValue(id).Token!);
         var contract = new JsonContract(field, k => k, "integer");
         Assert.Contains("Record<string, number>", contract.Rows[0].Text);
@@ -77,6 +83,9 @@ public sealed class ProviderRoundtripTests
         Assert.False(ws.CommitServerSettings(JObject.Parse("{Requests:{EventDays:2,Extra:1}}"), true).Success);
         var client = manager.OpenMultiplayerClient("tradersoverhaul", "world", false)!;
         Assert.True(client.CreateDraft().IsReadOnly("Requests"));
+        var guest = client.CreateDraft();
+        Assert.DoesNotContain("Requests", guest.ExportSettings(SettingAuthority.Server));
+        Assert.NotNull(guest.Profile(ws.CreateDraft().ExportSettings(SettingAuthority.Server), SettingAuthority.Server).Error);
     }
 
     [Theory]

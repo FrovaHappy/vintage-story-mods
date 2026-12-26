@@ -12,9 +12,9 @@ public enum SettingsEnvironment
 public static class SettingsVersion
 {
     public static readonly Version ApiVersion = new(1, 0, 0);
-    public static readonly Version ImplementationVersion = new(1, 7, 0);
+    public static readonly Version ImplementationVersion = new(1, 8, 0);
     public const string ApiVersionString = "1.0.0";
-    public const string ImplementationVersionString = "1.7.0";
+    public const string ImplementationVersionString = "1.8.0";
 
     public static bool IsCompatible(string requiredApiRange, Version? apiVersion = null)
     {
@@ -223,6 +223,7 @@ public sealed partial class SettingsWorkspace
     public bool IsMultiplayer => Environment != SettingsEnvironment.Singleplayer;
     public long ServerVersion => _serverVersion;
     public SettingRegistry Schema => _runtime.Registry;
+    internal int ProfileSchema => _runtime.Provider.SchemaVersion;
     internal SettingDescriptor? Field(string id) => _runtime.Descriptors.GetValueOrDefault(id);
     public IReadOnlyList<SettingDescriptor> VisibleDescriptors =>
         _runtime.VisibleDescriptors.Values.OrderBy(d => d.Order).ToList();

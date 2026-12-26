@@ -10,8 +10,7 @@ public sealed record ProductDefinition(string Pattern, double BaseValue, string?
     internal static bool Key(string? key) => key is { Length: > 0 and <= 256 }
         && !key.Any(char.IsWhiteSpace) && !key[..^1].Contains('*');
 
-    internal static bool Code(string? key) => Key(key) && key!.IndexOf(':') > 0
-        && key.IndexOf(':') == key.LastIndexOf(':') && key[^1] != ':';
+    internal static bool Code(string? key) => Modules.Setting.CodeCatalog.Valid(key, patterns: true);
 
     private static bool Id(string? id) => Key(id) && id!.Length <= 128 && !id.Contains('*');
     internal bool Valid => Code(Pattern) && (!Tradeable || BaseValue is > 0 and <= 1e6)

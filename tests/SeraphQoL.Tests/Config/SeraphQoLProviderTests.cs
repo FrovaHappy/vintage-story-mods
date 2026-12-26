@@ -10,6 +10,21 @@ namespace SeraphQoL.Tests;
 public sealed class SeraphQoLProviderTests
 {
     [Fact]
+    public void ExportsOnlyIncludeVisibleFieldsOfOneAuthority()
+    {
+        var manager = new SettingManager(new InMemorySettingsStorage());
+        Assert.True(manager.RegisterProvider(new SeraphQoLSettingsProvider(), out _));
+        var draft = manager.OpenSingleplayer("seraphqol", "w")!.CreateDraft();
+        foreach (var authority in Enum.GetValues<SettingAuthority>())
+        {
+            string json = draft.ExportSettings(authority);
+            Assert.Null(JObject.Parse(json)["values"]!["LockedSlots"]);
+            Assert.Null(draft.Profile(json, authority).Error);
+            Assert.Empty(draft.Profile(json, authority).Changes);
+        }
+    }
+
+    [Fact]
     public void AlloyHelpUsesDraftAndKeepsDisabledValues()
     {
         var manager = new SettingManager(new InMemorySettingsStorage());

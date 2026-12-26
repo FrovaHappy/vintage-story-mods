@@ -1,5 +1,11 @@
 # Seraph Atlas · Rendimiento y almacenamiento
 
+## 2026-12-26 · Preferencias e intercambio de ajustes
+
+El selector consulta el anfitrión del cliente al componer el menú. La importación y exportación usan el portapapeles bajo demanda. Se validan los ajustes al revisar y confirmar la importación. El buscador dibuja la textura existente por encima de los iconos y las barras de desplazamiento.
+
+La vista básica filtra los descriptores antes de medir y componer las filas. La vista completa añade un botón de estrella por fila. El catálogo de objetos se construye solo al abrir un selector compatible y compone hasta 15 miniaturas por página. Atlas no declara campos de ese tipo. Falta medir con el juego abierto.
+
 ## 2026-12-26 · Historial y revisión de Settings
 
 La ayuda usa VTML en el tooltip compartido. El movimiento del puntero reutiliza el texto mientras la ayuda no cambie.

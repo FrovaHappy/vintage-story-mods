@@ -44,7 +44,7 @@ internal static class TraderEditors
         "SaturationGroups" => new("map")
         {
             Help = "config-saturation-groups-comment",
-            Item = new("list") { Template = new JArray(""), Item = new("text") { Template = "" } }
+            Item = new("list") { Template = new JArray(""), Item = new("text") { Template = "", PickCode = true, AllowPrefix = true } }
         },
         "SaturationCaps" => new("map")
         {
@@ -60,7 +60,7 @@ internal static class TraderEditors
                 }
             }
         },
-        "ItemValueOverrides" => new("map") { Help = "config-item-value-overrides-comment",
+        "ItemValueOverrides" => new("map") { Help = "config-item-value-overrides-comment", PickCode = true, AllowPrefix = true,
             Item = new("number") { Template = 0, Min = 0, Max = 1e6 } },
         _ => throw new ArgumentOutOfRangeException(nameof(id))
     };

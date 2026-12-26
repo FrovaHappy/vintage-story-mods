@@ -1,5 +1,7 @@
 # Seraph Atlas · Development preview
 
+The selector shows the Settings version and host mod. Star favorites, switch to basic view and export client settings to the clipboard. Review imported JSON before applying it and use Undo to restore your previous draft.
+
 Settings tooltips highlight property names and distinguish active values from pending changes.
 
 Expand a section in the review tree to compare saved and proposed values, jump to a field or revert it. Undo and redo are available before saving.

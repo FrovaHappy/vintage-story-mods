@@ -85,16 +85,20 @@ public sealed partial class GuiDialogSettings
             }
         }
         _matches.Clear();
+        _hiddenResults = 0;
         foreach (var (index, draft) in _indexes)
-            foreach (var hit in index.Find(_query, _filter, draft))
+            foreach (var hit in index.Find(_query, _filter, draft, _preferences))
+            {
+                if (!Shown(hit.Field)) { _hiddenResults++; continue; }
                 _matches.Add((hit, draft.Workspace.IsSettingReadOnly(hit.Field)));
+            }
         _cursor = Math.Clamp(_cursor, 0, Math.Max(0, _matches.Count - 1));
     }
 
     private void SubmitSearch()
     {
         _cursor = 0;
-        _searching = SettingSearch.CanSearch(_query);
+        _searching = SettingSearch.CanSearch(_query) || _filter == SearchFilter.Favorites && _query.Length == 0;
         if (_searching)
         {
             SingleComposer.GetHoverText("sharedTooltip")?.SetVisible(false);
@@ -123,6 +127,7 @@ public sealed partial class GuiDialogSettings
 
     public override void OnKeyDown(KeyEvent args)
     {
+        if (_transfer != null) { base.OnKeyDown(args); return; }
         if (_review && (GlKeys)args.KeyCode is GlKeys.Left or GlKeys.Right)
         {
             args.Handled = true;
@@ -152,7 +157,7 @@ public sealed partial class GuiDialogSettings
                     return;
                 case GlKeys.Tab:
                     args.Handled = true;
-                    _filter = (SearchFilter)(((int)_filter + 1) % 4);
+                    _filter = (SearchFilter)(((int)_filter + 1) % 5);
                     SubmitSearch();
                     return;
             }

@@ -594,6 +594,7 @@ public sealed class SeraphQoLSettingsProvider : ISettingsProvider, ISettingHook
         {
             Id = id, JsonKey = id, TabId = tab, SectionId = section, Authority = authority,
             Applies = SettingApplication.Save,
+            Advanced = typeof(T) != typeof(bool) || id.Contains("Debug", StringComparison.OrdinalIgnoreCase),
             Unit = id.EndsWith("Ms", StringComparison.Ordinal) ? "ms" : null,
             Example = id == "AlloyUnitsPerNugget" ? value => Alloy.AlloyCalculatorLogic.ItemsNeeded(100, (int)value).ToString() : null,
             Requires = id switch

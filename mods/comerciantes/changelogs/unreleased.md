@@ -1,5 +1,10 @@
 # Unreleased
 
+- The mod selector identifies the Settings host and version. Search results render above icons and scrollbars.
+
+- Star favorite settings, switch to basic view and export or review shared settings JSON before saving.
+- Add items or blocks to saturation groups and item value overrides from the local catalog or your hand. Preview trailing wildcards without expanding them.
+
 - Expand a rule in Review changes to compare JSON values by path. Revert restores the entire setting.
 
 - Fixed a crash when moving the pointer in Review changes.

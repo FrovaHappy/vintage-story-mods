@@ -7,6 +7,8 @@ namespace Modules.Setting;
 
 public sealed record JsonField(string Kind)
 {
+    public bool PickCode { get; init; }
+    public bool AllowPrefix { get; init; }
     public string? Label { get; init; }
     public string? Help { get; init; }
     public Dictionary<string, JsonField>? Fields { get; init; }

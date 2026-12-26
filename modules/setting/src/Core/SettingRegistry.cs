@@ -53,6 +53,7 @@ public interface ISettingHook
     void OnCommitted(JObject fullJson, SettingAuthority authority, SettingCommitContext context);
 }
 
+
 public interface ISettingsProvider
 {
     string ModId { get; }

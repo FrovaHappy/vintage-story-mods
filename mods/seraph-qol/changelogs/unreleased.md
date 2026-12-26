@@ -1,5 +1,9 @@
 # Unreleased
 
+- The mod selector identifies the Settings host and version. Search results render above icons and scrollbars.
+
+- Star settings and switch between basic and advanced views. Import and export clipboard JSON separately for client and server.
+
 - Review changes now groups pending edits in a collapsible tree with saved and proposed values side by side.
 
 - Fixed a crash when moving the pointer in Review changes.

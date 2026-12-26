@@ -1,7 +1,7 @@
 # Task: Selector de objetos y patrones
 
 - **Origen:** Settings compartido · Comerciantes y Seraph QoL.
-- **Estado:** `in-progress` · planificación · P3.
+- **Estado:** `in-progress` · beta funcional · P3. Pendiente validación en juego.
 - **Archivos clave:** `modules/setting/src/UI/Editors/`, `modules/setting/src/Core/SettingDescriptor.cs`, `mods/comerciantes/src/Config/ComerciantesSettingsProvider.cs`, `mods/seraph-qol/src/Common/CodePatternMatcher.cs`.
 - **Depende de:** [editor en árbol](../settings-json-tree-editor.md).
 
@@ -20,7 +20,7 @@ Elegir objetos y bloques por icono, nombre traducido o código, y comprobar qué
 
 ## Checklist
 
-- [ ] Probar catálogos simulados, dominios de mods, duplicados, mano vacía, códigos desconocidos, comodines admitidos y campos de coincidencia exacta.
-- [ ] Implementar selector, adaptación del catálogo y vista previa con los validadores de cada proveedor.
+- [x] Probar catálogos simulados, dominios de mods, duplicados, mano vacía, códigos desconocidos, comodines admitidos y campos de coincidencia exacta.
+- [x] Implementar selector, adaptación del catálogo y vista previa con el validador compartido con Comerciantes. La grilla local muestra 15 elementos por página. Elegir una muestra en la vista previa conserva el patrón.
 - [ ] Verificar navegación con teclado, catálogos grandes, cancelación, solo lectura y persistencia del código elegido.
 - [ ] Completar la [verificación común](index.md#settings).

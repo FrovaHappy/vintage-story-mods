@@ -51,9 +51,11 @@ public sealed partial class GuiDialogSettings
             int row = layout.RowAt(x, y);
             if (y < SearchLayout.Header)
             {
-                owner._filter = (SearchFilter)(x * 4 / Width);
+                owner._filter = (SearchFilter)(x * 5 / Width);
                 owner.SubmitSearch();
             }
+            else if (owner._hiddenResults > 0 && (layout.Count == 0 || y >= layout.Footer && x < Width - 152))
+                owner.SwitchMode();
             else if (row >= 0) owner.SelectResult(row);
             else if (y >= layout.Footer && layout.Count > SearchLayout.PageSize)
             {
@@ -78,8 +80,10 @@ public sealed partial class GuiDialogSettings
                 generateTexture(surface, ref texture);
                 painted = owner._cursor;
             }
+            // DrawOrder schedules the draw call; depth must also clear icons, scrollbars
+            // and the expanded dropdown (316 plus its 200-unit translation).
             api.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, Bounds.renderX, Bounds.renderY,
-                texture.Width, texture.Height);
+                texture.Width, texture.Height, 550f);
         }
 
         private void Paint(Context c, SearchLayout layout)
@@ -117,19 +121,19 @@ public sealed partial class GuiDialogSettings
             Box(2, 2, Width - 4, layout.Height - 4, dark);
             foreach (var filter in Enum.GetValues<SearchFilter>())
             {
-                int x = (int)filter * Width / 4;
+                int x = (int)filter * Width / 5;
                 bool active = filter == owner._filter;
                 if (active)
                 {
-                    Box(x + 3, 3, Width / 4 - 5, 34, 0x60482f);
-                    Box(x + 3, 35, Width / 4 - 5, 2, gold);
+                    Box(x + 3, 3, Width / 5 - 5, 34, 0x60482f);
+                    Box(x + 3, 35, Width / 5 - 5, 2, gold);
                 }
-                Label(Text("search-" + filter.ToString().ToLowerInvariant()), x + 4, 25, Width / 4 - 8,
+                Label(Text("search-" + filter.ToString().ToLowerInvariant()), x + 4, 25, Width / 5 - 8,
                     active ? gold : ivory, 13, active, true);
             }
             if (layout.Count == 0)
             {
-                Label(Text("search-empty"), 14, 70, Width - 28, muted, 14);
+                Label(owner._hiddenResults > 0 ? Text("advanced-results", owner._hiddenResults) : Text("search-empty"), 14, 70, Width - 28, gold, 14);
                 return;
             }
             for (int i = 0; i < layout.Rows; i++)
@@ -149,7 +153,7 @@ public sealed partial class GuiDialogSettings
             }
             int baseline = layout.Footer + 23;
             string scope = owner._draft == null ? Text("search-global") + " · " : "";
-            Label(scope + Text("search-count", layout.Count), 16, baseline, 300, muted, 13);
+            Label(owner._hiddenResults > 0 ? Text("advanced-results", owner._hiddenResults) : scope + Text("search-count", layout.Count), 16, baseline, 330, gold, 13);
             if (layout.Count <= SearchLayout.PageSize) return;
             Label($"{layout.Start + 1}-{layout.Start + layout.Rows}", Width - 112, baseline, 72, ivory, 13, false, true);
             Color(gold);

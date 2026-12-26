@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Modules.Setting;
 
-internal enum SearchFilter { All, Modified, Customized, Server }
+internal enum SearchFilter { All, Modified, Customized, Server, Favorites }
 
 internal sealed record SearchResult(string ModId, SettingDescriptor Field, string Label, string Path, string Text, string[] Groups);
 
@@ -49,9 +49,9 @@ internal sealed class SettingSearch
         }
     }
 
-    public List<SearchResult> Find(string query, SearchFilter filter, SettingsDraft? draft = null)
+    public List<SearchResult> Find(string query, SearchFilter filter, SettingsDraft? draft = null, SettingPreferences? prefs = null)
     {
-        if (!CanSearch(query)) return [];
+        if (!CanSearch(query) && !(filter == SearchFilter.Favorites && query.Length == 0)) return [];
         var terms = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         return entries.Where(entry =>
         {
@@ -63,6 +63,7 @@ internal sealed class SettingSearch
                 SearchFilter.Modified => draft?.IsPending(field.EffectiveId) == true,
                 SearchFilter.Customized => draft?.GetState(field.EffectiveId).SavedNonDefault == true,
                 SearchFilter.Server => field.Authority == SettingAuthority.Server,
+                SearchFilter.Favorites => prefs?.Has(entry.ModId, field.EffectiveId) == true,
                 _ => true
             };
         }).ToList();

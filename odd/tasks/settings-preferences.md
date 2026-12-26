@@ -1,7 +1,7 @@
 # Task: Favoritos y modos básico y avanzado
 
 - **Origen:** Settings compartido · Comerciantes y Seraph QoL.
-- **Estado:** `in-progress` · planificación · P3.
+- **Estado:** `in-progress` · beta funcional · P3. Pendiente validación en juego.
 - **Archivos clave:** `modules/setting/src/Core/{SettingDescriptor,SettingsStorage}.cs`, `modules/setting/src/Runtime/{SettingProviderBridge,RemoteProviderAdapter}.cs`, `modules/setting/src/UI/GuiDialogSettings.cs`.
 - **Depende de:** [búsqueda y filtros](settings-search.md).
 
@@ -18,7 +18,8 @@ Reducir la cantidad de opciones visibles para quien empieza y facilitar el acces
 
 ## Checklist
 
-- [ ] Probar identificadores repetidos entre mods, cambio de idioma, proveedor ausente, favoritos avanzados y persistencia local.
-- [ ] Incorporar metadatos de nivel, selector de modo, favoritos y acceso desde los resultados de búsqueda.
-- [ ] Verificar que marcar una estrella no ensucia el borrador y que cambiar de modo conserva los valores editados.
+- [x] Probar identificadores repetidos entre mods, etiquetas traducidas, proveedor ausente y serialización de preferencias.
+- [x] Incorporar metadatos de nivel, selector de modo, favoritos y acceso desde los resultados de búsqueda.
+- [x] Separar las estrellas y el modo del borrador. Persistir en `seraph-settings-ui.json`.
+- [ ] Probar favoritos avanzados, cambio de idioma y conservación del borrador al cambiar de vista y reiniciar el juego.
 - [ ] Completar la [verificación común](index.md#settings).

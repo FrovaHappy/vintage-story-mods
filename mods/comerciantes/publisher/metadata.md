@@ -1,5 +1,7 @@
 # Traders Overhaul (`tradersoverhaul`)
 
+The selector shows the Settings version and host mod. Star favorites, switch to basic view and export settings to the clipboard. Review imported JSON before applying changes. In advanced settings, pick items and blocks for saturation groups and price overrides, or preview codes ending in `*` against your local catalog.
+
 Hover over a blocked label to see its highlighted prerequisite. Click the label to reach that setting.
 
 Preview a base price, check prosperity requirements and expand rules in the review tree to compare JSON changes by path. Undo and redo work separately inside the JSON editor.

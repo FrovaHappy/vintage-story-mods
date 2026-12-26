@@ -91,6 +91,7 @@ public sealed class SettingProviderBridge
                 ["helpKey"] = descriptor.HelpKey,
                 ["sectionActivator"] = descriptor.SectionActivator,
                 ["requires"] = descriptor.Requires,
+                ["advanced"] = descriptor.Advanced,
                 ["applies"] = descriptor.Applies?.ToString(),
                 ["unit"] = descriptor.Unit,
                 ["example"] = descriptor.Example != null,

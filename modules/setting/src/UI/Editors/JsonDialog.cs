@@ -5,7 +5,7 @@ using Vintagestory.API.Common;
 
 namespace Modules.Setting;
 
-internal sealed class JsonDialog : UiDialogBase
+internal sealed partial class JsonDialog : UiDialogBase
 {
     private readonly SettingDescriptor descriptor;
     private readonly JsonEditSession edit;
@@ -56,6 +56,12 @@ internal sealed class JsonDialog : UiDialogBase
 
     public override void OnKeyDown(KeyEvent args)
     {
+        if (picker != null)
+        {
+            if (PickerKey((GlKeys)args.KeyCode)) args.Handled = true;
+            else base.OnKeyDown(args);
+            return;
+        }
         if (args.CtrlPressed && (GlKeys)args.KeyCode is GlKeys.Z or GlKeys.Y)
         {
             args.Handled = true;
@@ -86,6 +92,7 @@ internal sealed class JsonDialog : UiDialogBase
         args.SetHandled(true);
         if (discard) return;
         int delta = args.delta < 0 ? 1 : -1;
+        if (picker != null) { MovePicker(delta * PickerSize); return; }
         if (panel?.Bounds.PointInside(capi.Input.MouseX, capi.Input.MouseY) == true) panel.Scroll(3 * delta);
         else Go(delta);
     }
@@ -132,6 +139,7 @@ internal sealed class JsonDialog : UiDialogBase
     public override bool TryClose()
     {
         if (closing) return base.TryClose();
+        if (picker != null) { picker = null; RefreshView(); return false; }
         if (preview is { } previous)
         {
             pages = previous.Pages;
@@ -219,6 +227,7 @@ internal sealed class JsonDialog : UiDialogBase
         ui = composer;
         typing = null;
         top = contentBounds.fixedY;
+        if (picker != null) { ComposePicker(picker); return; }
         if (discard)
         {
             Label(T("discard-text"), 20, 160, 710);
@@ -230,11 +239,12 @@ internal sealed class JsonDialog : UiDialogBase
             page, !locked && preview == null, contract, ChangePage);
         ui.AddInteractiveElement(area, "document");
         ui.AddStaticText("JSON", Theme.HighlightFont(), Box(4, 5, 72));
-        ui.AddStaticText(T("json-contract"), Theme.HighlightFont(), Box(530, 5, 430));
+        ui.AddStaticText(T("json-contract"), Theme.HighlightFont(), Box(530, 5, 240));
         panel = new JsonContractPanel(capi, Box(530, 44, 430, 396), Theme.DetailFont(), contract, area);
         ui.AddInteractiveElement(panel, "contract");
         if (!locked && preview == null)
         {
+            if (PickerField != null) Button(T("picker"), 772, 0, 188, OpenPicker);
             Button("{ }", 96, 0, 46, () =>
             {
                 if (!ValidateInput()) return;

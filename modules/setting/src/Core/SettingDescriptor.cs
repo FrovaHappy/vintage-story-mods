@@ -17,6 +17,7 @@ public abstract class SettingDescriptor
     public string LabelKey { get; init; } = string.Empty;
     public string HelpKey { get; init; } = string.Empty;
     public bool SectionActivator { get; init; }
+    public bool Advanced { get; init; }
     public string? Requires { get; init; }
     public SettingApplication? Applies { get; init; }
     public string? Unit { get; init; }

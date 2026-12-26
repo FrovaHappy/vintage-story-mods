@@ -21,7 +21,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
     private const double SidebarGap = 12;
     private const double ScrollbarWidth = 18;
     private const double ScrollbarGap = 6;
-    private const double HeaderHeight = 36;
+    private const double HeaderHeight = 72;
     private const double FooterHeight = 70;
 
     private const double SidebarPadding = 8;
@@ -73,6 +73,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         : base(capi)
     {
         _system = system;
+        _preferences = LoadLocal<SettingPreferences>("seraph-settings-ui.json");
     }
 
     protected override string ComposerKey => "seraphsettinglib_settings";
@@ -106,6 +107,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
 
     public void PrepareToOpen()
     {
+        _transfer = null;
         _json?.Dismiss();
         _review = false;
         ResetSearch();
@@ -132,6 +134,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
             SettingsWorkspace? workspace = _system.GetWorkspace(SelectedModId);
             if (workspace == null)
             {
+                _transfer = null;
                 SelectedModId = string.Empty;
                 _draft = null;
                 ResetSearch();
@@ -148,6 +151,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
 
     public override bool TryClose()
     {
+        if (!_forceClose && _transfer != null) { BackFromTransfer(); RefreshView(); return false; }
         if (!_forceClose && _review) { EndReview(); return false; }
         if (_json != null)
         {
@@ -224,12 +228,18 @@ public sealed partial class GuiDialogSettings : UiDialogBase
             _draft = null;
             ComposeHome(composer, topY);
         }
+        else if (_transfer != null && _draft != null)
+        {
+            ComposeTransfer(composer, topY, _transfer);
+            return;
+        }
         else if (_review && _draft != null)
         {
             ComposeReview(composer, topY);
             return;
         }
         else ComposeSettings(composer, workspace, topY);
+        ComposePreferences(composer, topY + 36);
         ComposeSearchBar(composer, topY);
     }
 
@@ -307,6 +317,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
 
     public override void OnMouseWheel(MouseWheelEventArgs args)
     {
+        if (_transfer != null) { args.SetHandled(true); return; }
         if (_review)
         {
             ReviewPage(args.delta < 0 ? 1 : -1);
@@ -502,22 +513,29 @@ public sealed partial class GuiDialogSettings : UiDialogBase
             ElementBounds.Fixed(0, topY + 4, DialogWidth - 520, 26));
 
         List<SettingsWorkspace> workspaces = CollectWorkspaces();
+        if (SettingModuleHub.SelectActiveCandidate(capi.Side.ToString()) is { } host)
+        {
+            string name = workspaces.FirstOrDefault(w => w.ModId == host.ModId)?.DisplayName ?? host.ModId;
+            composer.AddStaticText(Text("home-host", host.ModuleVersion, name, host.ModVersion),
+                Theme.MutedFont(detail: false), ElementBounds.Fixed(0, topY + DialogHeight - 30, DialogWidth, 26));
+        }
         if (workspaces.Count == 0)
         {
-            composer.AddPanelCard(0, topY + 42, DialogWidth, 76, Theme);
+            composer.AddPanelCard(0, topY + 76, DialogWidth, 76, Theme);
             composer.AddStaticText(
                 Text("empty"),
                 Theme.MutedFont(detail: false),
-                ElementBounds.Fixed(16, topY + 68, DialogWidth - 32, 26));
+                ElementBounds.Fixed(16, topY + 96, DialogWidth - 32, 26));
             return;
         }
 
         const double cardW = 260;
-        const double cardH = 246;
         const double gap = 24;
-        const double logoSize = 158;
         int perRow = Math.Max(1, (int)Math.Floor((DialogWidth + gap) / (cardW + gap)));
-        double startY = topY + 48;
+        int rows = (workspaces.Count + perRow - 1) / perRow;
+        double cardH = Math.Min(246, (DialogHeight - 120 - gap * (rows - 1)) / rows);
+        double logoSize = Math.Max(0, cardH - 88);
+        double startY = topY + 80;
 
         for (int i = 0; i < workspaces.Count; i++)
         {
@@ -533,7 +551,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
             composer.AddPanelCard(cx, cy, cardW, cardH, Theme);
 
             ElementBounds logoBounds = ElementBounds.Fixed(cx + (cardW - logoSize) / 2.0, cy + 16, logoSize, logoSize);
-            if (!composer.Composed)
+            if (!composer.Composed && logoSize > 0)
             {
                 composer.AddInteractiveElement(
                     new SettingLogoElement(capi, ws.LogoAsset, ws.DisplayName, Theme, logoBounds),
@@ -548,7 +566,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
                     OpenMod(capturedModId);
                     return true;
                 },
-                ElementBounds.Fixed(cx + 16, cy + 190, cardW - 32, 34),
+                ElementBounds.Fixed(cx + 16, cy + cardH - 56, cardW - 32, 34),
                 EnumButtonStyle.Normal,
                 "openCard_" + ws.ModId);
         }
@@ -633,13 +651,14 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         const double contentW = 252;
         double viewportH = Math.Max(80, bodyH - 12);
         double sidebarContentHeight = 4;
-        List<SettingTab> tabs = workspace.Schema.Tabs.OrderBy(t => t.Order).ToList();
+        var shown = workspace.VisibleDescriptors.Where(Shown).ToList();
+        List<SettingTab> tabs = workspace.Schema.Tabs.Where(t => shown.Any(d => d.TabId == t.Id)).OrderBy(t => t.Order).ToList();
 
         foreach (SettingTab tab in tabs)
         {
             sidebarContentHeight += 24;
             int subCount = workspace.Schema.SubTabs.Count(st =>
-                string.Equals(st.TabId, tab.Id, StringComparison.OrdinalIgnoreCase));
+                string.Equals(st.TabId, tab.Id, StringComparison.OrdinalIgnoreCase) && shown.Any(d => d.SubTabId == st.Id && d.TabId == tab.Id));
             sidebarContentHeight += subCount * 22 + 4;
         }
         double totalHeight = Math.Max(viewportH, sidebarContentHeight + 8);
@@ -681,6 +700,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
             sy += 24;
 
             foreach (SettingSubTab subTab in workspace.Schema.SubTabs
+                         .Where(st => shown.Any(d => d.SubTabId == st.Id && d.TabId == tab.Id))
                          .Where(st => string.Equals(st.TabId, tab.Id, StringComparison.OrdinalIgnoreCase))
                          .OrderBy(st => st.Order))
             {
@@ -798,6 +818,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         foreach ((SettingTab? tab, SettingSubTab? subTab, string tabId, string subTabId) in BuildTabPairs(workspace, schema))
         {
             List<SettingDescriptor> pairDescriptors = workspace.VisibleDescriptors
+                .Where(Shown)
                 .Where(d => string.Equals(d.SubTabId ?? string.Empty, subTabId, StringComparison.OrdinalIgnoreCase) &&
                             (string.IsNullOrEmpty(tabId) ||
                              string.IsNullOrEmpty(d.TabId) ||
@@ -971,6 +992,9 @@ public sealed partial class GuiDialogSettings : UiDialogBase
                 $"sectionBox_{block.TabId}_{block.SubTabId}_{block.SectionId}");
 
             SettingDescriptor? activator = block.Descriptors.FirstOrDefault(d => d.SectionActivator);
+            if (_preferences.Basic && activator == null)
+                activator = workspace.AllDescriptors.FirstOrDefault(d => d.SectionActivator && d.TabId == block.TabId
+                    && d.SubTabId == block.SubTabId && d.SectionId == block.SectionId);
             bool sectionEnabled = activator == null || !activator.IsVisible || GetBool(_draft!, activator.EffectiveId);
 
             double rowY = block.BoxY + 8;
@@ -1013,7 +1037,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
     {
         bool card = fields[0].CardRow > 0;
         bool stacked = card && fields.Any(d => d.PrimitiveKind != SettingPrimitiveKind.Bool);
-        double labelWidth = !card ? SettingLabelWidth : stacked ? width - 38 : width - (world ? 150 : 116);
+        double labelWidth = (!card ? SettingLabelWidth : stacked ? width - 38 : width - (world ? 150 : 116)) - 24;
         double labelHeight = fields.Max(d => MeasureRichTextHeight(GetLabel(d), Theme.BodyFont(), labelWidth));
         double offset = stacked ? labelHeight + 4 : 0;
         return new(fields, width, labelWidth, offset, Math.Max(offset + 38, labelHeight + 12));
@@ -1135,7 +1159,17 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         const double iconBtnH = 26;
         const double gap = 6;
 
-        double labelX = leftPad + 18;
+        var starBounds = ElementBounds.Fixed(leftPad + 16, rowY + 3, 24, 26);
+        var star = AddTintedIconButton(composer, ResolveIconAsset("textures/icons/setting-star.svg"), true, () =>
+        {
+            _preferences.Toggle(SelectedModId, id);
+            SavePreferences();
+            RefreshView();
+            return true;
+        }, starBounds, "favorite_" + id);
+        star.IconTint = _preferences.Has(SelectedModId, id) ? ActiveIconTint : IconTint(Theme.MutedColor);
+        _hoverTargets.Add(new HoverTarget(starBounds, Text("search-favorites"), _clipBounds));
+        double labelX = leftPad + 42;
         double controlX = line.ControlOffset > 0 ? labelX : labelX + line.LabelWidth + Theme.SectionGap;
         double resetX = (column + 1) * line.Width - 10 - iconBtnW;
         double globeX = resetX - gap - iconBtnW;
@@ -1733,6 +1767,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         }
         if (target != null)
         {
+            if (!Shown(target)) { _preferences.Basic = false; SavePreferences(); }
             _searchOrigin ??= (_selectedTabId, _selectedSubTabId, _scrollPos, _sidebarScrollPos);
             _selectedTabId = target.TabId;
             _selectedSubTabId = target.SubTabId;

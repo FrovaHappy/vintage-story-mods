@@ -74,6 +74,7 @@ internal sealed class AtlasSettingsProvider(Func<string[]>? icons = null) : ISet
             {
                 Id = id, JsonKey = id, TabId = "client", SubTabId = tab, SectionId = section,
                 Authority = SettingAuthority.Client, Order = order++,
+                Advanced = tab == "debug" || label is "name" or "color" or "group-color" or "player-color" || grid != null,
                 CardRow = row, Grid = grid, GridKey = grid == null ? "" : "waypoints",
                 AutomaticText = label switch
                 {
@@ -163,6 +164,7 @@ internal sealed class AtlasSettingsProvider(Func<string[]>? icons = null) : ISet
         {
             Id = nameof(AtlasClientConfig.EnableDebugLogging), JsonKey = nameof(AtlasClientConfig.EnableDebugLogging),
             TabId = "client", SubTabId = "debug", SectionId = "debug", Authority = SettingAuthority.Client,
+            Advanced = true,
             LabelKey = "config-debug", HelpKey = "config-debug-comment",
             Primitive = new BoolSettingPrimitive(), Default = false, Constraints = SettingConstraints.None,
             Get = config => config.EnableDebugLogging, Set = (config, value) => config.EnableDebugLogging = value

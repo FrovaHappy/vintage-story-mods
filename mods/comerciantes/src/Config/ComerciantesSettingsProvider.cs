@@ -180,6 +180,7 @@ public sealed class ComerciantesSettingsProvider : SettingsProvider<Comerciantes
             Id = id,
             Applies = SettingApplication.Save,
             Requires = id == "PreserveProsperityOnInactivity" ? "ProsperityEnabled" : null,
+            Advanced = subTab == AdvancedSubTab,
             Unit = id.EndsWith("Multiplier", StringComparison.Ordinal) ? "x" : null,
             Example = id is "BuyPriceMultiplier" or "SellPayoutMultiplier"
                 ? value => PriceCalculator.BasePriceExample(value).ToString("0.##") : null,
@@ -225,6 +226,7 @@ public sealed class ComerciantesSettingsProvider : SettingsProvider<Comerciantes
             HelpKey = $"{labelKey}-comment",
             Primitive = primitive,
             Editor = TraderEditors.For(id),
+            Advanced = true,
             Applies = SettingApplication.Save,
             Requires = id == "Prosperity" ? "ProsperityEnabled" : null,
             Default = Activator.CreateInstance<T>()!,
