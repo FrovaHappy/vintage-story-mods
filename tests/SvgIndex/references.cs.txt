@@ -1,0 +1,4 @@
+ResolveIconAsset("textures/icons/world.svg");
+var marker = "textures/compass/direction-marker.svg";
+var foreign = "other:textures/icons/favorite.svg";
+var ordinary = "sort";

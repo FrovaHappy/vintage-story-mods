@@ -548,6 +548,18 @@ public sealed class AnimalSexIndicatorRenderer : IRenderer
 
     private void DrawSquareBadgeContent(Context ctx, double x, double y, double size, AnimalSquareBadge item)
     {
+        if (item.Kind is AnimalSquareKind.SexMale or AnimalSquareKind.SexFemale)
+        {
+            ctx.Save();
+            ctx.LineWidth = size * .075;
+            bool male = item.Kind == AnimalSquareKind.SexMale;
+            IndicatorStyle.BadgeShadow.Apply(ctx);
+            DrawSexSymbol(ctx, x + 1, y + 1, size, male);
+            IndicatorStyle.Badge(item.Kind).Apply(ctx);
+            DrawSexSymbol(ctx, x, y, size, male);
+            ctx.Restore();
+            return;
+        }
         ctx.SelectFontFace(_modSystem.ClientTheme.BadgeFontFamily, FontSlant.Normal, FontWeight.Bold);
         ctx.SetFontSize(IndicatorStyle.BadgeSize(item));
         TextExtents ext = ctx.TextExtents(item.Text);
@@ -561,6 +573,27 @@ public sealed class AnimalSexIndicatorRenderer : IRenderer
         ctx.MoveTo(tx, ty);
         IndicatorStyle.Badge(item.Kind).Apply(ctx);
         ctx.ShowText(item.Text);
+    }
+
+    private static void DrawSexSymbol(Context ctx, double x, double y, double size, bool male)
+    {
+        ctx.Arc(x + size * (male ? .41 : .5), y + size * (male ? .59 : .38), size * .2, 0, 2 * Math.PI);
+        if (male)
+        {
+            ctx.MoveTo(x + size * .55, y + size * .45);
+            ctx.LineTo(x + size * .80, y + size * .20);
+            ctx.MoveTo(x + size * .58, y + size * .20);
+            ctx.LineTo(x + size * .80, y + size * .20);
+            ctx.LineTo(x + size * .80, y + size * .42);
+        }
+        else
+        {
+            ctx.MoveTo(x + size * .5, y + size * .58);
+            ctx.LineTo(x + size * .5, y + size * .86);
+            ctx.MoveTo(x + size * .35, y + size * .72);
+            ctx.LineTo(x + size * .65, y + size * .72);
+        }
+        ctx.Stroke();
     }
 
     private void DrawHealthBar(

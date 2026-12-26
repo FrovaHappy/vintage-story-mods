@@ -27,6 +27,17 @@ internal readonly record struct GridLayout(int Count)
 
 internal static class IconGridPaint
 {
+    internal static void Chevron(Context c, int x, int y, int direction)
+    {
+        c.Save();
+        c.LineWidth = 2;
+        c.MoveTo(x - 2 * direction, y - 5);
+        c.LineTo(x + 3 * direction, y);
+        c.LineTo(x - 2 * direction, y + 5);
+        c.Stroke();
+        c.Restore();
+    }
+
     private static void Box(Context c, int x, int y, int w, int h, int rgb)
     {
         c.SetSourceRGB((rgb >> 16) / 255d, (rgb >> 8 & 255) / 255d, (rgb & 255) / 255d);
@@ -49,9 +60,9 @@ internal static class IconGridPaint
             int gap = GridLayout.Arrow + 14;
             Box(c, 2, baseline, mid - gap - 2, 1, 0xbba17c);
             Box(c, mid + gap, baseline, mid - gap - 2, 1, 0xbba17c);
-            Text("‹", mid - GridLayout.Arrow);
             Text($"{page + 1}/{pages}", mid);
-            Text("›", mid + GridLayout.Arrow);
+            Chevron(c, mid - GridLayout.Arrow, baseline, -1);
+            Chevron(c, mid + GridLayout.Arrow, baseline, 1);
         }
         else Box(c, 2, baseline, width - 4, 1, 0xbba17c);
         for (int i = 0; i < groups.Length; i++)

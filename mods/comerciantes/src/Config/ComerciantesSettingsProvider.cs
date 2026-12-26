@@ -219,6 +219,7 @@ public sealed class ComerciantesSettingsProvider : SettingsProvider<Comerciantes
             LabelKey = labelKey,
             HelpKey = $"{labelKey}-comment",
             Primitive = primitive,
+            Editor = TraderEditors.For(id),
             Default = Activator.CreateInstance<T>()!,
             Constraints = SettingConstraints.None,
             Get = get,

@@ -25,20 +25,20 @@ public sealed partial class GuiDialogSettings
             return SharedColor(descriptor) ?? (HexColor(value) ? value! : descriptor.AutomaticText);
         }
         string color = Effective();
-        RichTextComponentBase[] Square()
+        RichTextComponentBase[] Swatch()
         {
             double Channel(int offset) => Convert.ToByte(color.Substring(offset, 2), 16) / 255d;
             return new UiRichTextBuilder(capi, Theme)
-                .Text("■", Theme.Font([Channel(1), Channel(3), Channel(5), 1], detail: false, bold: true)).Build();
+                .Text("<<icon:wpCircle>>", Theme.Font([Channel(1), Channel(3), Channel(5), 1])).Build();
         }
         if (!HexColor(color)) return;
-        composer.AddRichTextBlock(Square(), ElementBounds.Fixed(x, y + 2, 22, 26), key);
+        composer.AddRichTextBlock(Swatch(), ElementBounds.Fixed(x, y + 2, 22, 26), key);
         _updateState.Add(() =>
         {
             string next = Effective();
             if (color == next || !HexColor(next)) return;
             color = next;
-            composer.UpdateRichTextBlock(key, Square());
+            composer.UpdateRichTextBlock(key, Swatch());
         });
     }
 }

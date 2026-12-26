@@ -6,6 +6,95 @@ namespace Comerciantes.Tests;
 
 public sealed class ProviderRoundtripTests
 {
+    private sealed class Host(SettingProviderBridge bridge)
+    {
+        public string GetProviderSchemaJson() => bridge.GetSchemaJson();
+        public string TryNormalizeDescriptorJson(string id, string? json, bool present) =>
+            bridge.TryNormalizeDescriptorJson(id, json, present);
+        public string NormalizeProviderJson(string json, string? key, bool changed, string authority, string context) =>
+            bridge.NormalizeProviderJson(json, key, changed, authority, context);
+        public string MigrateProviderLayerJson(string json, int from, int to, string authority) =>
+            bridge.MigrateProviderLayerJson(json, from, to, authority);
+        public void OnProviderCommittedJson(string json, string authority, string context) =>
+            bridge.OnProviderCommittedJson(json, authority, context);
+    }
+
+    [Fact]
+    public void RemoteEditorsKeepContractsAndCancelPreservesPendingWorldEdit()
+    {
+        var bridge = new SettingProviderBridge(new ComerciantesSettingsProvider());
+        var manager = new SettingManager(new InMemorySettingsStorage());
+        Assert.True(manager.RegisterProvider(new RemoteProviderAdapter(new Host(bridge), bridge.GetMetadataJson()), out var error), error);
+        var ws = manager.OpenSingleplayer("tradersoverhaul", "world")!;
+        var draft = ws.CreateDraft();
+        foreach (var d in ws.VisibleDescriptors.Where(d => d.Editor != null))
+            Assert.True(new JsonEditSession(d.Editor!, draft.GetValue(d.Id).Token!).Validate(), d.Id);
+        Assert.Equal(5, ws.VisibleDescriptors.Count(d => d.Editor != null));
+        const string id = "ItemValueOverrides";
+        var field = ws.VisibleDescriptors.Single(d => d.Id == id).Editor!;
+        var edit = new JsonEditSession(field, draft.GetValue(id).Token!);
+        var contract = new JsonContract(field, k => k, "integer");
+        Assert.Contains("Record<string, number>", contract.Rows[0].Text);
+        Assert.Same(contract.Rows[0].Property, contract.Keys("""{"game:iron":3.5}""").Single().Property);
+        Assert.True(edit.Load("""{"game:iron":3.5}"""));
+        Assert.True(draft.SetValue(id, SettingRawValue.From(edit.Root)));
+        var cancelled = new JsonEditSession(field, draft.GetValue(id).Token!);
+        Assert.True(cancelled.Load("{}"));
+        Assert.True(cancelled.Dirty);
+        Assert.Null(ws.CreateDraft().GetValue(id).Token!["game:iron"]);
+        Assert.Equal(3.5, (double)draft.GetValue(id).Token!["game:iron"]!);
+        Assert.True(draft.Save().Success);
+        Assert.Equal(3.5, (double)manager.OpenSingleplayer("tradersoverhaul", "world")!.CreateDraft().GetValue(id).Token!["game:iron"]!);
+    }
+
+    [Fact]
+    public void ServerChecksPermissionAndSchemaBeforeCoercion()
+    {
+        var manager = new SettingManager(new InMemorySettingsStorage());
+        Assert.True(manager.RegisterProvider(new ComerciantesSettingsProvider(), out _));
+        var ws = manager.OpenMultiplayerServer("tradersoverhaul", "world", true)!;
+        var patch = JObject.Parse("{ItemValueOverrides:{'game:iron':2}}");
+        Assert.False(ws.CommitServerSettings(patch, false).Success);
+        Assert.True(ws.CommitServerSettings(patch, true).Success);
+        patch["ItemValueOverrides"]!["game:iron"] = "3";
+        Assert.False(ws.CommitServerSettings(patch, true).Success);
+        Assert.False(ws.CommitServerSettings(JObject.Parse("{Requests:{EventDays:2,Extra:1}}"), true).Success);
+        var client = manager.OpenMultiplayerClient("tradersoverhaul", "world", false)!;
+        Assert.True(client.CreateDraft().IsReadOnly("Requests"));
+    }
+
+    [Theory]
+    [InlineData("Prosperity", "Levels", "[1,2,3]", "[2,2,3]")]
+    [InlineData("Requests", "EventDays", "1", "0")]
+    [InlineData("SaturationCaps", "game:ore-*", "{\"MaxUnits\":0}", "{\"MaxUnits\":21}")]
+    [InlineData("SaturationGroups", "ores", "[\"game:ore-*\"]", "[]")]
+    [InlineData("ItemValueOverrides", "game:iron", "1000000", "1000001")]
+    public void AdvancedEditors(string id, string key, string good, string bad)
+    {
+        var manager = new SettingManager(new InMemorySettingsStorage());
+        Assert.True(manager.RegisterProvider(new ComerciantesSettingsProvider(), out _));
+        var ws = manager.OpenSingleplayer("tradersoverhaul", "world")!;
+        var descriptor = ws.Schema.Descriptors.Single(d => d.Id == id);
+        Assert.NotNull(descriptor.Editor);
+        var draft = ws.CreateDraft();
+        var source = draft.GetValue(id).Token!;
+        var edit = new JsonEditSession(descriptor.Editor!, source);
+        if (id == "Prosperity")
+        {
+            Assert.Single(JsonPages.Split(edit.Formatted));
+            Assert.Contains("\"Levels\": [6,", edit.Formatted);
+            Assert.Contains("\"CycleDays\": 7", edit.Formatted);
+        }
+        edit.Root[key] = JToken.Parse(good);
+        Assert.True(edit.Load(edit.Formatted));
+        Assert.False(draft.IsDirty);
+        Assert.True(draft.SetValue(id, SettingRawValue.From(edit.Root)));
+        edit.Root[key] = JToken.Parse(bad);
+        Assert.False(edit.Validate() && descriptor.TryNormalize(SettingRawValue.From(edit.Root), out _));
+        Assert.True(draft.Save().Success);
+        Assert.True(JToken.DeepEquals(draft.GetValue(id).Token, ws.CreateDraft().GetValue(id).Token));
+    }
+
     [Fact]
     public void RoundTrip_PreservesDefaultsAndComplexCodecs()
     {

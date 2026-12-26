@@ -19,7 +19,7 @@ public sealed class BoolSettingPrimitive : ISettingPrimitive<bool>
     {
         value = null;
         if (raw.Token == null || raw.Token.Type == JTokenType.Null || raw.Token.Type == JTokenType.Undefined) return false;
-        value = ((JValue)raw.Token).Value;
+        value = (raw.Token as JValue)?.Value;
         return value != null;
     }
 }

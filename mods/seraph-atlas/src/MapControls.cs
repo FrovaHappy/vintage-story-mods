@@ -34,7 +34,7 @@ internal sealed partial class MapNavigation
             .AddDialogBG(ElementBounds.Fill, withTitleBar: false)
             .AddStaticElement(new Symbol(api, Box(0, 0, 287, 31), Symbol.Kind.Header))
             .AddStaticText(Text("layers"), CairoFont.WhiteSmallText(), Box(17, 5, 220, 26))
-            .AddSmallButton("×", TogglePanel, Box(253, 3, 30, 25));
+            .AddSmallButton("X", TogglePanel, Box(253, 3, 30, 25));
 
         void Row(string key, string label, int x, int y, bool visible, Action<bool> toggle)
         {
@@ -90,7 +90,7 @@ internal sealed partial class MapNavigation
             });
             if (group.Key == "prospect-together") togetherIndex = index;
             if (group.Key == "prospecting")
-                box.AddSmallButton("…", ToggleSurvey, Box(235, y - 2, 39, 27));
+                box.AddIconButton("right", _ => ToggleSurvey(), Box(235, y - 2, 39, 27), "openSurvey");
             y += 33;
         }
         return box;
@@ -174,6 +174,13 @@ internal sealed partial class MapNavigation
                     ctx.SetSourceRGBA(.33, .26, .19, .45);
                     for (int i = 0; i < Rows; i += 2) ctx.Rectangle(12, 204 + 29 * i, 261, 29);
                     ctx.Fill();
+                    for (int level = 1; level <= 7; level++)
+                    {
+                        int color = GuiStyle.DamageColorGradient[Survey.BandIndex(level)];
+                        ctx.SetSourceRGBA((color >> 16 & 255) / 255d, (color >> 8 & 255) / 255d, (color & 255) / 255d, 1);
+                        ctx.Rectangle(160 + 15 * level, 45, 11, 11);
+                        ctx.Fill();
+                    }
                 }
                 ctx.SetSourceRGBA(.35, .29, .22, 1);
                 ctx.Rectangle(2, 2, 283, 28);

@@ -22,6 +22,9 @@
     <PackageReference Include="K4os.Compression.LZ4" Version="1.3.10" />
     <None Update="LICENSE-K4os.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Update="WAYPOINT-ICONS.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Every entry is selectable, including icons without a hard-coded marker rule. -->
+    <_WaypointSvg Include="$(SvgRoot)icons/worldmap/**/*.svg" />
+    <SvgUse Include="@(_WaypointSvg->'icons/worldmap/%(RecursiveDir)%(Filename)%(Extension)')" />
     <Content Include="modinfo.json;assets\**\*" Exclude="assets\**\.gitkeep" CopyToOutputDirectory="PreserveNewest" />
     <InternalsVisibleTo Include="SeraphAtlas.Tests" />
     <Reference Include="VintagestoryAPI" HintPath="$(VintageStoryDir)\VintagestoryAPI.dll" Private="false" />

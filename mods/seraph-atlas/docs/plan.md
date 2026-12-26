@@ -2,6 +2,65 @@
 
 El [ODD de implementación](../../../odd/seraph-atlas.md) recoge el alcance vigente. Al cambiarlo, actualizar las tareas afectadas y añadir aquí una entrada fechada con el cambio y su motivo.
 
+## Perfiles de información
+
+**25/12/2026.** El [ODD de perfiles, terreno y capas](../../../odd/seraph-atlas-profiles-and-layers.md) reúne las decisiones de implementación y los criterios de aceptación para avanzar por etapas sin duplicar el seguimiento en el ODD principal.
+
+**25/12/2026.** Vanilla+ será el perfil inicial. Separar la captura de la visualización permite cambiar de perfil sin perder observaciones anteriores. Los perfiles con nombre dependen de la renovación de Settings. Las funciones de administración y colaboración quedan fuera de la primera versión.
+
+### Ajuste en Settings
+
+En **Ctrl+Alt+O → Seraph Atlas → Cliente → General → Perfil de información**, ofrecer un selector, una frase que explique el perfil y un resumen de las funciones que cambiarán al aplicarlo. Usar el alcance global o por mundo que admita Settings. Mostrar el perfil activo en Capas con un acceso al ajuste.
+
+El perfil determina qué información y automatizaciones ofrece Atlas. **Capas** elige qué elementos disponibles se dibujan en ese momento. **Estilo del terreno** cambia la apariencia (natural, monocromático, sepia, oscuro, contraste). Por ejemplo, un jugador puede elegir Vanilla, aplicar monocromático y seguir viendo sus marcadores en color sin revelar yacimientos. Un filtro que distingue materiales o calcula pendientes requiere los mismos permisos que la capa correspondiente.
+
+### Presets propuestos
+
+Cada columna indica funciones disponibles, incluidas las previstas. «Sí» permite activarlas; no obliga a dibujarlas simultáneamente. Las filas relativas a datos del juego respetan siempre sus permisos y ajustes.
+
+| Función | Vanilla | Vanilla+ | Explorador | Erudito |
+| --- | :---: | :---: | :---: | :---: |
+| Terreno conocido, jugador, marcadores manuales y puntos de prospección del juego | Sí | Sí | Sí | Sí |
+| Filtros de color, tamaño y contraste de iconos, personalización de la flecha | Sí | Sí | Sí | Sí |
+| Buscar marcadores propios, centrar, navegar a coordenadas permitidas y usar cuadrícula | — | Sí | Sí | Sí |
+| Ocultar nieve y ajustar su opacidad | — | Sí | Sí | Sí |
+| Translocadores descubiertos, recorridos, distancias y antigüedad de visitas | — | — | Sí | Sí |
+| Altitud, curvas de nivel, pendiente y relieve calculado | — | — | Sí | Sí |
+| Temperatura y viento locales observados | — | — | Sí | Sí |
+| Resúmenes de prospección propia por chunk y filtros de muestras propias | — | — | Sí | Sí |
+| Arcilla, turba, yacimientos superficiales, fertilidad, suelos y especies vegetales | — | — | — | Sí |
+| Roca subyacente, fronteras geológicas y profundidad de roca | — | — | — | Sí |
+| Clima regional, precipitación, densidad forestal y aptitud agrícola | — | — | — | Sí |
+| ProspectTogether autorizado, comparación de muestras y estimaciones diferenciadas | — | — | — | Sí |
+| Marcado automático de recursos y búsqueda de zonas favorables | — | — | — | Sí |
+
+**Personalizado** permite partir de una copia de cualquier preset y cambiar cada permiso por grupo o función. Ejemplo: Explorador con geología, sin fertilidad ni marcas automáticas. Conservar esa copia al alternar entre presets. Ofrecer «Restablecer desde…» con confirmación. Las acciones que crean marcadores o comparten datos requieren activación expresa incluso en Erudito.
+
+### Comportamiento y compatibilidad
+
+- Usar Vanilla+ en instalaciones nuevas. Al migrar una configuración existente, conservar sus preferencias en Personalizado y mantener desactivadas las nuevas ayudas hasta que el jugador las elija. Informar de las nuevas funciones que se incorporen a los presets.
+- Recordar visibilidad, selección y opacidad por perfil. Al cambiar, retirar de ambas vistas las capas no permitidas, sus leyendas, estadísticas bajo el cursor, resultados de búsqueda, atajos y automatizaciones. Conservar los ajustes inactivos para recuperarlos al regresar. El mapa base, los marcadores ya creados y las muestras del juego siguen perteneciendo al mismo mundo y jugador.
+- Respetar primero permisos del servidor, después disponibilidad real de datos y finalmente preferencias del jugador. Erudito ofrece todo lo autorizado y observado. Las zonas desconocidas permanecen sin datos. Distinguir datos observados, compartidos y estimaciones. Atlas solo controla su integración con otros mods.
+- Capturar y guardar los datos cartográficos autorizados de las zonas exploradas aunque la capa esté oculta o el perfil la excluya. Priorizar la superficie y procesar la geología con trabajo acotado. Al cambiar de perfil, mostrar lo ya registrado sin revisitar el terreno. Solo los datos ausentes requieren nuevas observaciones. La captura local no activa automatizaciones ni envíos.
+- Mantener separados los perfiles de información, la identidad de almacenamiento y los `Profiles` actuales de `AtlasClientConfig`, que definen estilos de marcadores. Diagnóstico, migración, copias y restauración quedan fuera de los presets.
+
+### Orden de trabajo
+
+1. Definir una lista común de funciones con identificador estable, categoría, descripción, presets, fuente de datos y dependencias. Clasificar primero las funciones existentes. Cada nueva capa declarará estos datos antes de incorporarse a Settings y Capas.
+2. Incorporar el selector, Personalizado y la migración. Aplicar la selección a las dos vistas, consultas y automatizaciones. Verificar la continuidad de la captura al cambiar de perfil.
+3. Añadir estilos de color y separación de nieve. Conservar altura y clasificación superficial donde haga falta, con medición de almacenamiento y rendimiento.
+4. Incorporar topografía, geología y mejoras de prospección. Después evaluar fertilidad, vegetación, clima regional y análisis combinados según los datos disponibles.
+5. Añadir combinaciones visuales guardadas como «Minería», «Agricultura» y «Construcción». Solo podrán activar capas permitidas por el perfil de información vigente.
+
+### Roadmap posterior a la primera versión
+
+| Hito | Alcance | Dependencia |
+| --- | --- | --- |
+| Perfiles personalizados con nombre | Crear, duplicar, renombrar, seleccionar y eliminar varios perfiles. Conservar la copia Personalizado existente. | Renovación de la UI/UX de Settings. |
+| Administración multijugador | Permitir al administrador restringir funciones de Atlas, incluida la captura y consulta de geología y yacimientos. Las restricciones prevalecen sobre cualquier preset. | Política de servidor y compatibilidad con clientes y servidores sin esta extensión. |
+| Colaboración | Compartir marcadores y lecturas de prospección de forma voluntaria, con destinatarios y permisos explícitos. | Administración multijugador y control de acceso. |
+| Sincronización de dos perfiles | Vincular dos perfiles con consentimiento, delimitar los datos sincronizados y permitir desvincularlos. | Identidad estable, permisos y resolución de conflictos. |
+
 ## Alcance de implementación propuesto
 
 Las prioridades son reducir el tamaño del mapa en disco, acelerar su guardado y evitar pausas al entrar al mundo o abrir el mapa. La primera entrega debe permitir medir estas mejoras en un mundo ya explorado.

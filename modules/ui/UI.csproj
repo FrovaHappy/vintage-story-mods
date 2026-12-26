@@ -20,6 +20,10 @@
   <Import Project="UI.props" />
 
   <ItemGroup>
+    <InternalsVisibleTo Include="SystemUI.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Reference Include="0Harmony">
       <HintPath>$(VintageStoryDir)\Lib\0Harmony.dll</HintPath>
       <Private>false</Private>

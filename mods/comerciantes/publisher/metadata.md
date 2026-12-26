@@ -1,5 +1,10 @@
 # Traders Overhaul (`tradersoverhaul`)
 
+Settings: Ctrl+Alt+O → Search. Find a rule by translated text or JSON key and filter by server authority, pending edits or saved customizations.
+
+Advanced: edit prosperity, requests, saturation groups, caps and item values as highlighted JSON. Hover over a field in either pane for descriptions and limits. Use `{ }` to format JSON. Apply updates the draft. Save commits it.
+Gold dots mark unsaved settings and a checkmark confirms a successful save. Gold gears mark currency, triangles show price trends and a bent arrow marks returned units.
+
 ## ModDB listing
 
 - **Author:** FrovaHappy · AI-Assisted · Made in Argentina

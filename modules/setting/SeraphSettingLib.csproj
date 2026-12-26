@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>SeraphSettingLib</AssemblyName>
+    <SettingAssetDomain>seraphsettinglib</SettingAssetDomain>
     <RootNamespace>Modules.Setting</RootNamespace>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
 

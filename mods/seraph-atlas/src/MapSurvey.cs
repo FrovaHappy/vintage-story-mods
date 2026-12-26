@@ -57,7 +57,7 @@ internal sealed partial class MapNavigation
             .AddDialogBG(ElementBounds.Fill, false)
             .AddStaticElement(new Symbol(api, Box(0, 0, 287, height), Symbol.Kind.Survey, row: height))
             .AddStaticText(Lang.Get("maplayer-prospecting"), font, Box(14, 5, 220, 26))
-            .AddSmallButton("‹", TogglePanel, Box(249, 3, 30, 25))
+            .AddIconButton("left", _ => TogglePanel(), Box(249, 3, 30, 25), "surveyBack")
             .AddSwitch(on => filters.Chunks = on, Box(14, 39, 23, 23), "chunks", 23, 3)
             .AddStaticText(Text("survey-chunks"), CairoFont.WhiteSmallText().WithFontSize(14), Box(44, 42, 137, 24))
             .AddStaticText(Text("opacity"), font, Box(14, 68, 201, 24))
@@ -71,13 +71,6 @@ internal sealed partial class MapNavigation
             .AddTextInput(Box(14, 134, 257, 30), _ => RefreshOres(), key: "ore")
             .AddSmallButton(OreName(null), () => SelectOre(null), Box(14, 172, 97, 28))
             .AddDynamicText("", font, Box(117, 176, 158, 24), "selected");
-        for (int level = 1; level <= 7; level++)
-        {
-            int color = GuiStyle.DamageColorGradient[Survey.BandIndex(level)];
-            surveyPanel.AddStaticText("■", CairoFont.WhiteSmallText().WithFontSize(17).WithColor(
-                [(color >> 16) / 255d, (color >> 8 & 255) / 255d, (color & 255) / 255d, 1]),
-                Box(160 + 15 * level, 39, 16, 24));
-        }
         surveyPanel.GetSwitch("chunks").On = filters.Chunks;
         surveyPanel.GetSlider("alpha").SetValues(filters.ChunkOpacity, 0, 100, 5, "%");
         surveyPanel.GetTextInput("ore").SetPlaceHolderText(Text("search"));
@@ -94,8 +87,8 @@ internal sealed partial class MapNavigation
                 .AddSwitch(_ => { }, Box(3, 3, 20, 20), "check", 20, 3)
                 .AddDynamicText("", font, Box(32, 2, 225, 24), "name");
         }
-        surveyPanel.AddSmallButton("‹", () => Scroll(-Rows), Box(14, 382, 32, 26))
-            .AddSmallButton("›", () => Scroll(Rows), Box(239, 382, 32, 26))
+        surveyPanel.AddIconButton("left", _ => Scroll(-Rows), Box(14, 382, 32, 26), "prevOre")
+            .AddIconButton("right", _ => Scroll(Rows), Box(239, 382, 32, 26), "nextOre")
             .AddDynamicText("", CairoFont.WhiteSmallText().WithFontSize(15).WithOrientation(EnumTextOrientation.Center),
                 Box(50, 384, 185, 23), "range");
     }

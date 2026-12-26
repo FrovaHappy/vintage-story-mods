@@ -93,6 +93,7 @@ public sealed class SettingProviderBridge
                 ["cardRow"] = descriptor.CardRow,
                 ["gridKey"] = descriptor.Grid == null ? null : descriptor.GridKey,
                 ["automaticText"] = descriptor.AutomaticText,
+                ["editor"] = descriptor.Editor == null ? null : JToken.FromObject(descriptor.Editor),
                 ["overrideId"] = descriptor.OverrideId,
                 ["isVisible"] = descriptor.IsVisible,
                 ["primitiveKind"] = descriptor.PrimitiveKind.ToString(),

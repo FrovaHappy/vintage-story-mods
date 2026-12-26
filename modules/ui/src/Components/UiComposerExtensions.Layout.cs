@@ -56,7 +56,7 @@ public static partial class UiComposerExtensions
         SystemUITheme theme,
         string? key = null)
     {
-        string label = SystemUITheme.FormatTrend(deltaPct, spaced: true, includeNeutralPct: true);
+        string label = SystemUITheme.TrendLabel(deltaPct, rich: false, spaced: true, includeNeutralPct: true);
         return composer.AddStaticText(label, theme.TrendFont(deltaPct), bounds, key);
     }
 

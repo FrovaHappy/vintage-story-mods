@@ -173,7 +173,7 @@ internal sealed class TranslocatorMap : IDisposable
                 Math.Abs(args.Y - bounds.renderY - y) > radius) continue;
             text.AppendLine(Lang.Get("seraphatlas:translocator", site.Y));
             text.AppendLine(network.Destination(site) is { } end
-                ? $"→ {end.X - (int)spawn.X}, {end.Y}, {end.Z - (int)spawn.Z}"
+                ? $"-> {end.X - (int)spawn.X}, {end.Y}, {end.Z - (int)spawn.Z}"
                 : Lang.Get("seraphatlas:translocator-unknown"));
         }
     }

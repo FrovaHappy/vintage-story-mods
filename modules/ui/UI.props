@@ -1,4 +1,5 @@
 <Project>
+  <Import Project="SvgIndex.targets" />
   <!--
     Seleccion de componentes de UI por codigo fuente.
     El mod consumidor define <UiComponents> ANTES de importar este archivo.
@@ -20,6 +21,10 @@
     <Compile Include="$(MSBuildThisFileDirectory)src\Theme\SystemUITheme.cs"
              Condition="$(_UiComponents.Contains(';Theme;'))">
       <Link>UI\Theme\SystemUITheme.cs</Link>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)src\Components\InlineMarkup.cs"
+             Condition="$(_UiComponents.Contains(';RichText;'))">
+      <Link>UI\Components\InlineMarkup.cs</Link>
     </Compile>
     <Compile Include="$(MSBuildThisFileDirectory)src\Components\UiRichTextBuilder.cs"
              Condition="$(_UiComponents.Contains(';RichText;'))">

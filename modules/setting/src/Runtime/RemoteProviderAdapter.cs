@@ -85,6 +85,7 @@ public sealed class RemoteProviderAdapter : ISettingsProvider, ISettingHook
             CardRow = json.Value<int?>("cardRow") ?? 0,
             GridKey = gridKey ?? "",
             AutomaticText = json.Value<string>("automaticText") ?? "",
+            Editor = JsonField.Read(json["editor"]),
             OverrideId = json.Value<string>("overrideId") ?? "",
             Grid = gridKey == null ? null : () => JsonConvert.DeserializeObject<SettingGridChoice[]>(
                 SettingModuleHub.Invoke<string>(_remoteHost, "GetSettingGridJson", id) ?? "[]") ?? [],

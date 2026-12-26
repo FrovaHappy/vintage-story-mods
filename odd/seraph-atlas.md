@@ -165,6 +165,12 @@ Avance en Debug SP: diálogo para mapas existentes y conversión al volver a ent
 - [x] SA-042: reutilizar el marcador vanilla `spiral` en ambos extremos con tamaño y contorno de los marcadores. Pendiente verificar visualmente.
 - [ ] Evaluar por separado las [capas ambientales](../mods/seraph-atlas/docs/layers.md#capas-ambientales-futuras).
 
+## Perfiles de información · antes de ampliar las capas
+
+- [ ] Completar las etapas 1–8 del [ODD de perfiles, terreno y capas](seraph-atlas-profiles-and-layers.md). Mantener allí el detalle de implementación, dependencias y pruebas de aceptación.
+- [ ] Entregar por separado las ampliaciones de recursos, clima, navegación, análisis y presentación de la etapa 9.
+- [ ] Después de la primera versión, seguir el [roadmap de perfiles y colaboración](seraph-atlas-profiles-and-layers.md#roadmap-posterior-a-la-primera-versión): perfiles con nombre tras renovar Settings, restricciones del servidor, marcadores y prospección compartidos y sincronización de dos perfiles.
+
 ## Verificación por etapa
 
 Probar la lógica con pruebas automatizadas. Validar el render y los controles del juego mediante compilación y prueba funcional. Incluir localización y documentación al introducir cada función visible. Tras la última edición ejecutar:

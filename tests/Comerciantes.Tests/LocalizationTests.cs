@@ -82,8 +82,17 @@ public sealed class LocalizationTests
         provider.Register(registry);
 
         var referencedKeys = new List<string>();
+        void Collect(JsonField? field)
+        {
+            if (field == null) return;
+            if (field.Label != null) referencedKeys.Add(field.Label);
+            if (field.Help != null) referencedKeys.Add(field.Help);
+            Collect(field.Item);
+            if (field.Fields != null) foreach (var child in field.Fields.Values) Collect(child);
+        }
         foreach (SettingDescriptor descriptor in registry.Descriptors.Where(d => d.IsVisible))
         {
+            Collect(descriptor.Editor);
             referencedKeys.Add(descriptor.LabelKey);
             referencedKeys.Add(descriptor.HelpKey);
         }

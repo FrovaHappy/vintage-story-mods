@@ -56,13 +56,12 @@ internal sealed class GridDialog(ICoreClientAPI client, SystemUITheme theme, str
             return true;
         }, Box(more ? 196 : 236, 0, 124), "gridSearch");
         if (more)
-            composer.AddActionButton("›", () =>
+            composer.AddIconButton("right", _ =>
             {
                 int next = Math.Max(0, Array.IndexOf(model.Groups, model.Group)) / 8 * 8 + 8;
                 model.Show(model.Groups[next < model.Groups.Length ? next : 0]);
                 query = "";
                 RefreshView();
-                return true;
             }, Box(328, 0, 32), "nextGroup");
 
         void Select(string value)

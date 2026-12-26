@@ -1,5 +1,10 @@
 # Seraph Atlas · Development preview
 
+Settings: Ctrl+Alt+O → Search. Find an Atlas option by translated text or JSON key, then clear filters to return to the original position.
+
+The shared Settings window shows highlighted JSON and field types for compatible mods. Hover over a field in either pane for help. Atlas marker rules remain in the client file.
+Prospecting colors and navigation arrows work independently of the selected font. In Settings, gold dots mark pending changes and a checkmark confirms a successful save.
+
 The directional arrow now uses its own rotation to correct a reversed heading on both maps.
 
 Layers → Translocators shows discovered static translocators with the game's spiral waypoint icon. Amber marks an unconfirmed route. Turquoise links require both endpoints. Discoveries are stored locally per server, world and player.

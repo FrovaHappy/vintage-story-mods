@@ -1,0 +1,72 @@
+<Project>
+  <PropertyGroup>
+    <SvgRoot>$(MSBuildThisFileDirectory)svg/</SvgRoot>
+  </PropertyGroup>
+  <UsingTask TaskName="SelectModSvg" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Domain Required="true" />
+      <Root Required="true" />
+      <Sources ParameterType="Microsoft.Build.Framework.ITaskItem[]" />
+      <ExplicitUses ParameterType="Microsoft.Build.Framework.ITaskItem[]" />
+      <Selected ParameterType="Microsoft.Build.Framework.ITaskItem[]" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.Collections.Generic" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var paths = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var use in ExplicitUses ?? Array.Empty<ITaskItem>())
+            paths.Add(use.ItemSpec.Replace('\\', '/'));
+
+        // Match asset references, not arbitrary words that happen to be file names.
+        var references = new Regex(
+            @"""(?:" + Regex.Escape(Domain) + @":)?textures/(?<path>[\w./-]+\.svg)""" +
+            @"|<<(?:svg|icon):" + Regex.Escape(Domain) + @":(?<tag>[\w./-]+)>>");
+        foreach (var source in Sources ?? Array.Empty<ITaskItem>())
+        {
+            string file = source.GetMetadata("FullPath");
+            if (!File.Exists(file)) continue;
+            foreach (Match match in references.Matches(File.ReadAllText(file)))
+            {
+                string path = match.Groups["path"].Value;
+                if (path == "")
+                {
+                    path = match.Groups["tag"].Value;
+                    if (!path.Contains("/")) path = "icons/" + path;
+                    if (path.StartsWith("textures/", StringComparison.Ordinal)) path = path.Substring("textures/".Length);
+                    if (!path.EndsWith(".svg", StringComparison.Ordinal)) path += ".svg";
+                }
+                paths.Add(path);
+            }
+        }
+
+        var selected = new List<ITaskItem>();
+        foreach (string path in paths)
+        {
+            if (!Regex.IsMatch(path, @"^[\w-]+(?:[./][\w-]+)*\.svg$") || !File.Exists(Path.Combine(Root, path)))
+            {
+                Log.LogError("Missing or invalid SVG for {0}: {1}", Domain, path);
+                continue;
+            }
+            var item = new TaskItem(Path.Combine(Root, path));
+            item.SetMetadata("Link", "assets/" + Domain + "/textures/" + path);
+            item.SetMetadata("CopyToOutputDirectory", "PreserveNewest");
+            selected.Add(item);
+        }
+        Selected = selected.ToArray();
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="IndexModSvg" BeforeTargets="AssignTargetPaths" Condition="'$(SettingAssetDomain)' != ''">
+    <ItemGroup>
+      <_SvgSource Include="@(Compile);@(Content->WithMetadataValue('Extension', '.json'))" />
+    </ItemGroup>
+    <SelectModSvg Root="$(SvgRoot)" Domain="$(SettingAssetDomain)" Sources="@(_SvgSource)" ExplicitUses="@(SvgUse)">
+      <Output TaskParameter="Selected" ItemName="_SelectedSvg" />
+    </SelectModSvg>
+    <ItemGroup>
+      <Content Include="@(_SelectedSvg)" />
+    </ItemGroup>
+  </Target>
+</Project>

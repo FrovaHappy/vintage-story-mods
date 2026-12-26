@@ -58,11 +58,11 @@ internal static class TraderUiHelpers
 
     public static string FormatWantedTooltip(WantedItemEntry wanted, string tooltipKey)
     {
-        string arrow = SystemUITheme.FormatTrend(wanted.DeltaPct, spaced: true, includeNeutralPct: false);
+        string trend = SystemUITheme.TrendLabel(wanted.DeltaPct, rich: false, spaced: true, includeNeutralPct: false);
         string lot = wanted.MinLotSize > 1
             ? ComerciantesLang.Get("tooltip-wanted-lot-multi", wanted.MinLotSize, wanted.LotGearPayout)
             : ComerciantesLang.Get("tooltip-wanted-lot-single", wanted.LotGearPayout);
-        string line = ComerciantesLang.Get(tooltipKey, lot, arrow, $"{wanted.SaturationPct:0}");
+        string line = ComerciantesLang.Get(tooltipKey, lot, trend, $"{wanted.SaturationPct:0}");
         return wanted.Remaining <= 0 ? line : line + "\n" + ComerciantesLang.Get("market-request",
             $"{wanted.Remaining:0.##}", $"{wanted.Until:0.##}");
     }

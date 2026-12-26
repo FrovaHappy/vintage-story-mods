@@ -19,6 +19,7 @@ public abstract class SettingDescriptor
     public int CardRow { get; init; }
     public Func<SettingGridChoice[]>? Grid { get; init; }
     public string GridKey { get; init; } = string.Empty;
+    public JsonField? Editor { get; init; }
     // Opt-in preview for automatic ("*") text: a localization key or a hex color.
     public string AutomaticText { get; init; } = string.Empty;
     public string OverrideId { get; init; } = string.Empty;

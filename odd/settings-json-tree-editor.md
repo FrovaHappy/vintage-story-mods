@@ -1,7 +1,19 @@
-# Task: Editor visual en árbol para ajustes JSON
+# Task: Editor JSON con contrato TypeScript
+
+## Cambio de alcance vigente
+
+- [x] Trasladar los comentarios a tooltips en ambas vistas y resaltar la declaración TypeScript al señalar una clave JSON.
+- [ ] En partida: comprobar el tooltip sobre `CycleDays`, un patrón de `SaturationCaps` y su `MaxUnits`, también en modo de solo lectura y con distintas escalas de interfaz.
+
+- [x] Sustituir la vista visual por un editor JSON único con contrato TypeScript a la derecha, generado a partir del esquema. Mostrar comentarios traducidos, rangos, opcionales, nulabilidad y colecciones. Tamaños de fuente: 16 para JSON, 15 para TypeScript.
+- [x] Conservar validación, resaltado, formato, borrador, permisos y confirmaciones. Retirar los controles y textos exclusivos del árbol.
+- [ ] Verificar pruebas, compilación y presentación en partida.
+- [ ] **Seguimiento posterior:** revisar todos los contratos con personas no técnicas; simplificar términos, explicar unidades y consecuencias, y aportar ejemplos de valores válidos.
+
+El alcance anterior relativo al árbol queda sustituido por esta sección.
 
 - **Origen:** `modules/setting`, Comerciantes y Seraph QoL · opción D.
-- **Estado:** `in-progress` · planificación. Implementación pendiente.
+- **Estado:** `beta` · implementado para los cinco ajustes de Comerciantes. Pendiente validación en partida y capturas.
 - **Archivos clave:** `modules/setting/src/Core/{SettingDescriptor,SettingManager,SettingPrimitives}.cs`, `modules/setting/src/Runtime/{SettingProviderBridge,RemoteProviderAdapter,SettingModuleRuntime,SettingsPackets}.cs`, `modules/setting/src/UI/GuiDialogSettings.cs`, `modules/ui/src/`, `mods/comerciantes/src/Config/ComerciantesSettingsProvider.cs`, `mods/seraph-qol/src/Config/SeraphQoLSettingsProvider.cs`.
 - **Referencias:** `odd/shared-settings-library.md`, `AGENT.md`.
 
@@ -64,14 +76,22 @@ El proveedor declara la agrupación visual por nivel y la correspondencia con la
 
 ## Checklist
 
+### Corrección de la beta · capturas de Prosperity
+
+- [x] Corregir el ajuste de líneas antes de conocer el ancho, compactar arrays cortos y conservar la edición al colorear claves, valores y signos.
+- [x] Alinear pestañas, ramas y límites del árbol. Mostrar los tres niveles de Prosperity en una tabla.
+- [ ] Repetir capturas en partida y comprobar cursor, selección, colores, escala y formato con `{ }`.
+
 Cada bloque funcional sigue Red → Green → Refactor. Marcar cada punto al completarlo y dividir la implementación en entregas de hasta unas 400 líneas modificadas.
 
-- [ ] 1. **Contratos:** probar esquema opcional, colecciones vacías, compatibilidad con proveedores anteriores y transporte local/remoto en `tests/Setting.Tests/{RemoteProviderBridgeTests,SettingModuleHubTests}.cs`. Implementar descriptores y puente.
-- [ ] 2. **Sesión y validación:** probar copia independiente, rutas especiales, operaciones de colección, entradas inválidas, límites, cambios de vista y cancelación en `tests/Setting.Tests/`. Implementar el modelo puro y los diagnósticos.
-- [ ] 3. **Proveedor:** añadir pruebas de los cinco casos de la tabla en `tests/Comerciantes.Tests/`, incluida la ida y vuelta visual → JSON → visual. Declarar esquemas y reutilizar las reglas del mod.
-- [ ] 4. **Interfaz:** integrar resumen, árbol, texto, errores, foco y cierre en SystemUI. Validar el renderizado mediante compilación y prueba manual en juego.
+- [x] 1. **Contratos:** probar esquema opcional, colecciones vacías, compatibilidad con proveedores anteriores y transporte local/remoto en `tests/Setting.Tests/{RemoteProviderBridgeTests,SettingModuleHubTests}.cs`. Implementar descriptores y puente.
+- [x] 2. **Sesión y validación:** probar copia independiente, rutas especiales, operaciones de colección, entradas inválidas, límites, cambios de vista y cancelación en `tests/Setting.Tests/`. Implementar el modelo puro y los diagnósticos.
+- [x] 3. **Proveedor:** añadir pruebas de los cinco casos de la tabla en `tests/Comerciantes.Tests/`, incluida la ida y vuelta visual → JSON → visual. Declarar esquemas y reutilizar las reglas del mod.
+- [x] 4. **Interfaz:** integrar resumen, árbol, texto, errores, foco y cierre en SystemUI. La prueba de renderizado se registra en el punto 7.
 - [ ] 5. **Persistencia y permisos:** cubrir aplicar sin guardar, cancelar con cambios previos, guardar y reabrir, ámbito de mundo, actualización externa, administrador y cliente sin permisos en `tests/Setting.Tests/Engine/`. Verificar que Seraph QoL conserva sus campos ocultos con ambos órdenes de elección del host.
-- [ ] 6. **Localización:** probar y añadir textos comunes en `modules/setting/assets/seraphsettinglib/lang/` y etiquetas del proveedor en los recursos de Comerciantes para `en`, `es-es`, `es-419` y `ru`. Retirar claves sin uso.
+- [x] 6. **Localización:** probar y añadir textos comunes en `modules/setting/assets/seraphsettinglib/lang/` y etiquetas del proveedor en los recursos de Comerciantes para `en`, `es-es`, `es-419` y `ru`. Retirar claves sin uso.
 - [ ] 7. **Prueba en juego:** verificar escalas de interfaz, traducciones largas, teclado, desplazamiento, colecciones grandes, corrección de errores y apertura/cierre repetidos en un jugador y multijugador.
 - [ ] 8. **Entrega:** actualizar `publisher/description.html`, `publisher/metadata.md`, capturas y `changelogs/unreleased.md` según el impacto en cada mod y el módulo. Revisar código muerto, compatibilidad y recomendación de versión.
-- [ ] 9. **Verificación final:** ejecutar `dotnet test VintageStoryMods.sln --no-restore -m:1` y `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly` tras la última edición. Registrar resultados y cualquier verificación manual pendiente al entregar.
+- [x] 9. **Verificación final:** `dotnet test VintageStoryMods.sln --no-restore -m:1` (1341 pruebas correctas) y `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-mods.ps1 -BuildOnly` (0 errores, 0 advertencias).
+
+Se verificaron los cinco esquemas locales y remotos, la cancelación sobre un borrador pendiente, el guardado y la reapertura, y el rechazo de cambios sin permisos o de tipos incorrectos en servidor. Quedan por comprobar en partida los cambios externos con el editor abierto, la convivencia con QoL en ambos órdenes de carga, el punto 7 y las capturas. Documentación y changelogs actualizados. Settings 1.6.0; se recomienda versión menor para los mods que lo integran.

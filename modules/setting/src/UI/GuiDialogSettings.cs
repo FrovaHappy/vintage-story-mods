@@ -79,8 +79,8 @@ public sealed partial class GuiDialogSettings : UiDialogBase
     protected override string DialogTitle => Text("dialog-title");
     protected override double DialogWidth => 960;
     protected override double DialogHeight => 580;
-    public override bool ShouldReceiveMouseEvents() => _grid == null && base.ShouldReceiveMouseEvents();
-    public override bool ShouldReceiveKeyboardEvents() => _grid == null && base.ShouldReceiveKeyboardEvents();
+    public override bool ShouldReceiveMouseEvents() => _grid == null && _json == null && base.ShouldReceiveMouseEvents();
+    public override bool ShouldReceiveKeyboardEvents() => _grid == null && _json == null && base.ShouldReceiveKeyboardEvents();
 
     public void Open()
     {
@@ -106,6 +106,8 @@ public sealed partial class GuiDialogSettings : UiDialogBase
 
     public void PrepareToOpen()
     {
+        _json?.Dismiss();
+        ResetSearch();
         _grid?.TryClose();
         SelectedModId = string.Empty;
         _selectedTabId = string.Empty;
@@ -123,6 +125,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
     public void RefreshFromExternal()
     {
         if (!IsOpened()) return;
+        _indexes.Clear();
         if (!string.IsNullOrEmpty(SelectedModId))
         {
             SettingsWorkspace? workspace = _system.GetWorkspace(SelectedModId);
@@ -130,6 +133,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
             {
                 SelectedModId = string.Empty;
                 _draft = null;
+                ResetSearch();
                 _grid?.TryClose();
             }
             else
@@ -143,6 +147,11 @@ public sealed partial class GuiDialogSettings : UiDialogBase
 
     public override bool TryClose()
     {
+        if (_json != null)
+        {
+            if (_forceClose) _json.Dismiss();
+            else { _json.TryClose(); return false; }
+        }
         if (!_forceClose && _grid != null)
         {
             _grid.TryClose();
@@ -151,6 +160,11 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         if (!_forceClose && (_discard != null || _globalAction != null))
         {
             CancelModal();
+            return false;
+        }
+        if (!_forceClose && _searching)
+        {
+            ClearSearch();
             return false;
         }
         if (!_forceClose && _draft is { IsDirty: true })
@@ -199,21 +213,15 @@ public sealed partial class GuiDialogSettings : UiDialogBase
             return;
         }
 
-        if (!string.IsNullOrEmpty(SelectedModId))
+        var workspace = string.IsNullOrEmpty(SelectedModId) ? null : _system.GetWorkspace(SelectedModId);
+        if (workspace == null)
         {
-            SettingsWorkspace? workspace = _system.GetWorkspace(SelectedModId);
-            if (workspace == null)
-            {
-                SelectedModId = string.Empty;
-                _draft = null;
-                ComposeHome(composer, topY);
-                return;
-            }
-            ComposeSettings(composer, workspace, topY);
-            return;
+            SelectedModId = string.Empty;
+            _draft = null;
+            ComposeHome(composer, topY);
         }
-
-        ComposeHome(composer, topY);
+        else ComposeSettings(composer, workspace, topY);
+        ComposeSearchBar(composer, topY);
     }
 
     protected override void OnComposed(GuiComposer composer)
@@ -270,16 +278,32 @@ public sealed partial class GuiDialogSettings : UiDialogBase
             sidebarScrollbar.CurrentYPosition = desiredSidebarScroll;
             OnSidebarScrollbarValueChanged(desiredSidebarScroll);
         }
+        FocusSearch(composer);
     }
 
     public override void OnMouseMove(MouseEvent args)
     {
+        if (_searching && _popup != null)
+        {
+            _popup.Hover(args.X, args.Y);
+            if (!_popup.OverInput(args.X, args.Y))
+            {
+                args.Handled = true;
+                return;
+            }
+        }
         base.OnMouseMove(args);
         UpdateHoverTooltip(args.X, args.Y);
     }
 
     public override void OnMouseWheel(MouseWheelEventArgs args)
     {
+        if (_searching)
+        {
+            MoveResult(args.delta < 0 ? 1 : -1);
+            args.SetHandled(true);
+            return;
+        }
         base.OnMouseWheel(args);
         if (args.IsHandled) return;
 
@@ -456,7 +480,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         composer.AddStaticText(
             Text("home-title"),
             Theme.HighlightFont(detail: false, bold: true),
-            ElementBounds.Fixed(0, topY + 4, DialogWidth, 26));
+            ElementBounds.Fixed(0, topY + 4, DialogWidth - 520, 26));
 
         List<SettingsWorkspace> workspaces = CollectWorkspaces();
         if (workspaces.Count == 0)
@@ -519,7 +543,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
 
         // Top bar: Back + Mod display name
         ElementBounds backBounds = ElementBounds.Fixed(0, topY, 36, 28);
-        composer.AddActionButton("<", () =>
+        composer.AddIconButton("left", _ =>
         {
             if (_draft is { IsDirty: true })
             {
@@ -531,14 +555,13 @@ public sealed partial class GuiDialogSettings : UiDialogBase
                 DiscardAndReturnHome();
                 RefreshView();
             }
-            return true;
         }, backBounds, "backBtn");
         _hoverTargets.Add(new HoverTarget(backBounds, Text("back"), null));
 
         composer.AddStaticText(
             workspace.DisplayName,
             Theme.Font(Theme.AccentColor, detail: false, bold: true),
-            ElementBounds.Fixed(46, topY + 3, DialogWidth - 50, 26));
+            ElementBounds.Fixed(46, topY + 3, DialogWidth - 566, 26));
 
         double bodyY = topY + HeaderHeight;
         double bodyH = Math.Max(200, DialogHeight - HeaderHeight - FooterHeight);
@@ -940,6 +963,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
                 for (int i = 0; i < line.Fields.Count; i++)
                 {
                     var field = line.Fields[i];
+                    _subTabScrollY["field:" + field.EffectiveId] = Math.Max(0, rowY - 52);
                     ComposeRow(composer, field, sectionEnabled, ReferenceEquals(field, activator), rowY, line, i);
                 }
                 rowY += line.Height + 4;
@@ -985,7 +1009,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         string[] ids = block.Descriptors.Select(d => d.EffectiveId).Where(id => !draft.IsReadOnly(id)).ToArray();
         if (ids.Length == 0) return;
         var bounds = ElementBounds.Fixed(width - 10 - 28, y - 3, 28, 26);
-        var button = AddTintedIconButton(composer, ResolveIconAsset("world"), true, () =>
+        var button = AddTintedIconButton(composer, ResolveIconAsset("textures/icons/world.svg"), true, () =>
         {
             _statusKey = draft.InheritGlobalGroup(ids) ? null : "invalid";
             RefreshView();
@@ -1093,7 +1117,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         string origin = Text("origin-" + state.Origin.ToString().ToLowerInvariant());
         bool pending = state.Pending;
         RichTextComponentBase[] Marker() => new UiRichTextBuilder(capi, Theme)
-            .Text(_draft.Conflicts.Contains(id) ? "!" : pending ? "●" : " ", Theme.Font(PendingGold, detail: true, bold: true)).Build();
+            .Text(_draft.Conflicts.Contains(id) ? "!" : pending ? "<<icon:wpCircle>>" : " ", Theme.Font(PendingGold, detail: true, bold: true)).Build();
         string markerKey = "pending_" + id;
         composer.AddRichTextBlock(Marker(), ElementBounds.Fixed(leftPad, rowY + 8, 18, 22), markerKey);
         int helpIndex = _hoverTargets.Count;
@@ -1121,7 +1145,8 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         // Label (RichText so it scrolls and clips inside BeginClip)
         composer.AddRichTextBlock(
             new UiRichTextBuilder(capi, Theme)
-                .Text(label, enabled ? Theme.BodyFont() : Theme.MutedFont(detail: false))
+                .Text(label, !enabled ? Theme.MutedFont(detail: false) :
+                    id == _searchTarget ? Theme.HighlightFont(detail: false, bold: true) : Theme.BodyFont())
                 .Build(),
             labelBounds,
             "lbl_" + id);
@@ -1147,7 +1172,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
             ElementBounds globeBounds = ElementBounds.Fixed(globeX, rowY + 4, iconBtnW, iconBtnH);
             globe = AddTintedIconButton(
                 composer,
-                ResolveIconAsset("world"),
+                ResolveIconAsset("textures/icons/world.svg"),
                 globeEditable,
                 () =>
                 {
@@ -1163,7 +1188,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
             ElementBounds resetBounds = ElementBounds.Fixed(resetX, rowY + 4, iconBtnW, iconBtnH);
             reset = AddTintedIconButton(
                 composer,
-                ResolveIconAsset("book-2"),
+                ResolveIconAsset("textures/icons/book-2.svg"),
                 enabled,
                 () =>
                 {
@@ -1185,20 +1210,19 @@ public sealed partial class GuiDialogSettings : UiDialogBase
     /// so the per-mod domain is tried first and the library domain is the fallback.
     /// Returning the library location even when missing keeps one clear warning source.
     /// </summary>
-    private AssetLocation ResolveIconAsset(string fileName)
+    private AssetLocation ResolveIconAsset(string path)
     {
         if (!string.IsNullOrEmpty(SelectedModId))
         {
-            var perMod = new AssetLocation($"{SelectedModId}:textures/icons/{fileName}.svg");
+            var perMod = new AssetLocation(SelectedModId, path);
             if (capi.Assets.TryGet(perMod) != null) return perMod;
         }
 
-        var library = new AssetLocation($"seraphsettinglib:textures/icons/{fileName}.svg");
+        var library = new AssetLocation("seraphsettinglib", path);
         if (capi.Assets.TryGet(library) != null) return library;
 
         capi.Logger.Warning(
-            $"[SeraphSettingLib] Settings icon not found: '{fileName}.svg' " +
-            $"(tried '{SelectedModId}:textures/icons/{fileName}.svg' and 'seraphsettinglib:textures/icons/{fileName}.svg').");
+            $"[SeraphSettingLib] Settings icon not found: '{SelectedModId}:{path}' or '{library}'.");
         return library;
     }
 
@@ -1519,10 +1543,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
             }
 
             default:
-                composer.AddRichTextBlock(
-                    new UiRichTextBuilder(capi, Theme).Muted(Text("complex"), detail: true).Build(),
-                    ElementBounds.Fixed(x, y + 4, width, 22),
-                    "ctrlComplex_" + id);
+                ComposeJsonButton(composer, descriptor, current.Token, x, y, width, enabled);
                 break;
         }
     }
@@ -1545,6 +1566,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         int count = _draft!.PendingCount();
         string SaveLabel() => $"{Text("save")} ({count})";
         RichTextComponentBase[] Status() => new UiRichTextBuilder(capi, Theme)
+            .Positive(_statusKey == "saved" ? "<<icon:check>> " : "", detail: false)
             .Text(_statusKey == null ? " " : SettingsApplication.PublicError(_statusKey) != "failed"
                 ? SettingLocalization.GetOrFallback(SelectedModId, _statusKey, Text("failed"))
                 : Text(_statusKey), Theme.HighlightFont(detail: false, bold: false)).Build();
@@ -1654,23 +1676,42 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         return list;
     }
 
-    private void OpenMod(string modId)
+    private void OpenMod(string modId, SettingDescriptor? target = null)
     {
         SettingsWorkspace? workspace = _system.GetWorkspace(modId);
         if (workspace == null) return;
+        bool entering = SelectedModId != modId;
         SelectedModId = modId;
-        _draft = workspace.CreateDraft();
+        if (entering) _draft = workspace.CreateDraft();
         _discard = null;
         _globalAction = null;
         _updateState.Clear();
-        _statusKey = _system.Status(modId);
-        _scrollPos = 0f;
-        SelectDefaultTab(workspace);
+        if (entering)
+        {
+            _statusKey = _system.Status(modId);
+            _scrollPos = _sidebarScrollPos = 0f;
+            SelectDefaultTab(workspace);
+        }
+        if (target != null)
+        {
+            _searchOrigin ??= (_selectedTabId, _selectedSubTabId, _scrollPos, _sidebarScrollPos);
+            _selectedTabId = target.TabId;
+            _selectedSubTabId = target.SubTabId;
+            _searchTarget = target.EffectiveId;
+            _pendingScrollToId = "field:" + _searchTarget;
+            _focusTarget = true;
+            _searching = false;
+            _query = "";
+            _filter = SearchFilter.All;
+            _matches.Clear();
+            _indexes.Clear();
+        }
         RefreshView();
     }
 
     private void DiscardAndReturnHome()
     {
+        ResetSearch();
         _grid?.TryClose();
         _catalogs.Clear();
         SelectedModId = string.Empty;

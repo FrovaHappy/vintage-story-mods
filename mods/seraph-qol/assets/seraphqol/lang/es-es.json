@@ -126,7 +126,7 @@
   "config-highlight-bony-soil-comment": "Emite un tenue polvo de hueso pálido hasta 1,5 bloques sobre suelo con huesos en ruinas. Desactivado por defecto.",
   "config-section-animal-indicators": "Indicadores de animales (al agacharse)",
   "config-enable-animal-sex-indicators": "Sexo, preñez y generación (al agacharse)",
-  "config-enable-animal-sex-indicators-comment": "Al mantener Agacharse (Shift), muestra símbolo de sexo/gestación (♂ / ♀ / ♀+) y la generación en números romanos (I, II, III...) sobre el animal.",
+  "config-enable-animal-sex-indicators-comment": "Mantén Agacharse (Shift) para ver el sexo, la gestación (+) y la generación en números romanos (I, II, III...) sobre el animal.",
   "config-animal-indicator-wild": "Mostrar en animales salvajes (Gen 0)",
   "config-animal-indicator-wild-comment": "Muestra el sexo de los animales salvajes (generación 0) además del ganado domesticado (generación 1 en adelante).",
   "config-animal-indicator-range": "Rango de marcadores animales (bloques)",

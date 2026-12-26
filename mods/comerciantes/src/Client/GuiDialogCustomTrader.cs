@@ -27,7 +27,6 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
     private List<SellSlotValuationEntry> _sellQuotes = [];
     private string _statusMessage = string.Empty;
     private bool _lastStatusError;
-    private ItemStack? _gearIconStack;
 
     public GuiDialogCustomTrader(ICoreClientAPI capi, ITraderClientGateway mod) : base(capi)
     {
@@ -85,16 +84,6 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
             _sellOfferInv.SlotModified += OnSellOfferSlotModified;
         }
         return _sellOfferInv;
-    }
-
-    private ItemStack? GetGearIconStack()
-    {
-        if (_gearIconStack == null)
-        {
-            Item? gear = capi.World.GetItem(new AssetLocation("game", "gear-rusty"));
-            if (gear != null) _gearIconStack = new ItemStack(gear, 1);
-        }
-        return _gearIconStack;
     }
 
     public void UpdateState(TraderStateSyncPacket state, string? statusMessage = null, bool isError = false, bool completed = false)
@@ -526,7 +515,7 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
         return new UiRichTextBuilder(capi, Theme)
             .Text(ComerciantesLang.Get("gui-trade-header-funds"), Theme.BodyFont())
             .Bold($"{_state?.TraderMoney ?? 0} ", detail: false)
-            .ItemIcon(GetGearIconStack(), 18, 2)
+            .Highlight("<<icon:gear>>", detail: false)
             .NewLine()
             .Text(ComerciantesLang.Get("gui-trade-header-rotation"), Theme.BodyFont())
             .Bold(TraderUiHelpers.FormatRotationRemaining(daysLeft), detail: false)
@@ -544,7 +533,6 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
             return rb.Muted(ComerciantesLang.Get("gui-trade-sell-empty", ComerciantesModSystem.SellSlotCount)).Build();
         }
 
-        ItemStack? gear = GetGearIconStack();
         bool first = true;
         foreach (SellSlotValuationEntry q in _sellQuotes.Take(5))
         {
@@ -557,7 +545,7 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
 
             if (!q.IsTradeable)
             {
-                rb.Bold("0 ").ItemIcon(gear, 16, 4).Text($"• {itemName} ")
+                rb.Bold("0 ").Highlight("<<icon:gear>> ", detail: false).Literal($"{itemName} ")
                     .Negative(TraderUiHelpers.Reason(q), detail: true, bold: false);
                 if (q.NextSaleDays > 0)
                     rb.Muted(" ~" + TraderUiHelpers.FormatRotationRemaining(q.NextSaleDays));
@@ -568,13 +556,14 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
             if (q.ConsumedUnits <= 0)
             {
                 int missing = Math.Max(1, lotSize - q.GroupQuantity);
-                rb.Bold("0 ").ItemIcon(gear, 16, 4).Text($"• {itemName} ")
+                rb.Bold("0 ").Highlight("<<icon:gear>> ", detail: false).Literal($"{itemName} ")
                     .Warning(ComerciantesLang.Get("gui-trade-sell-missing", missing), detail: true, bold: false)
                     .Muted(ComerciantesLang.Get("gui-trade-sell-lot-rate", lotSize, q.LotGearPayout));
                 continue;
             }
 
-            rb.Bold(q.TotalPayoutGears == 0 ? "↳ " : $"{q.TotalPayoutGears} ").ItemIcon(gear, 16, 4).Text($"• {itemName} ");
+            rb.Bold(q.TotalPayoutGears == 0 ? "<<icon:right>> " : $"{q.TotalPayoutGears} ")
+                .Highlight("<<icon:gear>> ", detail: false).Literal($"{itemName} ");
 
             if (lotSize > 1 && q.ConsumedLots > 0 && q.ConsumedUnits == lotSize * q.ConsumedLots)
             {
@@ -586,14 +575,14 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
             }
 
             if (q.QuantityInSlot > q.ConsumedUnits)
-                rb.Warning($"({q.QuantityInSlot - q.ConsumedUnits} ↩) ");
+                rb.Warning($"<<icon:return>> {q.QuantityInSlot - q.ConsumedUnits}  ");
             if (Math.Abs(q.DeltaPct) <= 0.5)
             {
                 rb.Muted("0%");
             }
             else
             {
-                rb.Text(SystemUITheme.FormatTrend(q.DeltaPct, spaced: true, includeNeutralPct: false), Theme.TrendFont(q.DeltaPct));
+                rb.Trend(q.DeltaPct, spaced: true, includeNeutralPct: false);
             }
         }
         return rb.Build();
@@ -605,19 +594,18 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
         long sell = ComputeSellTotal();
         bool reviewed = _state is { OperationId: > 0 };
         long net = reviewed ? _state!.PlayerDelta : sell - buy;
-        ItemStack? gear = GetGearIconStack();
 
         var rb = new UiRichTextBuilder(capi, Theme)
             .Text(ComerciantesLang.Get("gui-trade-balance-sell"), Theme.BodyFont())
             .Positive($"+{sell} ", detail: false)
-            .ItemIcon(gear, 18, 2)
+            .Highlight("<<icon:gear>>", detail: false)
             .NewLine()
             .Text(ComerciantesLang.Get("gui-trade-balance-buy"), Theme.BodyFont());
 
         if (buy > 0) rb.Warning($"-{buy} ", detail: false);
         else rb.Muted("0 ", detail: false);
 
-        rb.ItemIcon(gear, 18, 2)
+        rb.Highlight("<<icon:gear>>", detail: false)
             .NewLine()
             .Muted(reviewed ? ComerciantesLang.Get("gui-trade-freight", _state!.TransportFee) : ComerciantesLang.Get("gui-trade-estimate"))
             .NewLine()
@@ -626,7 +614,7 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
         if (net >= 0) rb.Positive($"+{net} ", detail: false);
         else rb.Negative($"{net} ", detail: false);
 
-        rb.ItemIcon(gear, 20, 2);
+        rb.Highlight("<<icon:gear>>", detail: false);
         return rb.Build();
     }
 
@@ -673,7 +661,7 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
         if (q.Source.Length > 0)
             capLines.Add(ComerciantesLang.Get("market-base", $"{q.BaseValue:0.####}", ComerciantesLang.Get("market-" + q.Source),
                 ComerciantesLang.Get("market-" + q.Confidence), $"{q.AffinityMod:0.##}", $"{q.DemandMod:0.##}", $"{q.SaturationMod:0.##}"));
-        if (q.Rule.Length > 0) capLines.Add($"{q.Rule} → {q.SaturationKey}");
+        if (q.Rule.Length > 0) capLines.Add($"{q.Rule}: {q.SaturationKey}");
         return string.Join('\n', capLines) + TraderUiHelpers.Credit(q.Credit);
     }
 

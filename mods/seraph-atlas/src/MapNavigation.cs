@@ -49,7 +49,7 @@ internal sealed partial class MapNavigation : GuiElement
                 .AddDialogBG(ElementBounds.Fill, false)
                 .AddSmallButton(" ", Center, Box(6, 6, 38, 33))
                 .AddSmallButton("+", () => Zoom(0.25f), Box(6, 40, 38, 32))
-                .AddSmallButton("−", () => Zoom(-0.25f), Box(6, 73, 38, 33));
+                .AddSmallButton("-", () => Zoom(-0.25f), Box(6, 73, 38, 33));
             var layers = Part("layers", EnumDialogArea.LeftBottom, 14, -15, 80, 32)
                 .AddSmallButton(Text("layers"), TogglePanel, Box(1, 1, 78, 30));
             panel = Layers(positions);

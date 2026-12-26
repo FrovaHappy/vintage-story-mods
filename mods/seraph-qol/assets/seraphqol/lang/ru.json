@@ -126,7 +126,7 @@
   "config-highlight-bony-soil-comment": "Испускает слабую бледно-костяную пыль до 1,5 блока над костяной почвой в руинах. Выключено по умолчанию.",
   "config-section-animal-indicators": "Индикаторы животных (в приседе)",
   "config-enable-animal-sex-indicators": "Пол, беременность и поколение (Присед)",
-  "config-enable-animal-sex-indicators-comment": "При удержании приседания (Shift) показывает пол, беременность (♂ / ♀ / ♀+) и поколение римскими цифрами (I, II, III...).",
+  "config-enable-animal-sex-indicators-comment": "При удержании приседания (Shift) показывает пол, беременность (+) и поколение римскими цифрами (I, II, III...).",
   "config-animal-indicator-wild": "Показывать у диких животных (Пок. 0)",
   "config-animal-indicator-wild-comment": "Показывает значки пола у диких животных (поколение 0) и домашнего скота (начиная с первого поколения).",
   "config-animal-indicator-range": "Дальность значков животных (блоки)",

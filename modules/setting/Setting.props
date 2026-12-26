@@ -26,9 +26,5 @@
       <Link>assets\seraphsettinglib\lang\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="$(MSBuildThisFileDirectory)assets\seraphsettinglib\textures\icons\*.svg">
-      <Link>assets\$(SettingAssetDomain)\textures\icons\%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
   </ItemGroup>
 </Project>

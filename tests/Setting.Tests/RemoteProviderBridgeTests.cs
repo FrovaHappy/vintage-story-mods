@@ -36,6 +36,7 @@ public sealed class RemoteProviderBridgeTests
             {
                 Id = "Multiplier", JsonKey = "Multiplier", TabId = "main", SubTabId = "general", SectionId = "general",
                 Default = 1.0, Constraints = SettingConstraints.Range(0.1, 10.0, 0.1),
+                Editor = new("number") { Min = 0.1, Max = 10 },
                 Primitive = new FloatSettingPrimitive(), Get = c => c.Multiplier, Set = (c, v) => c.Multiplier = v
             });
         }
@@ -91,6 +92,8 @@ public sealed class RemoteProviderBridgeTests
         SettingsWorkspace workspace = manager.OpenSingleplayer("remotemod", "world")!;
         SettingRegistry schema = workspace.Schema;
         Assert.Equal(2, schema.Descriptors.Count);
+        Assert.Null(schema.Descriptors.Single(d => d.EffectiveId == "Preset").Editor);
+        Assert.Equal(10d, schema.Descriptors.Single(d => d.EffectiveId == "Multiplier").Editor!.Max);
         Assert.Contains(schema.Descriptors, d => d.EffectiveId == "Preset");
         Assert.Equal(SettingPrimitiveKind.Float, schema.Descriptors.Single(d => d.EffectiveId == "Multiplier").PrimitiveKind);
 

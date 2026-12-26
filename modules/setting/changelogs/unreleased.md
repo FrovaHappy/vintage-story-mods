@@ -1,5 +1,13 @@
 # Unreleased
 
+- Fixed JSON wrapping before layout. The editor uses larger text, line numbers, live syntax colors, short inline arrays and a `{ }` formatting button.
+
+- **1.6.0: JSON editor.** Providers can describe complex settings with `SettingDescriptor.Editor`. Hover over a JSON key to highlight its TypeScript declaration. Both panes show localized help and limits in tooltips. Settings validates a private copy and previews provider adjustments before applying to the draft. Clients without permission and fields without compatible metadata get a read-only view. Server commits check declared schemas before conversion.
+
+- **Inline icons (`SystemUI`)**: rich text supports named icons, SVGs, items and blocks. Pending markers, color previews, navigation arrows and the saved checkmark use graphics independent of font coverage.
+
+- **1.5.0: Settings search.** Type at least two characters to open a dropdown over the current settings. Each result shows the setting and its location. Use the wheel or arrow keys to navigate, Tab to cycle filters and Enter to open a setting. Clear filters to return to the original position.
+
 - **1.4.2: Automatic values.** Providers can show localized hints and color swatches that reflect a shared override while editing a draft.
 
 - **1.4.1: Floating icon picker.** The settings card stays visible behind the picker. Closing it restores focus to Settings. Applying a choice updates the draft.

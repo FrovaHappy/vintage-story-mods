@@ -12,9 +12,9 @@ public enum SettingsEnvironment
 public static class SettingsVersion
 {
     public static readonly Version ApiVersion = new(1, 0, 0);
-    public static readonly Version ImplementationVersion = new(1, 4, 2);
+    public static readonly Version ImplementationVersion = new(1, 6, 0);
     public const string ApiVersionString = "1.0.0";
-    public const string ImplementationVersionString = "1.4.2";
+    public const string ImplementationVersionString = "1.6.0";
 
     public static bool IsCompatible(string requiredApiRange, Version? apiVersion = null)
     {
@@ -825,7 +825,8 @@ public sealed partial class SettingsWorkspace
                 if (!draft.InheritGlobal(descriptor.EffectiveId)) return new() { Error = "invalid" };
                 continue;
             }
-            if (!descriptor.TryNormalize(SettingRawValue.From(prop.Value), out SettingRawValue normalized) || normalized.Token == null)
+            if (descriptor.Editor is { } editor && !new JsonEditSession(editor, prop.Value).Validate()
+                || !descriptor.TryNormalize(SettingRawValue.From(prop.Value), out SettingRawValue normalized) || normalized.Token == null)
             {
                 return new SettingCommitResult { Success = false, Error = $"Invalid value for '{descriptor.JsonKey}'." };
             }

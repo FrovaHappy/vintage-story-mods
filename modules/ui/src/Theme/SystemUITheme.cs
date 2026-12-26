@@ -108,15 +108,22 @@ public sealed class SystemUITheme
     }
 
     public static string FormatTrend(double deltaPct, bool spaced = false, bool includeNeutralPct = true)
+        => FormatTrendCore(deltaPct, spaced, includeNeutralPct, "▲", "▼");
+
+    internal static string TrendLabel(double deltaPct, bool rich, bool spaced, bool includeNeutralPct)
+        => FormatTrendCore(deltaPct, spaced, includeNeutralPct, rich ? "<<icon:up>>" : "", rich ? "<<icon:down>>" : "");
+
+    private static string FormatTrendCore(double deltaPct, bool spaced, bool includeNeutralPct, string up, string down)
     {
         string sep = spaced ? " " : string.Empty;
+        string gap = up.Length > 0 ? sep : "";
         if (deltaPct > 0.5)
         {
-            return $"▲{sep}+{deltaPct.ToString("0.#", CultureInfo.InvariantCulture)}%";
+            return $"{up}{gap}+{deltaPct.ToString("0.#", CultureInfo.InvariantCulture)}%";
         }
         if (deltaPct < -0.5)
         {
-            return $"▼{sep}{deltaPct.ToString("0.#", CultureInfo.InvariantCulture)}%";
+            return $"{down}{gap}{deltaPct.ToString("0.#", CultureInfo.InvariantCulture)}%";
         }
         return includeNeutralPct
             ? $"={sep}{deltaPct.ToString("0.#", CultureInfo.InvariantCulture)}%"

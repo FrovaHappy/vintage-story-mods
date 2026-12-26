@@ -1,5 +1,10 @@
 # Unreleased
 
+- **Interface icons**: the prospecting legend, navigation arrows, color previews, pending changes and save confirmation use graphics independent of font coverage.
+
+- When Atlas hosts Settings, compatible mods can open a JSON editor with larger text, syntax highlighting and a TypeScript reference. Hover over a key to see help and highlight its declaration.
+- Search Atlas settings by name, help, category or JSON key and jump to a result without losing draft edits.
+
 ## Changed
 
 <!-- change: SA-042; action: change; summary: Use the game's spiral waypoint icon for translocators. -->

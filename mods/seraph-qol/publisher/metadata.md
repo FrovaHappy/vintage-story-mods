@@ -1,5 +1,10 @@
 # Publisher Metadata — Seraph QoL (`seraphqol`)
 
+Settings: Ctrl+Alt+O → Search. Find a setting by translated text or JSON key and filter by server authority, pending edits or saved customizations.
+
+The shared Settings window shows highlighted JSON and field types for compatible mods. Hover over a field in either pane for help. QoL keeps its existing field visibility.
+Gold dots mark unsaved settings and a checkmark confirms a successful save. Animal sex badges are drawn independently of the selected font.
+
 ## Ficha ModDB
 
 - **Nombre público:** Seraph QoL

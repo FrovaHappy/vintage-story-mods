@@ -1,5 +1,21 @@
 # Seraph Atlas · Rendimiento y almacenamiento
 
+## 2026-12-25 · Editor JSON compartido
+
+El resaltado utiliza una textura del tamaño de la página visible que se vuelve a dibujar al editar o recomponer. El cursor y la selección siguen a cargo del control del juego.
+
+El editor se crea al abrir un ajuste compatible. La sesión mantiene una copia del ajuste y genera el contrato TypeScript al abrir. Al repintar el JSON se registran las posiciones de las claves visibles y su declaración. El panel lateral actualiza su textura al desplazarse, recomponer o cambiar la propiedad resaltada. El tooltip reutiliza su textura mientras el cursor sigue sobre la misma propiedad. Atlas no añade campos editables ni trabajo al renderizado del mapa. Falta medir la apertura con colecciones grandes en partida.
+
+## 2026-12-25 · Índice SVG
+
+Los siete colores de prospección se dibujan al componer el fondo del panel. Se eliminan siete elementos de texto. Las flechas usan iconos del juego. Falta medir la apertura del panel en partida.
+
+El índice se calcula al compilar. Atlas conserva 212 iconos elegibles en el mapa y 2 de Settings (1 965 959 bytes sin comprimir). El cliente no recorre el catálogo compartido. Falta comprobar el renderizado en partida.
+
+## 2026-12-25 · Buscador compartido de Settings 1.5.0
+
+Atlas con Settings 1.5.0, Debug y Release. El índice se construye al abrir el buscador y se reutiliza entre consultas. El desplegable dibuja hasta cinco resultados y conserva la textura entre cambios de selección o consulta sin recomponer la configuración al escribir. No cambia la persistencia de terreno. Pendientes la latencia en partida y una nueva comparación de B/chunk con las mismas copias de terreno.
+
 ## 2026-12-24 · Espiral de translocadores (SA-042)
 
 Atlas `0.1.0-dev.0` Debug, Vintage Story 1.22.7. `OptionalLocalSnapshotRoundTrip` verificó 5.273 chunks SP en copias compactadas a 4 KiB: vanilla 12.304,31 B/chunk y Atlas LZ4 4.611,01 B/chunk. Los extremos comparten una máscara de espiral y su contorno. Pendiente medir el coste gráfico en ambas vistas en SP y MP.

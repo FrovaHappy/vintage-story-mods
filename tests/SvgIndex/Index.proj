@@ -1,0 +1,19 @@
+<Project DefaultTargets="Verify">
+  <PropertyGroup>
+    <SettingAssetDomain>demo</SettingAssetDomain>
+  </PropertyGroup>
+  <Import Project="../../modules/ui/SvgIndex.targets" />
+  <ItemGroup>
+    <Content Include="references.json" />
+    <Compile Include="references.cs.txt" />
+    <SvgUse Include="icons/lock-slot.svg" />
+  </ItemGroup>
+  <Target Name="Verify" DependsOnTargets="IndexModSvg">
+    <ItemGroup>
+      <Expected Include="assets/demo/textures/icons/map.svg;assets/demo/textures/icons/world.svg;assets/demo/textures/icons/lock-slot.svg;assets/demo/textures/compass/direction-marker.svg" />
+      <Actual Include="@(_SelectedSvg->'%(Link)')" />
+      <Missing Include="@(Expected)" Exclude="@(Actual)" />
+    </ItemGroup>
+    <Error Condition="'@(Missing)' != '' Or '@(Actual->Count())' != '4'" Text="Missing: @(Missing); got: @(Actual)" />
+  </Target>
+</Project>

@@ -46,7 +46,7 @@ public sealed class InventoryButtonsComposer : IDisposable
             if (!cfg.HideSortButton)
             {
                 string sortTip = SeraphQoLLang.Get("tooltip-sort", SeraphQoLLang.GetSortOrderName(cfg.SortOrder));
-                AddIconButton(composer, titleBar, addedButtons, "seraphqol-inv-sort", "sort", sortTip, cursorX, y,
+                AddIconButton(composer, titleBar, addedButtons, "seraphqol-inv-sort", "textures/icons/sort.svg", sortTip, cursorX, y,
                     () => { _modSystem.RequestSortFromClient(backpackInventory.InventoryID); return true; },
                     delta => _modSystem.CycleSortOrderFromClient(delta));
                 cursorX -= Spacing;
@@ -54,13 +54,13 @@ public sealed class InventoryButtonsComposer : IDisposable
 
             if (!cfg.HideStoreNearbyButton && _modSystem.SharedState.Policy.Inventory.StoreNearbyEnabled)
             {
-                AddIconButton(composer, titleBar, addedButtons, "seraphqol-inv-store-nearby", "store-nearby",
+                AddIconButton(composer, titleBar, addedButtons, "seraphqol-inv-store-nearby", "textures/icons/store-nearby.svg",
                     SeraphQoLLang.Get("tooltip-store-nearby"), cursorX, y,
                     () => { _modSystem.RequestStoreNearbyFromClient(); return true; });
                 cursorX -= Spacing;
             }
 
-            AddToggleButton(composer, titleBar, addedButtons, "seraphqol-inv-favorite", "favorite",
+            AddToggleButton(composer, titleBar, addedButtons, "seraphqol-inv-favorite", "textures/icons/favorite.svg",
                 FavoriteColor,
                 _modSystem.Favorites.IsFavoriteModeActive,
                 SeraphQoLLang.Get("tooltip-favorite-mode"),
@@ -79,7 +79,7 @@ public sealed class InventoryButtonsComposer : IDisposable
                 });
             cursorX -= Spacing;
 
-            AddToggleButton(composer, titleBar, addedButtons, "seraphqol-inv-lock", "lock-slot",
+            AddToggleButton(composer, titleBar, addedButtons, "seraphqol-inv-lock", "textures/icons/lock-slot.svg",
                 LockColor,
                 _modSystem.LockedSlots.IsLockModeActive,
                 SeraphQoLLang.Get("tooltip-lock-slot-mode"),
@@ -100,7 +100,7 @@ public sealed class InventoryButtonsComposer : IDisposable
 
             if (!cfg.HideStackPerishablesButton)
             {
-                AddToggleButton(composer, titleBar, addedButtons, "seraphqol-inv-stack-perishables", "stack-perishables",
+            AddToggleButton(composer, titleBar, addedButtons, "seraphqol-inv-stack-perishables", "textures/icons/stack-perishables.svg",
                     StackColor,
                     cfg.StackPerishables,
                     SeraphQoLLang.Get("tooltip-stack-perishables"),
@@ -151,7 +151,7 @@ public sealed class InventoryButtonsComposer : IDisposable
             if (!cfg.HideSortButton)
             {
                 string sortTip = SeraphQoLLang.Get("tooltip-sort", SeraphQoLLang.GetSortOrderName(cfg.SortOrder));
-                AddIconButton(composer, titleBar, addedButtons, "seraphqol-cont-sort", "sort", sortTip, cursorX, y,
+                AddIconButton(composer, titleBar, addedButtons, "seraphqol-cont-sort", "textures/icons/sort.svg", sortTip, cursorX, y,
                     () => { _modSystem.RequestSortFromClient(containerInventory.InventoryID); return true; },
                     delta => _modSystem.CycleSortOrderFromClient(delta));
                 cursorX -= Spacing;
@@ -159,7 +159,7 @@ public sealed class InventoryButtonsComposer : IDisposable
 
             if (!cfg.HideQuickStoreButton)
             {
-                AddIconButton(composer, titleBar, addedButtons, "seraphqol-cont-quick-store", "quick-store",
+                AddIconButton(composer, titleBar, addedButtons, "seraphqol-cont-quick-store", "textures/icons/quick-store.svg",
                     SeraphQoLLang.Get("tooltip-quick-store"), cursorX, y,
                     () => { _modSystem.RequestQuickStoreFromClient(containerInventory.InventoryID); return true; });
             }
@@ -256,7 +256,7 @@ public sealed class InventoryButtonsComposer : IDisposable
         GuiElementDialogTitleBar? ownerTitleBar,
         ICollection<SvgToolbarButton> addedButtons,
         string key,
-        string iconName,
+        string iconPath,
         string tooltip,
         double x,
         double y,
@@ -266,7 +266,7 @@ public sealed class InventoryButtonsComposer : IDisposable
         if (composer.GetElement(key) != null) return;
 
         ElementBounds bounds = ElementBounds.Fixed(x, y, ButtonSize, ButtonSize);
-        var asset = new AssetLocation(SeraphQoLLang.Domain, $"textures/icons/{iconName}.svg");
+        var asset = new AssetLocation(SeraphQoLLang.Domain, iconPath);
         var btn = new SvgIconButton(_capi, _modSystem.ClientTheme, asset, tooltip, onClick, bounds, onWheel, ownerTitleBar);
         composer.AddInteractiveElement(btn, key);
         addedButtons.Add(btn);
@@ -277,7 +277,7 @@ public sealed class InventoryButtonsComposer : IDisposable
         GuiElementDialogTitleBar? ownerTitleBar,
         ICollection<SvgToolbarButton> addedButtons,
         string key,
-        string iconName,
+        string iconPath,
         int activeColor,
         bool initialState,
         string tooltip,
@@ -288,7 +288,7 @@ public sealed class InventoryButtonsComposer : IDisposable
         if (composer.GetElement(key) != null) return;
 
         ElementBounds bounds = ElementBounds.Fixed(x, y, ButtonSize, ButtonSize);
-        var asset = new AssetLocation(SeraphQoLLang.Domain, $"textures/icons/{iconName}.svg");
+        var asset = new AssetLocation(SeraphQoLLang.Domain, iconPath);
         var btn = new SvgIconToggleButton(_capi, _modSystem.ClientTheme, asset, activeColor, initialState, tooltip, onToggle, bounds, ownerTitleBar);
         composer.AddInteractiveElement(btn, key);
         addedButtons.Add(btn);

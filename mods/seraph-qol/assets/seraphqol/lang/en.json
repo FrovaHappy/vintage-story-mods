@@ -126,7 +126,7 @@
   "config-highlight-bony-soil-comment": "Emit faint pale-bone dust up to 1.5 blocks above bony soil in ruins. Disabled by default.",
   "config-section-animal-indicators": "Animal indicators (sneak)",
   "config-enable-animal-sex-indicators": "Animal sex & generation markers (Sneak)",
-  "config-enable-animal-sex-indicators-comment": "Hold Sneak (Shift) to show sex, pregnancy (♂ / ♀ / ♀+) and Roman numeral generation (I, II, III...) above nearby animals.",
+  "config-enable-animal-sex-indicators-comment": "Hold Sneak (Shift) to show sex, pregnancy (+) and Roman numeral generation (I, II, III...) above nearby animals.",
   "config-animal-indicator-wild": "Include wild animals (Gen 0)",
   "config-animal-indicator-wild-comment": "Shows sex badges on wild animals (generation 0) as well as bred livestock (generation 1 and later).",
   "config-animal-indicator-range": "Animal marker range (blocks)",

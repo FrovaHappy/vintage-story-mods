@@ -27,7 +27,6 @@ public sealed class GuiDialogTraderDirectory : UiDialogBase
 
     private readonly ITraderClientGateway _mod;
     private KnownTradersSyncPacket? _snapshot;
-    private ItemStack? _gearStack;
     private string _selectedArchetype = string.Empty;
 
     private readonly List<InventoryGeneric> _sellDisplayInvs = [];
@@ -52,16 +51,6 @@ public sealed class GuiDialogTraderDirectory : UiDialogBase
     {
         _snapshot = packet;
         RefreshView();
-    }
-
-    private ItemStack? GetGearIcon()
-    {
-        if (_gearStack == null)
-        {
-            Item? gear = capi.World.GetItem(new AssetLocation("game", "gear-rusty"));
-            if (gear != null) _gearStack = new ItemStack(gear, 1);
-        }
-        return _gearStack;
     }
 
     private void BuildArchetypeFilterOptions(out string[] values, out string[] names, out int selectedIndex)
@@ -158,7 +147,6 @@ public sealed class GuiDialogTraderDirectory : UiDialogBase
         composer.BeginClip(clipBounds);
         composer.BeginChildElements(scrollContainerBounds);
 
-        ItemStack? gear = GetGearIcon();
         Vec3d? playerPos = capi.World.Player?.Entity?.Pos?.XYZ;
         AssetLocation inspectIcon = new(ComerciantesLang.Domain, "textures/icons/close-deal.svg");
         AssetLocation mapIcon = new(ComerciantesLang.Domain, "textures/icons/map.svg");
@@ -233,7 +221,7 @@ public sealed class GuiDialogTraderDirectory : UiDialogBase
                 var metaRb = new UiRichTextBuilder(capi, Theme)
                     .Text(ComerciantesLang.Get("gui-dir-meta-funds"))
                     .Bold($"{trader.TraderMoney} ")
-                    .ItemIcon(gear, 16, 4)
+                    .Highlight("<<icon:gear>> ", detail: false)
                     .Text(ComerciantesLang.Get("gui-dir-meta-rotation"))
                     .Bold(rotStr)
                     .Text(ComerciantesLang.Get("gui-dir-meta-seen"))

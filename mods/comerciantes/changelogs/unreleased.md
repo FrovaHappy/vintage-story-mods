@@ -1,3 +1,12 @@
 # Unreleased
 
+- **Known issue** (reported by the user in chat, 2026-12-25): four stacks of two flax seeds show a quote of 6 gears instead of the expected maximum of 4 at the reported two-for-one rate. The final payment remains unverified.
+
+- Trade prices use a gold gear, a bent arrow before returned quantities and solid trend triangles without compass letters.
+
+- **Interface icons (`SystemUI`)**: price trends, lot rates, returned units, settings navigation and save confirmation use graphical icons. Plain tooltips use signed percentages and localized exchange rates.
+
+- Edit prosperity, requests, saturation groups, saturation caps and item values in Advanced settings. Hover over a JSON key to highlight its TypeScript declaration. Both panes show descriptions and limits in tooltips. Use `{ }` to format, apply to the draft, then save in Settings. Players without admin access can inspect and copy the rules.
+- Search settings by name, help, category or JSON key. Filter for pending changes, saved customizations or server rules.
+
 - **Shared settings**: Support client-only mods such as Seraph Atlas in the same settings dialog.
