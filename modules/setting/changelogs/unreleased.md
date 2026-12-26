@@ -1,5 +1,7 @@
 # Unreleased
 
+- Settings 1.8.1 supports nested styles in translations. Save confirmations and pending counts follow localized word order. Global previews keep values literal.
+
 - Show the active Settings version and host mod in the selector. Render search results above icons and scrollbars.
 
 - Settings 1.8.0: add local favorites, basic and advanced views and clipboard JSON import/export by mod and authority. Review imports before applying them as one undoable draft edit.

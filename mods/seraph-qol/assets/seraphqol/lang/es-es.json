@@ -344,7 +344,7 @@
   "config-item-activity-scan-interval-comment": "Frecuencia con la que se procesan los cambios del inventario. Valores altos reducen el uso de CPU pero retrasan ligeramente las notificaciones.",
   "hotkey-item-activity-history": "[SeraphQoL] Abrir Historial de Actividad de Ítems",
   "itemactivity-history-title": "Historial de Actividad de Ítems",
-  "itemactivity-history-empty": "No hay actividad reciente de ítems registrada.",
+  "itemactivity-history-empty": "<<muted>>No hay actividad reciente de ítems registrada.<</muted>>",
   "itemactivity-filter-all": "Todos",
   "itemactivity-filter-pickups": "Recogidos (+)",
   "itemactivity-filter-drops": "Tirados (-)",

@@ -1,5 +1,7 @@
 # Unreleased
 
+- The empty activity history and shared Settings messages support translated emphasis and nested styles.
+
 - The mod selector identifies the Settings host and version. Search results render above icons and scrollbars.
 
 - Star settings and switch between basic and advanced views. Import and export clipboard JSON separately for client and server.

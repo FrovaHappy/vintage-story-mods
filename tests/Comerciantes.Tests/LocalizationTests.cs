@@ -7,6 +7,21 @@ namespace Comerciantes.Tests;
 
 public sealed class LocalizationTests
 {
+    [Fact]
+    public void RichTradeMessagesOwnTheirValuesAndIcons()
+    {
+        foreach (var lang in LoadAllLangFiles().Values)
+        {
+            Assert.DoesNotContain("gui-trade-section-wanted-prefix", lang.Keys);
+            Assert.DoesNotContain("gui-trade-section-wanted-bonus", lang.Keys);
+            Assert.Contains("<<positive>>", lang["gui-trade-wanted-bonus"]);
+            Assert.Contains("{0}", lang["gui-trade-wanted-bonus"]);
+            Assert.Contains("<<icon:gear>>", lang["gui-trade-header"]);
+            Assert.Contains("<<icon:gear>>", lang["gui-dir-meta"]);
+            Assert.Contains("<<icon:right>>", lang["gui-trade-incomplete"]);
+        }
+    }
+
     private static readonly string[] SupportedLocales = ["en", "es-es", "es-419", "ru"];
 
     [Fact]

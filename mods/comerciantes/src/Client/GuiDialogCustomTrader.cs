@@ -227,7 +227,8 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
         // Pie de ventana en 3 columnas: info izquierda, resumen central, botones derecha
         if (_state.Progress is { } progress)
             composer.AddRichTextBlock(new UiRichTextBuilder(capi, Theme)
-                .Muted(TraderUiHelpers.Progress(progress, _state.CurrentTotalDays)).Build(),
+                .Localized("tradersoverhaul:market-progress", Theme.MutedFont(),
+                    TraderUiHelpers.ProgressArguments(progress, _state.CurrentTotalDays)).Build(),
                 ElementBounds.Fixed(rightX + 10, topY + 362, rightCardW - 20, 48), "progress");
         double footerY = topY + 416;
 
@@ -501,11 +502,10 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
 
     private RichTextComponentBase[] BuildWantedHeaderRichText()
     {
-        var header = new UiRichTextBuilder(capi, Theme)
-            .Text(ComerciantesLang.Get("gui-trade-section-wanted-prefix"), Theme.TitleFont());
-        if (_state is { TraderRewardBonusPct: > 0 })
-            header.Positive(ComerciantesLang.Get("gui-trade-section-wanted-bonus", $"{_state.TraderRewardBonusPct:0}"), detail: false, bold: false);
-        return header.Build();
+        var bonus = _state?.TraderRewardBonusPct ?? 0;
+        return new UiRichTextBuilder(capi, Theme).Localized(bonus > 0
+            ? "tradersoverhaul:gui-trade-wanted-bonus" : "tradersoverhaul:gui-trade-wanted",
+            Theme.TitleFont(), $"{bonus:0}").Build();
     }
 
     private RichTextComponentBase[] BuildHeaderRichText()
@@ -513,15 +513,8 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
         double daysLeft = _state != null ? Math.Max(0, _state.NextRefreshTotalDays - _state.CurrentTotalDays) : 0;
         string mode = ComerciantesLang.GetEconomyModeName(_state?.EconomyModeCode);
         return new UiRichTextBuilder(capi, Theme)
-            .Text(ComerciantesLang.Get("gui-trade-header-funds"), Theme.BodyFont())
-            .Bold($"{_state?.TraderMoney ?? 0} ", detail: false)
-            .Highlight("<<icon:gear>>", detail: false)
-            .NewLine()
-            .Text(ComerciantesLang.Get("gui-trade-header-rotation"), Theme.BodyFont())
-            .Bold(TraderUiHelpers.FormatRotationRemaining(daysLeft), detail: false)
-            .NewLine()
-            .Text(ComerciantesLang.Get("gui-trade-header-mode"), Theme.BodyFont())
-            .Bold(mode, detail: false)
+            .Localized("tradersoverhaul:gui-trade-header", Theme.BodyFont(), _state?.TraderMoney ?? 0,
+                TraderUiHelpers.FormatRotationRemaining(daysLeft), mode)
             .Build();
     }
 
@@ -530,7 +523,7 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
         var rb = new UiRichTextBuilder(capi, Theme);
         if (_sellQuotes.Count == 0)
         {
-            return rb.Muted(ComerciantesLang.Get("gui-trade-sell-empty", ComerciantesModSystem.SellSlotCount)).Build();
+            return rb.Localized("tradersoverhaul:gui-trade-sell-empty", Theme.MutedFont(), ComerciantesModSystem.SellSlotCount).Build();
         }
 
         bool first = true;
@@ -545,10 +538,9 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
 
             if (!q.IsTradeable)
             {
-                rb.Bold("0 ").Highlight("<<icon:gear>> ", detail: false).Literal($"{itemName} ")
-                    .Negative(TraderUiHelpers.Reason(q), detail: true, bold: false);
-                if (q.NextSaleDays > 0)
-                    rb.Muted(" ~" + TraderUiHelpers.FormatRotationRemaining(q.NextSaleDays));
+                rb.Localized(q.NextSaleDays > 0 ? "tradersoverhaul:gui-trade-unavailable-until"
+                    : "tradersoverhaul:gui-trade-unavailable", null, itemName, TraderUiHelpers.Reason(q),
+                    q.NextSaleDays > 0 ? TraderUiHelpers.FormatRotationRemaining(q.NextSaleDays) : "");
                 continue;
             }
 
@@ -556,34 +548,24 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
             if (q.ConsumedUnits <= 0)
             {
                 int missing = Math.Max(1, lotSize - q.GroupQuantity);
-                rb.Bold("0 ").Highlight("<<icon:gear>> ", detail: false).Literal($"{itemName} ")
-                    .Warning(ComerciantesLang.Get("gui-trade-sell-missing", missing), detail: true, bold: false)
-                    .Muted(ComerciantesLang.Get("gui-trade-sell-lot-rate", lotSize, q.LotGearPayout));
+                rb.Localized("tradersoverhaul:gui-trade-incomplete", null, itemName, missing, lotSize, q.LotGearPayout);
                 continue;
             }
 
-            rb.Bold(q.TotalPayoutGears == 0 ? "<<icon:right>> " : $"{q.TotalPayoutGears} ")
-                .Highlight("<<icon:gear>> ", detail: false).Literal($"{itemName} ");
-
-            if (lotSize > 1 && q.ConsumedLots > 0 && q.ConsumedUnits == lotSize * q.ConsumedLots)
-            {
-                rb.Bold($"{lotSize}×{q.ConsumedLots} ");
-            }
-            else if (q.ConsumedUnits > 1)
-            {
-                rb.Bold($"×{q.ConsumedUnits} ");
-            }
+            string quantity = lotSize > 1 && q.ConsumedLots > 0 && q.ConsumedUnits == lotSize * q.ConsumedLots
+                ? ComerciantesLang.Get("gui-trade-lots", lotSize, q.ConsumedLots)
+                : q.ConsumedUnits > 1 ? ComerciantesLang.Get("gui-trade-units", q.ConsumedUnits) : "";
+            rb.Localized(q.TotalPayoutGears == 0 ? "tradersoverhaul:gui-trade-grouped"
+                : "tradersoverhaul:gui-trade-quote", null, itemName, quantity, q.TotalPayoutGears);
 
             if (q.QuantityInSlot > q.ConsumedUnits)
-                rb.Warning($"<<icon:return>> {q.QuantityInSlot - q.ConsumedUnits}  ");
-            if (Math.Abs(q.DeltaPct) <= 0.5)
+                rb.Localized("tradersoverhaul:gui-trade-return", null, q.QuantityInSlot - q.ConsumedUnits);
+            rb.Localized(q.DeltaPct switch
             {
-                rb.Muted("0%");
-            }
-            else
-            {
-                rb.Trend(q.DeltaPct, spaced: true, includeNeutralPct: false);
-            }
+                > 0.5 => "tradersoverhaul:gui-trade-rise",
+                < -0.5 => "tradersoverhaul:gui-trade-fall",
+                _ => "tradersoverhaul:gui-trade-flat"
+            }, null, $"{q.DeltaPct:0.#}");
         }
         return rb.Build();
     }
@@ -595,34 +577,21 @@ public sealed class GuiDialogCustomTrader : UiDialogBase
         bool reviewed = _state is { OperationId: > 0 };
         long net = reviewed ? _state!.PlayerDelta : sell - buy;
 
-        var rb = new UiRichTextBuilder(capi, Theme)
-            .Text(ComerciantesLang.Get("gui-trade-balance-sell"), Theme.BodyFont())
-            .Positive($"+{sell} ", detail: false)
-            .Highlight("<<icon:gear>>", detail: false)
-            .NewLine()
-            .Text(ComerciantesLang.Get("gui-trade-balance-buy"), Theme.BodyFont());
-
-        if (buy > 0) rb.Warning($"-{buy} ", detail: false);
-        else rb.Muted("0 ", detail: false);
-
-        rb.Highlight("<<icon:gear>>", detail: false)
-            .NewLine()
-            .Muted(reviewed ? ComerciantesLang.Get("gui-trade-freight", _state!.TransportFee) : ComerciantesLang.Get("gui-trade-estimate"))
-            .NewLine()
-            .Text(ComerciantesLang.Get("gui-trade-balance-net"), Theme.TitleFont());
-
-        if (net >= 0) rb.Positive($"+{net} ", detail: false);
-        else rb.Negative($"{net} ", detail: false);
-
-        rb.Highlight("<<icon:gear>>", detail: false);
-        return rb.Build();
+        return new UiRichTextBuilder(capi, Theme)
+            .Localized("tradersoverhaul:gui-trade-balance-sell", Theme.BodyFont(), sell).NewLine()
+            .Localized(buy > 0 ? "tradersoverhaul:gui-trade-balance-buy" : "tradersoverhaul:gui-trade-balance-zero",
+                Theme.BodyFont(), buy).NewLine()
+            .Localized(reviewed ? "tradersoverhaul:gui-trade-freight" : "tradersoverhaul:gui-trade-estimate",
+                Theme.MutedFont(), _state?.TransportFee ?? 0).NewLine()
+            .Localized(net >= 0 ? "tradersoverhaul:gui-trade-balance-net" : "tradersoverhaul:gui-trade-balance-loss",
+                Theme.TitleFont(), net).Build();
     }
 
     private RichTextComponentBase[] BuildStatusRichText()
     {
         var rb = new UiRichTextBuilder(capi, Theme);
         if (string.IsNullOrEmpty(_statusMessage)) return rb.Build();
-        return (_lastStatusError ? rb.Negative(_statusMessage) : rb.Positive(_statusMessage)).Build();
+        return rb.Literal(_statusMessage, _lastStatusError ? Theme.NegativeFont(true, true) : Theme.PositiveFont(true, true)).Build();
     }
 
     private string GetSellSlotTooltip(int slotIndex)

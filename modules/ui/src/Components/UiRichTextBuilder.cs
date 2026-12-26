@@ -23,12 +23,43 @@ public sealed class UiRichTextBuilder
         if (string.IsNullOrEmpty(text)) return this;
         font ??= _theme.DetailFont();
         if (!text.Contains("<<", StringComparison.Ordinal)) return Literal(text, font);
-        foreach (var run in InlineMarkup.Parse(text))
+        return Append(InlineMarkup.Parse(text), font);
+    }
+
+    public UiRichTextBuilder Message(string template, CairoFont? font, params object[] arguments) =>
+        Append(InlineMarkup.Format(template, arguments), font ?? _theme.DetailFont());
+
+    public UiRichTextBuilder Localized(string key, CairoFont? font = null, params object[] arguments) =>
+        Message(Vintagestory.API.Config.Lang.GetUnformatted(key), font, arguments);
+
+    private UiRichTextBuilder Append(IEnumerable<InlineMarkup.Run> runs, CairoFont original)
+    {
+        foreach (var run in runs)
         {
+            var font = Styled(original, run.Style);
             if (run.Kind == "") Literal(run.Value, font);
             else if (!TryAppend(run, font)) Literal($"[{run.Value}]", font);
         }
         return this;
+    }
+
+    private CairoFont Styled(CairoFont original, InlineMarkup.Style style)
+    {
+        if (style == default) return original;
+        var font = original.Clone();
+        if (style.Bold) font.WithWeight(Cairo.FontWeight.Bold);
+        if (style.Size > 0) font.WithFontSize(style.Size);
+        return style.Color switch
+        {
+            null => font,
+            "gold" => font.WithColor(_theme.HighlightColor),
+            "positive" => font.WithColor(_theme.PositiveColor),
+            "negative" => font.WithColor(_theme.NegativeColor),
+            "warning" => font.WithColor(_theme.WarningColor),
+            "muted" => font.WithColor(_theme.MutedColor),
+            var rgb => font.WithColor([Convert.ToByte(rgb[1..3], 16) / 255d,
+                Convert.ToByte(rgb[3..5], 16) / 255d, Convert.ToByte(rgb[5..7], 16) / 255d, 1])
+        };
     }
 
     public UiRichTextBuilder Literal(string text, CairoFont? font = null)
@@ -56,7 +87,7 @@ public sealed class UiRichTextBuilder
 
         if (run.Kind == "icon" && InlineMarkup.IsArrow(code))
         {
-            _components.Add(new InlineArrow(_capi, code, font));
+            _components.Add(new InlineTradeIcon(_capi, code, font));
             return true;
         }
 
@@ -69,8 +100,10 @@ public sealed class UiRichTextBuilder
         }
 
         string path = InlineMarkup.SvgPath(code);
-        if (_capi.Assets.TryGet(new AssetLocation(path)) == null) return false;
-        VectorIcon(code, path, font);
+        var asset = _capi.Assets.TryGet(new AssetLocation(path));
+        if (asset == null) return false;
+        if (code == "gear") _components.Add(new InlineTradeIcon(_capi, code, font, asset));
+        else VectorIcon(code, path, font);
         return true;
     }
 
@@ -121,15 +154,32 @@ public sealed class UiRichTextBuilder
     public RichTextComponentBase[] Build() => _components.ToArray();
 
     // Keep the game's wrapping and align the shape with the middle of the digits.
-    private sealed class InlineArrow(ICoreClientAPI api, string code, CairoFont style)
-        : IconComponent(api, code, null, style)
+    private sealed class InlineTradeIcon : IconComponent
     {
+        private readonly IAsset? _svg;
+        private readonly double _size;
+
+        public InlineTradeIcon(ICoreClientAPI api, string code, CairoFont style, IAsset? svg = null)
+            : base(api, code, null, style)
+        {
+            _svg = svg;
+            var bounds = BoundsPerLine[0];
+            (_size, bounds.Width) = InlineMarkup.TradeIcon(code, bounds.Height);
+        }
+
         public override void ComposeElements(Cairo.Context ctx, Cairo.ImageSurface surface)
         {
             var bounds = BoundsPerLine[0];
-            double em = bounds.Width;
-            double x = bounds.X + em * .5;
-            double y = bounds.Y + font.GetFontExtents().Ascent - em * .35;
+            double em = bounds.Height;
+            double x = bounds.X + bounds.Width * .5;
+            double y = bounds.Y + font.GetFontExtents().Ascent - em * (_svg != null ? .29 : .36);
+            if (_svg != null)
+            {
+                int size = (int)Math.Round(_size);
+                capi.Gui.DrawSvg(_svg, surface, (int)Math.Round(x - size * .5), (int)Math.Round(y - size * .5),
+                    size, size, Vintagestory.API.MathTools.ColorUtil.ColorFromRgba(font.Color));
+                return;
+            }
             ctx.Save();
             ctx.SetSourceRGBA(font.Color[0], font.Color[1], font.Color[2], font.Color[3]);
             if (iconName == "return")
@@ -146,10 +196,10 @@ public sealed class UiRichTextBuilder
             }
             else
             {
-                double h = em * (iconName == "up" ? .25 : -.25);
+                double h = _size * (iconName == "up" ? .34 : -.34);
                 ctx.MoveTo(x, y - h);
-                ctx.LineTo(x + em * .36, y + h);
-                ctx.LineTo(x - em * .36, y + h);
+                ctx.LineTo(x + _size * .5, y + h);
+                ctx.LineTo(x - _size * .5, y + h);
                 ctx.Fill();
             }
             ctx.Restore();

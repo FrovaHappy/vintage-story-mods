@@ -424,14 +424,17 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         var descriptor = preview.Descriptor;
         string id = descriptor.EffectiveId;
         double x = (DialogWidth - 760) / 2;
-        string message = Text("global-info", Preview(descriptor, preview.Global), Preview(descriptor, preview.Value));
-        double height = MeasureRichTextHeight(message, Theme.BodyFont(), 720) + 140;
+        var global = Preview(descriptor, preview.Global);
+        var value = Preview(descriptor, preview.Value);
+        RichTextComponentBase[] Message() => new UiRichTextBuilder(capi, Theme)
+            .Localized("seraphsettinglib:global-info", Theme.BodyFont(), global, value).Build();
+        double height = MeasureRichTextHeight(Message(), 720) + 140;
         double y = topY + (DialogHeight - height) / 2;
         double buttonY = y + height - 52;
         composer.AddPanelCard(x, y, 760, height, Theme);
         composer.AddStaticText(GetLabel(descriptor), Theme.HighlightFont(detail: false, bold: true),
             ElementBounds.Fixed(x + 20, y + 16, 720, 46));
-        composer.AddRichTextBlock(new UiRichTextBuilder(capi, Theme).Text(message, Theme.BodyFont()).Build(),
+        composer.AddRichTextBlock(Message(),
             ElementBounds.Fixed(x + 20, y + 66, 720, height - 130), "globalInfo");
         composer.AddActionButton(Text("inherit"), () =>
         {
@@ -1022,7 +1025,11 @@ public sealed partial class GuiDialogSettings : UiDialogBase
     private double MeasureRichTextHeight(string text, CairoFont font, double width)
     {
         if (string.IsNullOrWhiteSpace(text)) return 0;
-        var components = new UiRichTextBuilder(capi, Theme).Text(text, font).Build();
+        return MeasureRichTextHeight(new UiRichTextBuilder(capi, Theme).Text(text, font).Build(), width);
+    }
+
+    private double MeasureRichTextHeight(RichTextComponentBase[] components, double width)
+    {
         var probe = new GuiElementRichtext(capi, components, ElementBounds.Fixed(0, 0, width, 1));
         probe.BeforeCalcBounds();
         double height = probe.Bounds.fixedHeight;
@@ -1079,10 +1086,10 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         int count = _draft!.PendingCount(tab, sub, section);
         RichTextComponentBase[] Content()
         {
-            var builder = new UiRichTextBuilder(capi, Theme).Text(title, font);
+            var builder = new UiRichTextBuilder(capi, Theme);
             if (count > 0)
-                builder.Text((title.Length > 0 ? " " : "") + $"({count})", Theme.Font(Theme.DirtyColor, detail: true, bold: true));
-            else if (title.Length == 0) builder.Text(" ");
+                builder.Localized(title.Length > 0 ? "seraphsettinglib:pending-title" : "seraphsettinglib:pending-count", font, count, title);
+            else builder.Text(title.Length == 0 ? " " : title, font);
             return builder.Build();
         }
         composer.AddRichTextBlock(Content(), ElementBounds.Fixed(x, y, width, height), key);
@@ -1638,10 +1645,11 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         int count = _draft!.PendingCount();
         string SaveLabel() => $"{Text("save")} ({count})";
         RichTextComponentBase[] Status() => new UiRichTextBuilder(capi, Theme)
-            .Positive(_statusKey == "saved" ? "<<icon:check>> " : "", detail: false)
-            .Text(_statusKey == null ? " " : SettingsApplication.PublicError(_statusKey) != "failed"
+            .Localized(_statusKey == "saved" ? "seraphsettinglib:saved-message" : "seraphsettinglib:status-message",
+                Theme.HighlightFont(detail: false, bold: false),
+                _statusKey == null ? " " : SettingsApplication.PublicError(_statusKey) != "failed"
                 ? SettingLocalization.GetOrFallback(SelectedModId, _statusKey, Text("failed"))
-                : _statusKey == "saved" ? ConfirmedStatus() : Text(_statusKey), Theme.HighlightFont(detail: false, bold: false)).Build();
+                : _statusKey == "saved" ? ConfirmedStatus() : Text(_statusKey)).Build();
         composer.AddRichTextBlock(Status(), ElementBounds.Fixed(0, footerY, DialogWidth, 26), "status");
         footerY += 30;
         string? lastStatus = _statusKey;

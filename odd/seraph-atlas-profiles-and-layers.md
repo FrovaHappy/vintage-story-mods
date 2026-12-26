@@ -26,7 +26,7 @@ Cada preset incluye las capacidades del anterior. La [matriz detallada](../mods/
 | Vanilla+ | Búsqueda de marcadores, navegación a coordenadas permitidas, cuadrícula y control de nieve. | Ocultar nieve conserva el relieve y los colores naturales sin etiquetas de recursos. |
 | Explorador | Translocadores descubiertos, recorridos, distancias, topografía, meteorología local y resúmenes de prospección propia. | Consultar pendientes y muestras propias sin mostrar la roca subyacente. |
 | Erudito | Geología, recursos, fertilidad, vegetación, clima regional, datos compartidos autorizados y análisis avanzados. | Combinar geología y prospección sin activar automáticamente la creación de marcadores. |
-| Personalizado | Copia editable e independiente de cualquier preset. | Partir de Explorador, añadir geología y mantener desactivados fertilidad y marcado automático. |
+| Personalizado (Custom) | Única configuración editable, inicializable desde cualquier preset. | Partir de Explorador, añadir geología y mantener desactivados fertilidad y marcado automático. |
 
 Usar Vanilla+ en instalaciones nuevas. Migrar ajustes existentes a Personalizado conservando las ayudas que ya utilizaba el jugador. Dejar las nuevas ayudas opcionales desactivadas en esa copia. Conservar el alcance global y por mundo de Settings. Requerir confirmación al reemplazar Personalizado y consentimiento expreso para acciones que crean marcadores o comparten información.
 
@@ -123,7 +123,6 @@ Usar Vanilla+ en instalaciones nuevas. Migrar ajustes existentes a Personalizado
 
 Estas tareas quedan fuera del cierre inicial. Véanse las [dependencias del roadmap](../mods/seraph-atlas/docs/plan.md#roadmap-posterior-a-la-primera-versión).
 
-- [ ] Tras la renovación de la UI/UX de Settings, permitir varios perfiles personalizados con nombre. Migrar la copia editable inicial conservando ajustes y alcance por mundo.
 - [ ] Añadir restricciones administrables por servidor para captura, consulta y acciones. Aplicarlas al conectarse y al cambiar permisos, incluso con Erudito o Personalizado y datos locales anteriores.
 - [ ] Incorporar intercambio voluntario de marcadores y prospección. Validar remitente, destinatarios y permisos. Conservar procedencia y evitar duplicados; probar revocación y reconexión.
 - [ ] Incorporar sincronización entre dos perfiles. Definir el alcance de los datos al vincularlos, resolver ediciones simultáneas y permitir desvinculación sin mezclar cartografías de identidades distintas.

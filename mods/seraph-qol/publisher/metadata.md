@@ -1,5 +1,7 @@
 # Publisher Metadata — Seraph QoL (`seraphqol`)
 
+Activity history and shared Settings support localized rich text.
+
 The selector shows the Settings version and host mod. Star favorites and switch to basic view. Import and export client settings and server rules separately via the clipboard. Review changes before applying them. Exports exclude private inventory data.
 
 Disabled controls keep their values visible. Hover over the label for a highlighted prerequisite or click it to open that setting.

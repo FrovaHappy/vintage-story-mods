@@ -344,7 +344,7 @@
   "config-item-activity-scan-interval-comment": "Как часто обрабатываются изменения инвентаря. Большие значения снижают нагрузку на ЦП, но немного задерживают оповещения.",
   "hotkey-item-activity-history": "[SeraphQoL] Открыть историю активности предметов",
   "itemactivity-history-title": "История активности предметов",
-  "itemactivity-history-empty": "Нет записей недавней активности предметов.",
+  "itemactivity-history-empty": "<<muted>>Нет записей недавней активности предметов.<</muted>>",
   "itemactivity-filter-all": "Все",
   "itemactivity-filter-pickups": "Подобранные (+)",
   "itemactivity-filter-drops": "Выброшенные (-)",

@@ -22,6 +22,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\modules\ui\UI.csproj" />
+    <Content Include="../../modules/setting/assets/seraphsettinglib/lang/*.json" Link="settings/%(Filename).json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../mods/comerciantes/assets/tradersoverhaul/lang/*.json" Link="trade/%(Filename).json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../mods/seraph-qol/assets/seraphqol/lang/*.json" Link="qol/%(Filename).json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

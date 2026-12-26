@@ -1,5 +1,7 @@
 # Seraph Atlas · Development preview
 
+Shared Settings supports localized emphasis and icon placement.
+
 The selector shows the Settings version and host mod. Star favorites, switch to basic view and export client settings to the clipboard. Review imported JSON before applying it and use Undo to restore your previous draft.
 
 Settings tooltips highlight property names and distinguish active values from pending changes.

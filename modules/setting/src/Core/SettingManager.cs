@@ -12,9 +12,9 @@ public enum SettingsEnvironment
 public static class SettingsVersion
 {
     public static readonly Version ApiVersion = new(1, 0, 0);
-    public static readonly Version ImplementationVersion = new(1, 8, 0);
+    public static readonly Version ImplementationVersion = new(1, 8, 1);
     public const string ApiVersionString = "1.0.0";
-    public const string ImplementationVersionString = "1.8.0";
+    public const string ImplementationVersionString = "1.8.1";
 
     public static bool IsCompatible(string requiredApiRange, Version? apiVersion = null)
     {

@@ -1,5 +1,9 @@
 # Unreleased
 
+- Aligned gear icons with prices at 90% of the font size and added proportional spacing around gear and trend icons.
+
+- Translated trade and directory messages control icon placement, emphasis and value order. Item and trader names display literally.
+
 - The mod selector identifies the Settings host and version. Search results render above icons and scrollbars.
 
 - Star favorite settings, switch to basic view and export or review shared settings JSON before saving.

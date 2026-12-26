@@ -95,7 +95,7 @@ public sealed class GuiDialogItemActivityHistory : UiDialogBase
         if (filtered.Count == 0)
         {
             var rtb = new UiRichTextBuilder(capi, Theme);
-            rtb.Muted(Lang.Get("seraphqol:itemactivity-history-empty")).NewLine();
+            rtb.Localized("seraphqol:itemactivity-history-empty");
             composer.AddRichtext(rtb.Build(), listBounds, "historyText");
             return;
         }

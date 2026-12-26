@@ -344,7 +344,7 @@
   "config-item-activity-scan-interval-comment": "How often inventory changes are processed. Higher values reduce CPU use but delay notifications slightly.",
   "hotkey-item-activity-history": "[SeraphQoL] Toggle Item Activity History",
   "itemactivity-history-title": "Item Activity History",
-  "itemactivity-history-empty": "No recent item activity recorded.",
+  "itemactivity-history-empty": "<<muted>>No recent item activity recorded.<</muted>>",
   "itemactivity-filter-all": "All",
   "itemactivity-filter-pickups": "Pickups (+)",
   "itemactivity-filter-drops": "Drops (-)",

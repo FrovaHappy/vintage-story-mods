@@ -19,6 +19,8 @@
 
 ## Changed
 
+- Shared Settings translations control pending counts, emphasis and save icon placement.
+
 <!-- change: SA-042; action: change; summary: Use the game's spiral waypoint icon for translocators. -->
 - **Translocators** now use the spiral waypoint icon with your marker size, outline width and opacity.
 

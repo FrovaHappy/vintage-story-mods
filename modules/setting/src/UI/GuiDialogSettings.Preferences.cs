@@ -53,7 +53,7 @@ public sealed partial class GuiDialogSettings
         var hidden = draft.Workspace.VisibleDescriptors.Where(d => d.Advanced).ToArray();
         int pending = hidden.Count(d => draft.IsPending(d.EffectiveId));
         RichTextComponentBase[] Count() => new UiRichTextBuilder(capi, Theme)
-            .Text(Text("advanced-pending", pending), Theme.DetailFont()).Build();
+            .Localized("seraphsettinglib:advanced-pending", Theme.DetailFont(), pending).Build();
         composer.AddRichTextBlock(Count(), ElementBounds.Fixed(593, y + 4, 363, 26), "hiddenCount");
         _updateState.Add(() =>
         {

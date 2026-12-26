@@ -90,14 +90,8 @@ public sealed class GuiDialogTraderDirectory : UiDialogBase
         int totalKnown = _snapshot?.Traders.Count ?? 0;
 
         var headerRb = new UiRichTextBuilder(capi, Theme)
-            .Text(ComerciantesLang.Get("gui-dir-header-refresh"), Theme.BodyFont())
-            .Bold(ComerciantesLang.Get(isLive ? "gui-dir-mode-live" : "gui-dir-mode-snapshot"), detail: false)
-            .Text(ComerciantesLang.Get("gui-dir-header-known"), Theme.BodyFont())
-            .Bold($"{totalKnown}", detail: false)
-            .Text(ComerciantesLang.Get("gui-dir-header-instant"), Theme.BodyFont());
-
-        if (instantTrade) headerRb.Positive(ComerciantesLang.Get("gui-dir-instant-active"), detail: false);
-        else headerRb.Muted(ComerciantesLang.Get("gui-dir-instant-inactive"), detail: false);
+            .Localized(instantTrade ? "tradersoverhaul:gui-dir-header-active" : "tradersoverhaul:gui-dir-header-inactive",
+                Theme.BodyFont(), ComerciantesLang.Get(isLive ? "gui-dir-mode-live" : "gui-dir-mode-snapshot"), totalKnown);
 
         composer.AddRichTextBlock(headerRb.Build(), ElementBounds.Fixed(4, topY + 5, 626, 24), "dirHeaderInfo");
 
@@ -120,9 +114,7 @@ public sealed class GuiDialogTraderDirectory : UiDialogBase
             composer.AddPanelCard(0, listY, DialogWidth, 72, Theme);
             composer.AddRichTextBlock(
                 new UiRichTextBuilder(capi, Theme)
-                    .Warning(ComerciantesLang.Get(totalKnown == 0 ? "gui-dir-empty-title" : "gui-dir-filter-empty"))
-                    .NewLine()
-                    .Muted(ComerciantesLang.Get("gui-dir-empty-subtitle"))
+                    .Localized(totalKnown == 0 ? "tradersoverhaul:gui-dir-empty-title" : "tradersoverhaul:gui-dir-filter-empty")
                     .Build(),
                 ElementBounds.Fixed(14, listY + 14, DialogWidth - 28, 46),
                 "dirEmpty");
@@ -166,13 +158,8 @@ public sealed class GuiDialogTraderDirectory : UiDialogBase
             composer.AddDynamicPanelCard(0, y, ListViewportWidth, cardH, Theme, $"dirCardBg_{idx}");
 
             var titleRb = new UiRichTextBuilder(capi, Theme)
-                .Highlight(traderName, detail: false, bold: true)
-                .Text($" {archetypeName}", Theme.BodyFont());
-
-            if (hasUpdatedList)
-            {
-                titleRb.Muted($" {ComerciantesLang.Get("gui-dir-new-list")}", detail: false);
-            }
+                .Localized(hasUpdatedList ? "tradersoverhaul:gui-dir-entry-new" : "tradersoverhaul:gui-dir-entry",
+                    Theme.BodyFont(), traderName, archetypeName);
 
             composer.AddRichTextBlock(titleRb.Build(), ElementBounds.Fixed(12, y + 10, 424, 24), $"dirTitle_{idx}");
 
@@ -219,17 +206,9 @@ public sealed class GuiDialogTraderDirectory : UiDialogBase
                 string seenStr = TraderUiHelpers.FormatLastSeenAgo(currentDays, trader.LastSeenTotalDays);
 
                 var metaRb = new UiRichTextBuilder(capi, Theme)
-                    .Text(ComerciantesLang.Get("gui-dir-meta-funds"))
-                    .Bold($"{trader.TraderMoney} ")
-                    .Highlight("<<icon:gear>> ", detail: false)
-                    .Text(ComerciantesLang.Get("gui-dir-meta-rotation"))
-                    .Bold(rotStr)
-                    .Text(ComerciantesLang.Get("gui-dir-meta-seen"))
-                    .Bold(seenStr)
-                    .Text(ComerciantesLang.Get("gui-dir-meta-distance"))
-                    .Bold($"~{dist:0}m");
-                if (instantTrade && trader.TransportRatePerUnit > 0)
-                    metaRb.Muted(ComerciantesLang.Get("gui-dir-freight", $"{trader.TransportRatePerUnit:0.####}"));
+                    .Localized(instantTrade && trader.TransportRatePerUnit > 0
+                        ? "tradersoverhaul:gui-dir-meta-freight" : "tradersoverhaul:gui-dir-meta",
+                        null, trader.TraderMoney, rotStr, seenStr, $"{dist:0}", $"{trader.TransportRatePerUnit:0.####}");
 
                 composer.AddRichTextBlock(metaRb.Build(), ElementBounds.Fixed(12, y + 40, ListViewportWidth - 24, 22), $"dirMeta_{idx}");
 
@@ -291,11 +270,9 @@ public sealed class GuiDialogTraderDirectory : UiDialogBase
                 // Grilla derecha: Necesito (+X% mas) (5x2)
                 composer.AddDynamicPanelCard(541, y + 66, 268, 138, Theme, $"dirWantCardBg_{idx}");
                 var wantHeaderRb = new UiRichTextBuilder(capi, Theme)
-                    .Text(ComerciantesLang.Get("gui-trade-section-wanted-prefix"), Theme.TitleFont());
-                if (trader.TraderRewardBonusPct > 0)
-                {
-                    wantHeaderRb.Positive(ComerciantesLang.Get("gui-trade-section-wanted-bonus", $"{trader.TraderRewardBonusPct:0}"), detail: false, bold: false);
-                }
+                    .Localized(trader.TraderRewardBonusPct > 0
+                        ? "tradersoverhaul:gui-trade-wanted-bonus" : "tradersoverhaul:gui-trade-wanted",
+                        Theme.TitleFont(), $"{trader.TraderRewardBonusPct:0}");
                 composer.AddRichTextBlock(wantHeaderRb.Build(), ElementBounds.Fixed(549, y + 72, 252, 22), $"dirWantTitle_{idx}");
                 composer.AddStockSlotGridOnly(
                     wantInv,
@@ -309,7 +286,8 @@ public sealed class GuiDialogTraderDirectory : UiDialogBase
 
             if (trader.Progress is { } progress)
                 composer.AddRichTextBlock(new UiRichTextBuilder(capi, Theme)
-                    .Muted(TraderUiHelpers.Progress(progress, isLive ? currentDays : trader.LastSeenTotalDays)).Build(),
+                    .Localized("tradersoverhaul:market-progress", Theme.MutedFont(),
+                        TraderUiHelpers.ProgressArguments(progress, isLive ? currentDays : trader.LastSeenTotalDays)).Build(),
                     ElementBounds.Fixed(12, y + cardH - 50, ListViewportWidth - 24, 48), $"dirProgress_{idx}");
             if (idx < _filteredTraders.Count - 1)
             {

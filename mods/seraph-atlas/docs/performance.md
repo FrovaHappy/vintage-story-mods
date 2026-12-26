@@ -1,5 +1,10 @@
 # Seraph Atlas · Rendimiento y almacenamiento
 
+## 2026-12-26 · Traducciones de Settings
+
+El análisis de estilos ocurre al construir cada mensaje. Solo se clonan fuentes
+para tramos con estilo. No se añade trabajo al renderizado del mapa.
+
 ## 2026-12-26 · Preferencias e intercambio de ajustes
 
 El selector consulta el anfitrión del cliente al componer el menú. La importación y exportación usan el portapapeles bajo demanda. Se validan los ajustes al revisar y confirmar la importación. El buscador dibuja la textura existente por encima de los iconos y las barras de desplazamiento.

@@ -43,9 +43,9 @@ internal static class TraderUiHelpers
     public static string Credit(int credit) => credit <= 0 ? "" :
         "\n" + ComerciantesLang.Get("market-credit", $"{(double)credit / PriceCalculator.Scale:0.######}");
 
-    public static string Progress(MarketProgress p, double day) =>
-        ComerciantesLang.Get("market-progress", p.Level, p.Points, p.Qualified, p.Required,
-            $"{p.Pending:0.#}", FormatRotationRemaining(p.Closes - day), $"{p.Capital:0.##}", $"{p.Capacity:0.##}");
+    public static object[] ProgressArguments(MarketProgress p, double day) =>
+        [p.Level, p.Points, p.Qualified, p.Required, $"{p.Pending:0.#}",
+            FormatRotationRemaining(p.Closes - day), $"{p.Capital:0.##}", $"{p.Capacity:0.##}"];
 
     public static string Reason(SellSlotValuationEntry quote) => ComerciantesLang.Get(quote.Reason switch
     {

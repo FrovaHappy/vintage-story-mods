@@ -6,7 +6,9 @@ El [ODD de implementación](../../../odd/seraph-atlas.md) recoge el alcance vige
 
 **25/12/2026.** El [ODD de perfiles, terreno y capas](../../../odd/seraph-atlas-profiles-and-layers.md) reúne las decisiones de implementación y los criterios de aceptación para avanzar por etapas sin duplicar el seguimiento en el ODD principal.
 
-**25/12/2026.** Vanilla+ será el perfil inicial. Separar la captura de la visualización permite cambiar de perfil sin perder observaciones anteriores. Los perfiles con nombre dependen de la renovación de Settings. Las funciones de administración y colaboración quedan fuera de la primera versión.
+**26/12/2026.** Personalizado (Custom) cubre la edición de preferencias con una única configuración editable. Se descarta gestionar varias copias con nombre. Settings ya está actualizado y permite avanzar con el selector.
+
+**25/12/2026.** Vanilla+ será el perfil inicial. Separar la captura de la visualización permite cambiar de perfil sin perder observaciones anteriores. Las funciones de administración y colaboración quedan fuera de la primera versión.
 
 ### Ajuste en Settings
 
@@ -56,7 +58,6 @@ Cada columna indica funciones disponibles, incluidas las previstas. «Sí» perm
 
 | Hito | Alcance | Dependencia |
 | --- | --- | --- |
-| Perfiles personalizados con nombre | Crear, duplicar, renombrar, seleccionar y eliminar varios perfiles. Conservar la copia Personalizado existente. | Renovación de la UI/UX de Settings. |
 | Administración multijugador | Permitir al administrador restringir funciones de Atlas, incluida la captura y consulta de geología y yacimientos. Las restricciones prevalecen sobre cualquier preset. | Política de servidor y compatibilidad con clientes y servidores sin esta extensión. |
 | Colaboración | Compartir marcadores y lecturas de prospección de forma voluntaria, con destinatarios y permisos explícitos. | Administración multijugador y control de acceso. |
 | Sincronización de dos perfiles | Vincular dos perfiles con consentimiento, delimitar los datos sincronizados y permitir desvincularlos. | Identidad estable, permisos y resolución de conflictos. |
