@@ -206,6 +206,8 @@
   "config-max-physical-trade-distance-comment": "Максимально допустимое расстояние до торговца для совершения сделки",
   "mode-custom": "Пользовательский",
   "config-buy-price-multiplier": "Множитель цены покупки",
+  "config-buy-price-multiplier-example": "Базовая цена 10 шестерёнок: {0} до других поправок.",
+  "config-sell-payout-multiplier-example": "Базовая выплата 10 шестерёнок: {0} до других поправок.",
   "config-buy-price-multiplier-comment": "Множитель цены, которую платит игрок при покупке у торговца (1.0 = обычно, 5.0 = наценка 500 %).",
   "config-sell-payout-multiplier": "Множитель выплаты за продажу",
   "config-sell-payout-multiplier-comment": "Множитель итоговой выплаты, которую получает игрок при продаже (1.0 = обычно, 5.0 = ×5).",

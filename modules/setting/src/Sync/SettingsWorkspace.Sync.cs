@@ -6,6 +6,15 @@ public sealed partial class SettingsWorkspace
 {
     internal bool Replica { get; set; }
     internal bool RefreshPending { get; private set; }
+    internal SettingApplication[] ConfirmedActions { get; private set; } = [];
+    private readonly Dictionary<string, JToken> _deferredValues = new(StringComparer.OrdinalIgnoreCase);
+    internal SettingRawValue Effective(string id) => SettingRawValue.From(_deferredValues.GetValueOrDefault(id) ?? _values[id]);
+
+    private void Confirm(IEnumerable<string> ids)
+    {
+        ConfirmedActions = ids.Select(id => Field(id)?.Applies).OfType<SettingApplication>()
+            .Where(mode => mode != SettingApplication.Save).Distinct().ToArray();
+    }
     internal bool Ready => ClientOnly || _receivedSnapshot;
     internal bool Blocked { get; private set; }
     internal int SchemaVersion => _runtime.Provider.SchemaVersion;
@@ -32,6 +41,7 @@ public sealed partial class SettingsWorkspace
 
     private void Rebase(SettingsDraft draft)
     {
+        draft.ClearHistory();
         foreach (var d in AllDescriptors)
         {
             if (IsMultiplayer && d.Authority == SettingAuthority.Client) continue;

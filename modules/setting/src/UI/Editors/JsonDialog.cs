@@ -16,6 +16,55 @@ internal sealed class JsonDialog : UiDialogBase
     private readonly bool compatible;
     private List<string> pages;
     private int page;
+    private sealed record DocumentState(string[] Pages, int Page);
+    private readonly EditHistory<DocumentState> history = new();
+    private DocumentState? typing;
+    private DocumentState Snapshot() => new(pages.ToArray(), page);
+
+    private void Remember(DocumentState before, bool merge = false)
+    {
+        var after = Snapshot();
+        if (before.Pages.SequenceEqual(after.Pages))
+        {
+            if (merge) history.RemoveLast();
+            typing = null;
+            return;
+        }
+        static int Size(DocumentState state) => state.Pages.Sum(p => 40 + p.Length * 2);
+        history.Push(before, after, Size(before) + Size(after), merge);
+    }
+
+    private void ChangePage(string value)
+    {
+        if (value == pages[page]) return;
+        bool merge = typing != null;
+        typing ??= Snapshot();
+        pages[page] = value;
+        Remember(typing, merge);
+    }
+
+    private void Travel(bool redo)
+    {
+        typing = null;
+        if (!history.Move(redo, out var state)) return;
+        pages = state.Pages.ToList();
+        page = state.Page;
+        message = "";
+        RefreshView();
+        ui.FocusElement(ui.GetElement("document").TabIndex);
+    }
+
+    public override void OnKeyDown(KeyEvent args)
+    {
+        if (args.CtrlPressed && (GlKeys)args.KeyCode is GlKeys.Z or GlKeys.Y)
+        {
+            args.Handled = true;
+            if (!locked && !discard && preview == null) Travel(args.KeyCode == (int)GlKeys.Y);
+            return;
+        }
+        if (args.KeyCode == (int)GlKeys.Enter) typing = null;
+        base.OnKeyDown(args);
+    }
     private bool discard, stale, closing;
     private (JToken Candidate, List<string> Pages, int Page)? preview;
     private string message = "";
@@ -29,7 +78,7 @@ internal sealed class JsonDialog : UiDialogBase
     public override bool UnregisterOnClose => true;
     public override double DrawOrder => 0.2;
     public override bool CaptureAllInputs() => IsOpened();
-    public override void OnMouseDown(MouseEvent args) { base.OnMouseDown(args); args.Handled = true; }
+    public override void OnMouseDown(MouseEvent args) { typing = null; base.OnMouseDown(args); args.Handled = true; }
     public override void OnMouseUp(MouseEvent args) { base.OnMouseUp(args); args.Handled = true; }
     public override void OnMouseMove(MouseEvent args) { base.OnMouseMove(args); args.Handled = true; }
     public override void OnMouseWheel(MouseWheelEventArgs args)
@@ -168,6 +217,7 @@ internal sealed class JsonDialog : UiDialogBase
     protected override void ComposeContent(GuiComposer composer, ElementBounds contentBounds)
     {
         ui = composer;
+        typing = null;
         top = contentBounds.fixedY;
         if (discard)
         {
@@ -177,7 +227,7 @@ internal sealed class JsonDialog : UiDialogBase
             return;
         }
         var area = new JsonTextArea(capi, Box(54, 44, 460, 396), Theme.DetailFont(), pages,
-            page, !locked && preview == null, contract);
+            page, !locked && preview == null, contract, ChangePage);
         ui.AddInteractiveElement(area, "document");
         ui.AddStaticText("JSON", Theme.HighlightFont(), Box(4, 5, 72));
         ui.AddStaticText(T("json-contract"), Theme.HighlightFont(), Box(530, 5, 430));
@@ -188,12 +238,16 @@ internal sealed class JsonDialog : UiDialogBase
             Button("{ }", 96, 0, 46, () =>
             {
                 if (!ValidateInput()) return;
+                var before = Snapshot();
                 pages = JsonPages.Split(edit.Formatted);
                 page = Math.Min(page, pages.Count - 1);
+                Remember(before);
                 message = "";
                 RefreshView();
             });
             ui.AddHoverText(T("json-format"), Theme.DetailFont(), 230, Box(96, 0, 46), "formatHelp");
+            Button(T("undo"), 176, 510, 128, () => Travel(false));
+            Button(T("redo"), 536, 510, 128, () => Travel(true));
         }
         Button(T("json-copy"), 152, 0, 172, () => capi.Forms.SetClipboardText(Document));
         if (!locked && preview == null) Button(T("json-paste"), 334, 0, 180, () =>
@@ -201,8 +255,10 @@ internal sealed class JsonDialog : UiDialogBase
             var text = capi.Forms.GetClipboardText();
             if (text is { Length: > 0 and <= JsonEditSession.MaxChars })
             {
+                var before = Snapshot();
                 pages = JsonPages.Split(text.ReplaceLineEndings("\n"));
                 page = 0;
+                Remember(before);
                 message = "";
             }
             else message = T("json-limit");

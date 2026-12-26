@@ -86,6 +86,11 @@ public sealed class RemoteProviderAdapter : ISettingsProvider, ISettingHook
             GridKey = gridKey ?? "",
             AutomaticText = json.Value<string>("automaticText") ?? "",
             Editor = JsonField.Read(json["editor"]),
+            Requires = json.Value<string>("requires"),
+            Applies = Enum.TryParse<SettingApplication>(json.Value<string>("applies"), out var mode) ? mode : null,
+            Unit = json.Value<string>("unit"),
+            Example = json.Value<bool?>("example") == true ? value =>
+                SettingModuleHub.Invoke<string>(_remoteHost, "GetSettingExample", id, value) ?? "" : null,
             OverrideId = json.Value<string>("overrideId") ?? "",
             Grid = gridKey == null ? null : () => JsonConvert.DeserializeObject<SettingGridChoice[]>(
                 SettingModuleHub.Invoke<string>(_remoteHost, "GetSettingGridJson", id) ?? "[]") ?? [],

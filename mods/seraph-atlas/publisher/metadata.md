@@ -1,5 +1,9 @@
 # Seraph Atlas · Development preview
 
+Settings tooltips highlight property names and distinguish active values from pending changes.
+
+Expand a section in the review tree to compare saved and proposed values, jump to a field or revert it. Undo and redo are available before saving.
+
 Settings: Ctrl+Alt+O → Search. Find an Atlas option by translated text or JSON key, then clear filters to return to the original position.
 
 The shared Settings window shows highlighted JSON and field types for compatible mods. Hover over a field in either pane for help. Atlas marker rules remain in the client file.

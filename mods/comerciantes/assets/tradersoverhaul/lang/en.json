@@ -206,6 +206,8 @@
   "config-max-physical-trade-distance-comment": "Maximum allowed distance to the trader to perform a trade",
   "mode-custom": "Custom",
   "config-buy-price-multiplier": "Buy price multiplier",
+  "config-buy-price-multiplier-example": "Base price of 10 gears: {0} before other modifiers.",
+  "config-sell-payout-multiplier-example": "Base payout of 10 gears: {0} before other modifiers.",
   "config-buy-price-multiplier-comment": "Multiplier applied to the price the player pays when buying from traders (1.0 = normal, 5.0 = 500% markup).",
   "config-sell-payout-multiplier": "Sell payout multiplier",
   "config-sell-payout-multiplier-comment": "Multiplier applied to the final payout the player receives when selling (1.0 = normal, 5.0 = ×5).",

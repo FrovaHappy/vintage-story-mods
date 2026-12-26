@@ -1,5 +1,9 @@
 # Publisher Metadata — Seraph QoL (`seraphqol`)
 
+Disabled controls keep their values visible. Hover over the label for a highlighted prerequisite or click it to open that setting.
+
+Follow prerequisites from disabled settings, preview alloy quantities and compare changes in a collapsible tree before saving.
+
 Settings: Ctrl+Alt+O → Search. Find a setting by translated text or JSON key and filter by server authority, pending edits or saved customizations.
 
 The shared Settings window shows highlighted JSON and field types for compatible mods. Hover over a field in either pane for help. QoL keeps its existing field visibility.

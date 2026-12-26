@@ -206,6 +206,8 @@
   "config-max-physical-trade-distance-comment": "Distancia máxima permitida respecto al comerciante para intercambiar",
   "mode-custom": "Personalizado",
   "config-buy-price-multiplier": "Multiplicador de precio de compra",
+  "config-buy-price-multiplier-example": "Precio base de 10 engranajes: {0} antes de otros ajustes.",
+  "config-sell-payout-multiplier-example": "Pago base de 10 engranajes: {0} antes de otros ajustes.",
   "config-buy-price-multiplier-comment": "Multiplicador aplicado al precio que paga el jugador al comprar a comerciantes (1.0 = normal, 5.0 = recargo del 500 %).",
   "config-sell-payout-multiplier": "Multiplicador de pago por venta",
   "config-sell-payout-multiplier-comment": "Multiplicador aplicado al pago final que recibe el jugador al vender (1.0 = normal, 5.0 = ×5).",

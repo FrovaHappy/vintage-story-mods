@@ -1,5 +1,14 @@
 # Unreleased
 
+- Review changes now groups pending settings in a collapsible tree with configured and pending values side by side. JSON paths appear under their setting.
+
+- Fixed a crash when moving the pointer over Review changes. Row tooltips now use the bounds of the rendered text.
+
+- Disabled settings retain their controls. Click a blocked label to find its prerequisite. Rich tooltips distinguish requirements, property names and values.
+
+- Settings 1.7.0: providers can declare a boolean prerequisite, units, application timing and a numeric example. Help follows draft values and links blocked fields to their prerequisite.
+- Review pending edits by section and JSON path, jump to a field or revert it. Undo and redo track up to 64 actions within an estimated 4 MiB per history. The JSON editor keeps separate history until Apply.
+
 - Fixed JSON wrapping before layout. The editor uses larger text, line numbers, live syntax colors, short inline arrays and a `{ }` formatting button.
 
 - **1.6.0: JSON editor.** Providers can describe complex settings with `SettingDescriptor.Editor`. Hover over a JSON key to highlight its TypeScript declaration. Both panes show localized help and limits in tooltips. Settings validates a private copy and previews provider adjustments before applying to the draft. Clients without permission and fields without compatible metadata get a read-only view. Server commits check declared schemas before conversion.

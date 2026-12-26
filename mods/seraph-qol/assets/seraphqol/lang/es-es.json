@@ -76,6 +76,7 @@
   "config-enable-alloy-calculator": "Activar Calculadora de Aleaciones",
   "config-enable-alloy-calculator-comment": "Se acopla automáticamente al abrir una fogata con crisol para calcular proporciones sin desperdicio, combustible y depositar con transferencias nativas.",
   "config-alloy-units-per-nugget": "Unidades por pepita",
+  "config-alloy-units-per-nugget-example": "Para alcanzar 100 unidades de un metal: {0} pepitas.",
   "config-alloy-units-per-nugget-comment": "Unidades de metal por pepita usadas como base (en vanilla: 5 por pepita, 100 por lingote).",
   "config-alloy-search-nearby": "Buscar materiales en cofres cercanos",
   "config-alloy-search-nearby-comment": "Opcional: incluye pepitas y combustible de contenedores cercanos a la fogata al calcular y depositar.",

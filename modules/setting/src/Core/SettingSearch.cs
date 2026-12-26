@@ -4,12 +4,13 @@ namespace Modules.Setting;
 
 internal enum SearchFilter { All, Modified, Customized, Server }
 
-internal sealed record SearchResult(string ModId, SettingDescriptor Field, string Label, string Path, string Text);
+internal sealed record SearchResult(string ModId, SettingDescriptor Field, string Label, string Path, string Text, string[] Groups);
 
 internal sealed class SettingSearch
 {
     public const string PathSeparator = " / ";
     private readonly List<SearchResult> entries = [];
+    internal IReadOnlyList<SearchResult> Entries => entries;
 
     public static bool CanSearch(string query)
     {
@@ -38,11 +39,12 @@ internal sealed class SettingSearch
                     && Same(s.Id, section))?.LabelKey ?? "", section)
             ];
             string path = string.Join(PathSeparator, parts.Where(p => !string.IsNullOrWhiteSpace(p)).Distinct());
+            string[] groups = parts[1..];
             foreach (var d in group.OrderBy(d => d.Order))
             {
                 string label = Local(d.LabelKey, d.JsonKey);
                 string text = $"{modId} {path} {label} {Local(d.HelpKey, "")} {d.EffectiveId} {d.JsonKey}";
-                entries.Add(new(modId, d, label, path, text));
+                entries.Add(new(modId, d, label, path, text, groups));
             }
         }
     }

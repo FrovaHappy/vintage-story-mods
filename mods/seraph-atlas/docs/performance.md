@@ -1,5 +1,11 @@
 # Seraph Atlas · Rendimiento y almacenamiento
 
+## 2026-12-26 · Historial y revisión de Settings
+
+La ayuda usa VTML en el tooltip compartido. El movimiento del puntero reutiliza el texto mientras la ayuda no cambie.
+
+El borrador compara los valores tras normalizar cada edición y conserva copias de los cambios. Cada historial admite hasta 64 acciones con un presupuesto estimado de 4 MiB. El editor JSON mantiene otro historial mientras está abierto. La revisión omite las secciones plegadas al calcular diferencias y muestra hasta trece filas del árbol por página. Pendiente medir con documentos grandes en juego.
+
 ## 2026-12-25 · Editor JSON compartido
 
 El resaltado utiliza una textura del tamaño de la página visible que se vuelve a dibujar al editar o recomponer. El cursor y la selección siguen a cargo del control del juego.

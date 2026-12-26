@@ -9,6 +9,7 @@ public sealed class ProviderRoundtripTests
     private sealed class Host(SettingProviderBridge bridge)
     {
         public string GetProviderSchemaJson() => bridge.GetSchemaJson();
+        public string GetSettingExample(string id, double value) => bridge.GetSettingExample(id, value);
         public string TryNormalizeDescriptorJson(string id, string? json, bool present) =>
             bridge.TryNormalizeDescriptorJson(id, json, present);
         public string NormalizeProviderJson(string json, string? key, bool changed, string authority, string context) =>
@@ -17,6 +18,21 @@ public sealed class ProviderRoundtripTests
             bridge.MigrateProviderLayerJson(json, from, to, authority);
         public void OnProviderCommittedJson(string json, string authority, string context) =>
             bridge.OnProviderCommittedJson(json, authority, context);
+    }
+
+    [Fact]
+    public void RemotePriceUsesDraftAndProsperityRequiresSwitch()
+    {
+        var bridge = new SettingProviderBridge(new ComerciantesSettingsProvider());
+        var manager = new SettingManager(new InMemorySettingsStorage());
+        Assert.True(manager.RegisterProvider(new RemoteProviderAdapter(new Host(bridge), bridge.GetMetadataJson()), out _));
+        var draft = manager.OpenSingleplayer("tradersoverhaul", "w")!.CreateDraft();
+        var buy = draft.Workspace.VisibleDescriptors.Single(d => d.Id == "BuyPriceMultiplier");
+        draft.SetValue(buy.Id, SettingRawValue.From(1.5));
+        Assert.Equal("15", draft.Example(buy));
+        draft.SetValue("ProsperityEnabled", SettingRawValue.From(false));
+        Assert.False(draft.CanEdit("Prosperity"));
+        Assert.True(draft.CanEdit("Requests"));
     }
 
     [Fact]

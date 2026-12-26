@@ -90,6 +90,10 @@ public sealed class SettingProviderBridge
                 ["labelKey"] = descriptor.LabelKey,
                 ["helpKey"] = descriptor.HelpKey,
                 ["sectionActivator"] = descriptor.SectionActivator,
+                ["requires"] = descriptor.Requires,
+                ["applies"] = descriptor.Applies?.ToString(),
+                ["unit"] = descriptor.Unit,
+                ["example"] = descriptor.Example != null,
                 ["cardRow"] = descriptor.CardRow,
                 ["gridKey"] = descriptor.Grid == null ? null : descriptor.GridKey,
                 ["automaticText"] = descriptor.AutomaticText,
@@ -109,6 +113,9 @@ public sealed class SettingProviderBridge
             ["descriptors"] = descriptors
         }, Formatting.None);
     }
+
+    public string GetSettingExample(string id, double value) =>
+        _registry.Descriptors.FirstOrDefault(d => d.EffectiveId == id)?.Example?.Invoke(value) ?? "";
 
     public string GetSettingGridJson(string id) => JsonConvert.SerializeObject(
         _registry.Descriptors.FirstOrDefault(d => d.EffectiveId == id)?.Grid?.Invoke() ?? []);

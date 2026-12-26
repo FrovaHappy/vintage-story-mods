@@ -22,7 +22,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
     private const double ScrollbarWidth = 18;
     private const double ScrollbarGap = 6;
     private const double HeaderHeight = 36;
-    private const double FooterHeight = 40;
+    private const double FooterHeight = 70;
 
     private const double SidebarPadding = 8;
     private const double SidebarScrollbarWidth = 12;
@@ -107,6 +107,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
     public void PrepareToOpen()
     {
         _json?.Dismiss();
+        _review = false;
         ResetSearch();
         _grid?.TryClose();
         SelectedModId = string.Empty;
@@ -147,6 +148,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
 
     public override bool TryClose()
     {
+        if (!_forceClose && _review) { EndReview(); return false; }
         if (_json != null)
         {
             if (_forceClose) _json.Dismiss();
@@ -196,6 +198,8 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         _subTabScrollY.Clear();
         _disabledControlKeys.Clear();
         _hoverTargets.Clear();
+        _help.Clear();
+        _draft?.FinishEdit();
         _sliders.Clear();
         _activeTooltipText = null;
 
@@ -219,6 +223,11 @@ public sealed partial class GuiDialogSettings : UiDialogBase
             SelectedModId = string.Empty;
             _draft = null;
             ComposeHome(composer, topY);
+        }
+        else if (_review && _draft != null)
+        {
+            ComposeReview(composer, topY);
+            return;
         }
         else ComposeSettings(composer, workspace, topY);
         ComposeSearchBar(composer, topY);
@@ -298,6 +307,12 @@ public sealed partial class GuiDialogSettings : UiDialogBase
 
     public override void OnMouseWheel(MouseWheelEventArgs args)
     {
+        if (_review)
+        {
+            ReviewPage(args.delta < 0 ? 1 : -1);
+            args.SetHandled(true);
+            return;
+        }
         if (_searching)
         {
             MoveResult(args.delta < 0 ? 1 : -1);
@@ -325,21 +340,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         GuiElementHoverText? tooltip = SingleComposer?.GetHoverText("sharedTooltip");
         if (tooltip == null) return;
 
-        string? matched = null;
-        for (int i = _hoverTargets.Count - 1; i >= 0; i--)
-        {
-            HoverTarget target = _hoverTargets[i];
-            if (target.ClipBounds != null && !target.ClipBounds.PointInside(mouseX, mouseY))
-            {
-                continue;
-            }
-            if (target.Bounds.PointInside(mouseX, mouseY))
-            {
-                matched = target.Text;
-                break;
-            }
-        }
-
+        string? matched = HoverAt(mouseX, mouseY)?.Text;
         if (string.IsNullOrWhiteSpace(matched))
         {
             if (_activeTooltipText != null)
@@ -357,6 +358,24 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         }
         tooltip.SetFollowMouse(true);
         tooltip.SetVisible(true);
+    }
+
+    private HoverTarget? HoverAt(int mouseX, int mouseY)
+    {
+        for (int i = _hoverTargets.Count - 1; i >= 0; i--)
+        {
+            HoverTarget target = _hoverTargets[i];
+            if (target.ClipBounds != null && !SettingHelp.Contains(target.ClipBounds, mouseX, mouseY))
+            {
+                continue;
+            }
+            if (SettingHelp.Contains(target.Bounds, mouseX, mouseY))
+            {
+                return target;
+            }
+        }
+
+        return null;
     }
 
     private void OnScrollbarValueChanged(float value)
@@ -576,7 +595,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         composer.AddHoverText(
             string.Empty,
             Theme.DetailFont(),
-            300,
+            390,
             ElementBounds.Fixed(0, 0, 1, 1),
             "sharedTooltip");
     }
@@ -767,7 +786,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
     {
         double panelX = SidebarWidth + SidebarGap;
         double viewportW = DialogWidth - panelX - ScrollbarGap - ScrollbarWidth;
-        double textWidth = viewportW - (workspace.HasWorldOverrides ? 84 : 48);
+        double textWidth = viewportW - (workspace.HasWorldOverrides ? 118 : 84);
         var schema = workspace.Schema;
 
         // Continuous documentation-style flow: every tab, subtab and section shares one
@@ -858,11 +877,8 @@ public sealed partial class GuiDialogSettings : UiDialogBase
                     measureY += sectionHeadingHeight + 6;
                 }
 
-                if (workspace.HasWorldOverrides)
-                {
-                    double headingY = sectionHeadingY ?? (firstBlockOfPair ? subHeadingY ?? tabHeadingY : null) ?? measureY;
-                    measureY = Math.Max(measureY, headingY + 28);
-                }
+                double headingY = sectionHeadingY ?? (firstBlockOfPair ? subHeadingY ?? tabHeadingY : null) ?? measureY;
+                measureY = Math.Max(measureY, headingY + 28);
                 double boxY = measureY;
                 var lines = SettingCard.Rows(sectionDescriptors, viewportW)
                     .Select(fields => MeasureLine(fields, viewportW / fields.Count, workspace.HasWorldOverrides)).ToList();
@@ -912,7 +928,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         foreach (SectionBlock block in layoutBlocks)
         {
             double headingY = block.SectionHeadingY ?? block.SubTabHeadingY ?? block.TabHeadingY
-                ?? (workspace.HasWorldOverrides ? block.BoxY - 28 : block.BoxY);
+                ?? (block.BoxY - 28);
             void AddHeading(string title, CairoFont font, double y, double height, string key)
             {
                 if (y == headingY)
@@ -945,7 +961,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
 
             if (block.SectionHeadingY == null && block.SubTabHeadingY == null && block.TabHeadingY == null)
                 AddCount(composer, 2, headingY, block.TabId, block.SubTabId, block.SectionId);
-            if (workspace.HasWorldOverrides) ComposeGroupGlobe(composer, block, viewportW, headingY);
+            ComposeGroupActions(composer, block, viewportW, headingY);
             composer.AddDynamicPanelCard(
                 0,
                 block.BoxY,
@@ -1003,11 +1019,21 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         return new(fields, width, labelWidth, offset, Math.Max(offset + 38, labelHeight + 12));
     }
 
-    private void ComposeGroupGlobe(GuiComposer composer, SectionBlock block, double width, double y)
+    private void ComposeGroupActions(GuiComposer composer, SectionBlock block, double width, double y)
     {
         var draft = _draft!;
         string[] ids = block.Descriptors.Select(d => d.EffectiveId).Where(id => !draft.IsReadOnly(id)).ToArray();
         if (ids.Length == 0) return;
+        var reset = ElementBounds.Fixed(width - 38, y - 3, 28, 26);
+        AddTintedIconButton(composer, ResolveIconAsset("textures/icons/book-2.svg"), true, () =>
+        {
+            _statusKey = draft.ResetGroup(ids) ? null : "invalid";
+            RefreshView();
+            return true;
+        }, reset, $"groupReset_{block.TabId}_{block.SubTabId}_{block.SectionId}");
+        _hoverTargets.Add(new HoverTarget(reset, Text("reset-section"), _clipBounds));
+        if (!draft.Workspace.HasWorldOverrides) return;
+        width -= 34;
         var bounds = ElementBounds.Fixed(width - 10 - 28, y - 3, 28, 26);
         var button = AddTintedIconButton(composer, ResolveIconAsset("textures/icons/world.svg"), true, () =>
         {
@@ -1095,7 +1121,11 @@ public sealed partial class GuiDialogSettings : UiDialogBase
     {
         string id = descriptor.EffectiveId;
         bool readOnly = _draft!.IsReadOnly(id);
-        bool readable = isActivator || sectionEnabled;
+        var blocker = _draft.Blocker(id);
+        if (!sectionEnabled && !isActivator)
+            blocker ??= _draft.Workspace.AllDescriptors.FirstOrDefault(d => d.SectionActivator &&
+                d.TabId == descriptor.TabId && d.SubTabId == descriptor.SubTabId && d.SectionId == descriptor.SectionId);
+        bool readable = blocker == null && (isActivator || sectionEnabled);
         bool enabled = readable && !readOnly;
         bool singleplayer = _draft.Workspace.HasWorldOverrides;
         string label = GetLabel(descriptor);
@@ -1121,7 +1151,8 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         string markerKey = "pending_" + id;
         composer.AddRichTextBlock(Marker(), ElementBounds.Fixed(leftPad, rowY + 8, 18, 22), markerKey);
         int helpIndex = _hoverTargets.Count;
-        _hoverTargets.Add(new HoverTarget(labelBounds, StateHelp(descriptor, state, origin), _clipBounds));
+        _help[id] = helpIndex;
+        _hoverTargets.Add(new HoverTarget(labelBounds, StateHelp(descriptor, state, origin, blocker), _clipBounds, blocker));
         UiIconTextButton? globe = null;
         UiIconTextButton? reset = null;
         void UpdateIcons()
@@ -1139,7 +1170,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
                 composer.UpdateRichTextBlock(markerKey, Marker());
             }
             UpdateIcons();
-            _hoverTargets[helpIndex] = _hoverTargets[helpIndex] with { Text = StateHelp(descriptor, _draft.GetState(id), origin) };
+            _hoverTargets[helpIndex] = _hoverTargets[helpIndex] with { Text = StateHelp(descriptor, _draft.GetState(id), origin, blocker) };
         });
 
         // Label (RichText so it scrolls and clips inside BeginClip)
@@ -1153,17 +1184,9 @@ public sealed partial class GuiDialogSettings : UiDialogBase
 
         // Control
         rowY += line.ControlOffset;
-        if (!readable)
-        {
-            composer.AddRichTextBlock(
-                new UiRichTextBuilder(capi, Theme).Muted("—", detail: false).Build(),
-                ElementBounds.Fixed(controlX, rowY + 6, controlW, 24),
-                "ctrlEmpty_" + id);
-        }
-        else
-        {
-            ComposeControl(composer, descriptor, controlX, rowY + 4, controlW, enabled);
-        }
+        ComposeControl(composer, descriptor, controlX, rowY + 4, controlW, enabled);
+        if (blocker != null && (descriptor.Grid != null || descriptor.Editor != null))
+            _disabledControlKeys.Add("ctrl_" + id);
 
         // Globe + Reset buttons
         if (singleplayer)
@@ -1273,7 +1296,8 @@ public sealed partial class GuiDialogSettings : UiDialogBase
             {
                 string key = "ctrl_" + id;
                 bool currentVal = GetBool(_draft, id);
-                bool isActivator = descriptor.SectionActivator;
+                bool isActivator = descriptor.SectionActivator || _draft.Workspace.AllDescriptors.Any(d =>
+                    string.Equals(d.Requires, id, StringComparison.OrdinalIgnoreCase));
                 if (!composer.Composed)
                 {
                     composer.AddInteractiveElement(
@@ -1550,14 +1574,28 @@ public sealed partial class GuiDialogSettings : UiDialogBase
 
     private bool Edit(string id, SettingRawValue value)
     {
-        if (_composing || _draft == null || !_draft.SetValue(id, value)) return false;
+        if (_composing || _draft == null) return false;
+        bool continuous = _draft.Workspace.Field(id)?.PrimitiveKind is SettingPrimitiveKind.Int or SettingPrimitiveKind.Float
+            || SingleComposer?.GetElement("ctrl_" + id) is ClippedTextInput;
+        if (!_draft.Edit(id, value, continuous)) return false;
         _statusKey = null;
         foreach (var update in _updateState) update();
+        ShowFocusedHelp();
         return true;
     }
 
     private void ComposeFooter(GuiComposer composer, double footerY)
     {
+        composer.AddActionButton(Text("undo"), () => Travel(false), ElementBounds.Fixed(0, footerY + 30, 122, 30), "undo");
+        composer.AddActionButton(Text("redo"), () => Travel(true), ElementBounds.Fixed(130, footerY + 30, 122, 30), "redo");
+        composer.AddActionButton(Text("review"), () =>
+        {
+            _review = true;
+            _collapsed.Clear();
+            _reviewPage = 0;
+            RefreshView();
+            return true;
+        }, ElementBounds.Fixed(260, footerY + 30, 170, 30), "review");
         const double btnW = 166;
         const double btnH = 30;
         const double btnGap = 10;
@@ -1569,8 +1607,9 @@ public sealed partial class GuiDialogSettings : UiDialogBase
             .Positive(_statusKey == "saved" ? "<<icon:check>> " : "", detail: false)
             .Text(_statusKey == null ? " " : SettingsApplication.PublicError(_statusKey) != "failed"
                 ? SettingLocalization.GetOrFallback(SelectedModId, _statusKey, Text("failed"))
-                : Text(_statusKey), Theme.HighlightFont(detail: false, bold: false)).Build();
-        composer.AddRichTextBlock(Status(), ElementBounds.Fixed(0, footerY + 4, resetX - 10, 24), "status");
+                : _statusKey == "saved" ? ConfirmedStatus() : Text(_statusKey), Theme.HighlightFont(detail: false, bold: false)).Build();
+        composer.AddRichTextBlock(Status(), ElementBounds.Fixed(0, footerY, DialogWidth, 26), "status");
+        footerY += 30;
         string? lastStatus = _statusKey;
         _updateState.Add(() =>
         {
@@ -1752,7 +1791,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         }
     }
 
-    private bool CanEdit(string id) => !_composing && _draft != null && !_draft.IsReadOnly(id);
+    private bool CanEdit(string id) => !_composing && _draft != null && _draft.CanEdit(id);
 
     private static string Preview(SettingDescriptor descriptor, SettingRawValue value)
     {
@@ -1760,18 +1799,33 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         return text.Length > 48 ? text[..47] + "…" : text;
     }
 
-    private string StateHelp(SettingDescriptor descriptor, SettingState state, string origin)
+    private string StateHelp(SettingDescriptor descriptor, SettingState state, string origin, SettingDescriptor? blocker)
     {
         string id = descriptor.EffectiveId;
-        var lines = new List<string> { GetHelp(descriptor), origin };
-        void Value(string key, SettingRawValue value) => lines.Add($"{Text(key)}: {Preview(descriptor, value)}");
+        var lines = new List<string>();
+        if (blocker != null) lines.Add(SettingHelp.Emphasis(Text("requires", GetLabel(blocker)), "#FFB184"));
+        if (state.ReadOnly) lines.Add(SettingHelp.Emphasis(Text(_draft!.Workspace.IsMultiplayer ? "admin-only" : "global-only"), "#FFB184"));
+        lines.Add(GetHelp(descriptor));
+        if (descriptor.Applies is { } when) lines.Add(SettingHelp.Emphasis(ApplicationLabel(when), "#B9DAC2"));
+        if (_draft!.Example(descriptor) is { Length: > 0 } example)
+            lines.Add(SettingLocalization.GetOrFallback(SelectedModId, descriptor.LabelKey + "-example", example, example));
+        var properties = new List<string>();
+        if (descriptor.PrimitiveConstraints is { Min: { } min, Max: { } max })
+            properties.Add(SettingHelp.Property(Text("range-label"), Text("range", min, max) + (descriptor.Unit == null ? "" : " " + descriptor.Unit)));
+        void Value(string key, SettingRawValue value, string color = "#FFF4DD") =>
+            properties.Add(SettingHelp.Property(Text(key), Preview(descriptor, value), color));
+        if (state.Origin != SettingOrigin.Default) properties.Add(SettingHelp.Property(Text("source"), origin));
         Value("origin-default", descriptor.DefaultRaw);
+        Value("configured", new(_draft.Baseline[id]));
+        if (descriptor.Applies != null && !_draft.Workspace.RefreshPending)
+            Value("effective", _draft.Workspace.Effective(id), "#B9E6BA");
+        if (_draft.Workspace.RefreshPending) properties.Add(SettingHelp.Emphasis(Text("refresh-pending")));
         if (state.Global.Token != null) Value("origin-global", state.Global);
         if (state.World.Token != null) Value("origin-world", state.World);
-        if (state.SavedNonDefault) lines.Add(Text("custom"));
-        if (state.Pending) Value("pending", _draft!.GetValue(id));
-        if (state.ReadOnly) lines.Add(Text(_draft!.Workspace.IsMultiplayer ? "admin-only" : "global-only"));
-        return string.Join("\n", lines.Where(line => !string.IsNullOrWhiteSpace(line)));
+        if (state.SavedNonDefault) properties.Add(SettingHelp.Emphasis(Text("custom")));
+        if (state.Pending) Value("pending", _draft.GetValue(id), "#FFCD74");
+        string intro = string.Join("\n", lines.Where(line => !string.IsNullOrWhiteSpace(line)));
+        return (intro.Length == 0 ? "" : intro + "\n\n") + string.Join("\n", properties);
     }
 
     private string GetLabel(SettingDescriptor descriptor) =>
@@ -1808,7 +1862,7 @@ public sealed partial class GuiDialogSettings : UiDialogBase
         catch { return 0; }
     }
 
-    private sealed record HoverTarget(ElementBounds Bounds, string Text, ElementBounds? ClipBounds);
+    private sealed record HoverTarget(ElementBounds Bounds, string Text, ElementBounds? ClipBounds, SettingDescriptor? Requirement = null);
 
     private sealed record SectionBlock(
         string? TabHeading,

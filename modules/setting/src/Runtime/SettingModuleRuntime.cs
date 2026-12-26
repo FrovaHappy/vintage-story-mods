@@ -338,6 +338,7 @@ public sealed partial class SettingModuleRuntime
 
     public string GetProviderSchemaJson() => _localProviderBridge?.GetSchemaJson() ?? string.Empty;
     public string GetSettingGridJson(string id) => _localProviderBridge?.GetSettingGridJson(id) ?? "[]";
+    public string GetSettingExample(string id, double value) => _localProviderBridge?.GetSettingExample(id, value) ?? "";
 
     public string TryNormalizeDescriptorJson(string descriptorId, string? rawJson, bool hasToken) =>
         _localProviderBridge?.TryNormalizeDescriptorJson(descriptorId, rawJson, hasToken) ?? "{\"success\":false}";

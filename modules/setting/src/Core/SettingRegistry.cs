@@ -88,6 +88,28 @@ public sealed class SettingRegistry : ISettingRegistry
     public IReadOnlyList<SettingSection> Sections => _sections;
     public IReadOnlyList<ISettingHook> Hooks => _hooks;
 
+    internal bool ValidateRequirements(out string? error)
+    {
+        var fields = _descriptors.ToDictionary(d => d.EffectiveId, StringComparer.OrdinalIgnoreCase);
+        foreach (var field in _descriptors)
+        {
+            var seen = new HashSet<SettingDescriptor> { field };
+            var current = field;
+            while (current.Requires is { } id)
+            {
+                if (!fields.TryGetValue(id, out var parent) || !parent.IsVisible ||
+                    parent.PrimitiveKind != SettingPrimitiveKind.Bool || !seen.Add(parent))
+                {
+                    error = $"Invalid or circular requirement '{id}' for '{field.EffectiveId}'.";
+                    return false;
+                }
+                current = parent;
+            }
+        }
+        error = null;
+        return true;
+    }
+
     public void AddDescriptor(SettingDescriptor descriptor)
     {
         ArgumentNullException.ThrowIfNull(descriptor);

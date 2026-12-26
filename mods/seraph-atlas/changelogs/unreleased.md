@@ -1,5 +1,13 @@
 # Unreleased
 
+- Review changes now groups pending edits in a collapsible tree with saved and proposed values side by side.
+
+- Fixed a crash when moving the pointer in Review changes.
+
+- Settings tooltips highlight property names, active values and pending changes.
+
+- Review pending Atlas settings by section, revert individual options and undo or redo edits before saving. Shared Settings also supports contextual examples and prerequisites for compatible mods.
+
 - **Interface icons**: the prospecting legend, navigation arrows, color previews, pending changes and save confirmation use graphics independent of font coverage.
 
 - When Atlas hosts Settings, compatible mods can open a JSON editor with larger text, syntax highlighting and a TypeScript reference. Hover over a key to see help and highlight its declaration.

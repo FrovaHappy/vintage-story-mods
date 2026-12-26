@@ -2,6 +2,8 @@ using Newtonsoft.Json.Linq;
 
 namespace Modules.Setting;
 
+public enum SettingApplication { Save, World, Restart, Server }
+
 public abstract class SettingDescriptor
 {
     public string Id { get; init; } = string.Empty;
@@ -15,6 +17,10 @@ public abstract class SettingDescriptor
     public string LabelKey { get; init; } = string.Empty;
     public string HelpKey { get; init; } = string.Empty;
     public bool SectionActivator { get; init; }
+    public string? Requires { get; init; }
+    public SettingApplication? Applies { get; init; }
+    public string? Unit { get; init; }
+    public Func<double, string>? Example { get; init; }
     // Adjacent fields with the same positive row share a card line. Zero keeps the standard layout.
     public int CardRow { get; init; }
     public Func<SettingGridChoice[]>? Grid { get; init; }

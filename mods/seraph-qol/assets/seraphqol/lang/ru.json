@@ -76,6 +76,7 @@
   "config-enable-alloy-calculator": "Включить калькулятор сплавов",
   "config-enable-alloy-calculator-comment": "Автоматически открывается рядом с костром при наличии тигля для расчёта пропорций без потерь, топлива и быстрой загрузки.",
   "config-alloy-units-per-nugget": "Единиц на самородок",
+  "config-alloy-units-per-nugget-example": "Для 100 единиц одного металла нужно самородков: {0}.",
   "config-alloy-units-per-nugget-comment": "Базовых единиц металла в самородке для точного расчёта (ваниль: 5 ед., слиток = 100 ед.).",
   "config-alloy-search-nearby": "Искать материалы в ближайших сундуках",
   "config-alloy-search-nearby-comment": "Необязательно: учитывать самородки и топливо из контейнеров рядом с костром при расчёте и загрузке.",

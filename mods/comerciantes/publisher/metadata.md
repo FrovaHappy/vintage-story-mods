@@ -1,5 +1,9 @@
 # Traders Overhaul (`tradersoverhaul`)
 
+Hover over a blocked label to see its highlighted prerequisite. Click the label to reach that setting.
+
+Preview a base price, check prosperity requirements and expand rules in the review tree to compare JSON changes by path. Undo and redo work separately inside the JSON editor.
+
 Settings: Ctrl+Alt+O → Search. Find a rule by translated text or JSON key and filter by server authority, pending edits or saved customizations.
 
 Advanced: edit prosperity, requests, saturation groups, caps and item values as highlighted JSON. Hover over a field in either pane for descriptions and limits. Use `{ }` to format JSON. Apply updates the draft. Save commits it.

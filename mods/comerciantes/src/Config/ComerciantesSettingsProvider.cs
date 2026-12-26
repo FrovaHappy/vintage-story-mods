@@ -178,6 +178,11 @@ public sealed class ComerciantesSettingsProvider : SettingsProvider<Comerciantes
         registry.AddDescriptor(new SettingDescriptor<ComerciantesConfig, T>
         {
             Id = id,
+            Applies = SettingApplication.Save,
+            Requires = id == "PreserveProsperityOnInactivity" ? "ProsperityEnabled" : null,
+            Unit = id.EndsWith("Multiplier", StringComparison.Ordinal) ? "x" : null,
+            Example = id is "BuyPriceMultiplier" or "SellPayoutMultiplier"
+                ? value => PriceCalculator.BasePriceExample(value).ToString("0.##") : null,
             // Global-only curve parameters remain readable for existing server configurations.
             IsVisible = id is not ("SaturationS50" or "SaturationCurvePower" or "SaturationMinFloor" or "SaturationRecoveryPerDay"),
             JsonKey = jsonKey,
@@ -220,6 +225,8 @@ public sealed class ComerciantesSettingsProvider : SettingsProvider<Comerciantes
             HelpKey = $"{labelKey}-comment",
             Primitive = primitive,
             Editor = TraderEditors.For(id),
+            Applies = SettingApplication.Save,
+            Requires = id == "Prosperity" ? "ProsperityEnabled" : null,
             Default = Activator.CreateInstance<T>()!,
             Constraints = SettingConstraints.None,
             Get = get,

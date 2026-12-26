@@ -24,7 +24,7 @@ internal sealed class JsonTextArea : GuiElementTextArea
     }
 
     internal JsonTextArea(ICoreClientAPI client, ElementBounds bounds, CairoFont font,
-        List<string> pages, int index, bool editable, JsonContract contract)
+        List<string> pages, int index, bool editable, JsonContract contract, Action<string> changed)
         : base(client, bounds, null, font.WithFont("monospace").WithFontSize(16).WithColor([1, 1, 1, 0]))
     {
         this.pages = pages;
@@ -35,7 +35,7 @@ internal sealed class JsonTextArea : GuiElementTextArea
         Autoheight = false;
         OnTextChanged = value =>
         {
-            if (Enabled) pages[index] = value;
+            if (Enabled) changed(value);
             dirty = true;
         };
     }

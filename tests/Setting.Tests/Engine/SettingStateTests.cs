@@ -66,6 +66,9 @@ public sealed class SettingStateTests
         var draft = manager.OpenSingleplayer("testmod", "w")!.CreateDraft();
         draft.SetValue("Count", SettingRawValue.From(8));
         Assert.False(draft.Save().Success);
+        Assert.Empty(draft.Workspace.ConfirmedActions);
+        Assert.True(draft.Undo());
+        Assert.True(draft.Redo());
         Assert.True(draft.IsDirty);
         Assert.False(draft.GetState("Count").SavedNonDefault);
         storage.Fail = false;

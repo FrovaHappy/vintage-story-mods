@@ -1,7 +1,7 @@
 # Task: Dependencias, ayuda y aplicación de cambios
 
 - **Origen:** Settings compartido · Comerciantes y Seraph QoL.
-- **Estado:** `in-progress` · planificación · P2.
+- **Estado:** `in-progress` · beta 1.7.0 · P2 · pendiente de verificación en juego.
 - **Archivos clave:** `modules/setting/src/Core/{SettingDescriptor,SettingRegistry}.cs`, `modules/setting/src/Runtime/{SettingProviderBridge,RemoteProviderAdapter}.cs`, `modules/setting/src/UI/GuiDialogSettings.cs`, proveedores de ambos mods.
 
 ## Objetivo y alcance
@@ -18,7 +18,9 @@ Explicar por qué una opción está bloqueada, qué efecto tendrá y cuándo se 
 
 ## Checklist
 
-- [ ] Probar cadenas de requisitos, ciclos, permisos, cambios sin guardar, proveedores antiguos y ejemplos coherentes con los cálculos reales.
-- [ ] Integrar metadatos opcionales en el puente, motivos de bloqueo, ayuda contextual e indicadores de aplicación.
+- [x] Retirar el botón de requisito, conservar el control desactivado y abrir el requisito desde la etiqueta. Diferenciar propiedades, valores y avisos con VTML.
+
+- [x] Probar cadenas de requisitos, ciclos, permisos, cambios sin guardar, proveedores antiguos y ejemplos coherentes con los cálculos reales.
+- [x] Integrar metadatos opcionales en el puente, motivos de bloqueo, ayuda contextual e indicadores de aplicación.
 - [ ] Verificar en ambos mods que los ejemplos se actualizan al editar y que un guardado rechazado no anuncia cambios aplicados.
 - [ ] Completar la [verificación común](index.md#settings).

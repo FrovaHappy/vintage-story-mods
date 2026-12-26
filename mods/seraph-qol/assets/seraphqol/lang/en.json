@@ -76,6 +76,7 @@
   "config-enable-alloy-calculator": "Enable Alloy Calculator",
   "config-enable-alloy-calculator-comment": "Automatically attaches an alloy, nugget and fuel planner panel alongside firepits containing a fired crucible, using native inventory transfers.",
   "config-alloy-units-per-nugget": "Default units per nugget",
+  "config-alloy-units-per-nugget-example": "To reach 100 units of one metal: {0} nuggets.",
   "config-alloy-units-per-nugget-comment": "Fallback metal units per nugget for waste-free steps (vanilla nuggets: 5 units, 1 ingot = 100 units).",
   "config-alloy-search-nearby": "Search nearby containers for materials",
   "config-alloy-search-nearby-comment": "Optional: include nuggets and fuel stored in nearby chests/containers around the firepit when planning and depositing.",

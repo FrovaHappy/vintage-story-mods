@@ -9,6 +9,22 @@ namespace SeraphQoL.Tests;
 
 public sealed class SeraphQoLProviderTests
 {
+    [Fact]
+    public void AlloyHelpUsesDraftAndKeepsDisabledValues()
+    {
+        var manager = new SettingManager(new InMemorySettingsStorage());
+        Assert.True(manager.RegisterProvider(new SeraphQoLSettingsProvider(), out _));
+        var draft = manager.OpenSingleplayer("seraphqol", "w")!.CreateDraft();
+        var units = draft.Workspace.VisibleDescriptors.Single(d => d.Id == "AlloyUnitsPerNugget");
+        Assert.Equal("20", draft.Example(units));
+        draft.SetValue(units.Id, SettingRawValue.From(6));
+        Assert.Equal("17", draft.Example(units));
+        draft.SetValue("EnableAlloyCalculator", SettingRawValue.From(false));
+        Assert.Equal("EnableAlloyCalculator", draft.Blocker("AlloySearchRadius")!.Id);
+        Assert.False(draft.CanEdit(units.Id));
+        Assert.Equal("17", draft.Example(units));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -1,5 +1,13 @@
 # Unreleased
 
+- Expand a rule in Review changes to compare JSON values by path. Revert restores the entire setting.
+
+- Fixed a crash when moving the pointer in Review changes.
+
+- Blocked settings keep their controls. Click the label to find the prerequisite highlighted in the tooltip.
+
+- Settings now explains prosperity prerequisites and previews base price changes. Review edits by JSON path, revert a setting or undo and redo draft changes before saving.
+
 - **Known issue** (reported by the user in chat, 2026-12-25): four stacks of two flax seeds show a quote of 6 gears instead of the expected maximum of 4 at the reported two-for-one rate. The final payment remains unverified.
 
 - Trade prices use a gold gear, a bent arrow before returned quantities and solid trend triangles without compass letters.

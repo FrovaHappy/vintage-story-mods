@@ -33,6 +33,8 @@ public static class PriceCalculator
     private static long Fixed(double gears) => double.IsFinite(gears) && gears is >= 0 and <= int.MaxValue
         ? (long)Math.Round(gears * Scale) : long.MaxValue;
 
+    internal static double BasePriceExample(double multiplier) => (double)Fixed(10 * multiplier) / Scale;
+
     public static MarketPlan Plan(IReadOnlyList<MarketSlot> slots, IReadOnlyList<MarketOffer> offers,
         int balance, ComerciantesConfig cfg, long reserved = 0)
     {

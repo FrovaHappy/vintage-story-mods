@@ -12,9 +12,9 @@ public enum SettingsEnvironment
 public static class SettingsVersion
 {
     public static readonly Version ApiVersion = new(1, 0, 0);
-    public static readonly Version ImplementationVersion = new(1, 6, 0);
+    public static readonly Version ImplementationVersion = new(1, 7, 0);
     public const string ApiVersionString = "1.0.0";
-    public const string ImplementationVersionString = "1.6.0";
+    public const string ImplementationVersionString = "1.7.0";
 
     public static bool IsCompatible(string requiredApiRange, Version? apiVersion = null)
     {
@@ -133,6 +133,7 @@ public sealed class SettingManager
 
         var registry = new SettingRegistry();
         provider.Register(registry);
+        if (!registry.ValidateRequirements(out error)) return false;
         if (provider.ClientOnly && registry.Descriptors.Any(d => d.Authority != SettingAuthority.Client))
         {
             error = "Client-only providers cannot declare server settings.";
@@ -222,6 +223,7 @@ public sealed partial class SettingsWorkspace
     public bool IsMultiplayer => Environment != SettingsEnvironment.Singleplayer;
     public long ServerVersion => _serverVersion;
     public SettingRegistry Schema => _runtime.Registry;
+    internal SettingDescriptor? Field(string id) => _runtime.Descriptors.GetValueOrDefault(id);
     public IReadOnlyList<SettingDescriptor> VisibleDescriptors =>
         _runtime.VisibleDescriptors.Values.OrderBy(d => d.Order).ToList();
     public IReadOnlyList<SettingDescriptor> AllDescriptors => _runtime.Registry.Descriptors;
@@ -449,6 +451,12 @@ public sealed partial class SettingsWorkspace
 
     private void UpdateBaselineFromValues()
     {
+        foreach (var (id, value) in _baseline)
+        {
+            if (Field(id)?.Applies is not (SettingApplication.World or SettingApplication.Restart or SettingApplication.Server)) continue;
+            if (!JToken.DeepEquals(value, _values[id])) _deferredValues.TryAdd(id, value.DeepClone());
+            if (JToken.DeepEquals(_deferredValues.GetValueOrDefault(id), _values[id])) _deferredValues.Remove(id);
+        }
         _baseline.Clear();
         CopyInto(_baseline, _values);
     }
@@ -638,6 +646,15 @@ public sealed partial class SettingsWorkspace
 
     public SettingCommitResult SaveDraft(SettingsDraft draft)
     {
+        var result = CommitDraft(draft);
+        if (result.Success && !result.ServerNeedsCommit) Confirm(result.ChangedKeys);
+        if (result.Success && !result.ServerNeedsCommit || result.Error == "partial")
+            draft.ClearHistory();
+        return result;
+    }
+
+    private SettingCommitResult CommitDraft(SettingsDraft draft)
+    {
         try
         {
             if (Blocked || _saving || draft.BaseRevision != _serverVersion && Environment != SettingsEnvironment.MultiplayerClient)
@@ -762,6 +779,7 @@ public sealed partial class SettingsWorkspace
 
         if (local && _activeDraft != null && !ReferenceEquals(_activeDraft, draft))
         {
+            _activeDraft.ClearHistory();
             foreach (var (key, value) in clientValues)
             {
                 if (!_activeDraft.IsPending(key)) _activeDraft.Values[key] = value.DeepClone();
@@ -771,6 +789,7 @@ public sealed partial class SettingsWorkspace
         bool serverChanged = changed.Any(id => _runtime.Descriptors.TryGetValue(id, out SettingDescriptor? d) && d.Authority == SettingAuthority.Server);
         if (serverChanged && (IsAdmin || Replica))
         {
+            if (local) draft.ClearHistory();
             var proposal = IsAdmin ? Proposal(draft) : new SettingCommitResult { Error = "denied" };
             if (!Replica && proposal.Success) Sent = proposal.ServerSnapshotJson;
             // Only the isolated client file has been committed. Wait for the authoritative snapshot.
@@ -843,6 +862,7 @@ public sealed partial class SettingsWorkspace
         if (ClientOnly || Environment == SettingsEnvironment.MultiplayerServer) return false;
         if (version < 0 || (_receivedSnapshot && version < _serverVersion)) return false;
         bool permissionsChanged = isAdmin.HasValue && IsAdmin != isAdmin.Value;
+        bool initialSnapshot = !_receivedSnapshot;
         if (isAdmin.HasValue) IsAdmin = isAdmin.Value;
         if (IsMultiplayer && _receivedSnapshot && version == _serverVersion && !permissionsChanged && Sent == null && !RefreshPending) return false;
         _receivedSnapshot = true;
@@ -885,10 +905,12 @@ public sealed partial class SettingsWorkspace
         var changed = _values.Where(pair => !_baseline.TryGetValue(pair.Key, out var old)
             || !JToken.DeepEquals(old, pair.Value)).Select(pair => pair.Key).ToArray();
         UpdateBaselineFromValues();
+        if (initialSnapshot && Sent == null) _deferredValues.Clear();
         if (_activeDraft != null)
         {
             Rebase(_activeDraft);
         }
+        if (Sent != null) Confirm(changed);
         Sent = null;
         RefreshPending = !InvokeCommitted(_values, SettingAuthority.Server, new SettingCommitContext
         {
@@ -938,6 +960,7 @@ public sealed partial class SettingsWorkspace
         NormalizeValues(promoted.Values, null);
         Persist(promoted, sparse, !client, descriptor.Authority, BuildFullJson(descriptor.Authority, newGlobalLayer, extras));
         draft.BaseRevision = _serverVersion;
+        draft.ClearHistory();
         layer.Clear(); CopyInto(layer, newGlobalLayer);
         _worldOverrides.Clear(); CopyInto(_worldOverrides, remaining);
         _effectiveGlobal = null;
@@ -967,6 +990,7 @@ public sealed partial class SettingsWorkspace
             }
         }
 
+        Confirm(changedIds);
         InvokeCommitted(_values, descriptor.Authority, new SettingCommitContext
         {
             ModId = ModId, IsMultiplayer = false, IsServer = !ClientOnly, IsAdmin = IsAdmin,
@@ -1014,7 +1038,7 @@ public sealed record SettingState(SettingOrigin Origin, bool Pending, bool Saved
 
 public sealed record GlobalActionPreview(SettingDescriptor Descriptor, SettingRawValue Global, SettingRawValue Value);
 
-public sealed class SettingsDraft
+public sealed partial class SettingsDraft
 {
     internal Dictionary<string, JToken> Values { get; } = new(StringComparer.OrdinalIgnoreCase);
     internal Dictionary<string, JToken> Baseline { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -1062,7 +1086,9 @@ public sealed class SettingsDraft
         return descriptor == null || _workspace.IsSettingReadOnly(descriptor);
     }
 
-    public bool SetValue(string id, SettingRawValue raw)
+    public bool SetValue(string id, SettingRawValue raw) => Change(() => SetCore(id, raw));
+
+    private bool SetCore(string id, SettingRawValue raw)
     {
         SettingDescriptor? descriptor = _workspace.AllDescriptors.FirstOrDefault(d => string.Equals(d.EffectiveId, id, StringComparison.OrdinalIgnoreCase));
         if (descriptor == null || _workspace.IsSettingReadOnly(descriptor)) return false;
@@ -1096,20 +1122,24 @@ public sealed class SettingsDraft
         return new GlobalActionPreview(descriptor, GetState(id).Global, GetValue(id));
     }
 
-    public bool InheritGlobal(string id)
+    public bool InheritGlobal(string id) => Change(() => InheritCore(id));
+
+    private bool InheritCore(string id)
     {
         if (!_workspace.HasWorldOverrides || IsReadOnly(id)) return false;
         var state = GetState(id);
         var candidate = new SettingsDraft(_workspace);
         foreach (var pair in Values) candidate.Values[pair.Key] = pair.Value.DeepClone();
-        if (!candidate.SetValue(id, state.Global) || !JToken.DeepEquals(candidate.Values[id], state.Global.Token)) return false;
+        if (!candidate.SetCore(id, state.Global) || !JToken.DeepEquals(candidate.Values[id], state.Global.Token)) return false;
         foreach (var pair in candidate.Values) Values[pair.Key] = pair.Value;
         if (state.Origin == SettingOrigin.World) Inherited.Add(id);
         Conflicts.Remove(id);
         return true;
     }
 
-    public bool InheritGlobalGroup(IReadOnlyList<string> ids)
+    public bool InheritGlobalGroup(IReadOnlyList<string> ids) => Change(() => InheritGroupCore(ids));
+
+    private bool InheritGroupCore(IReadOnlyList<string> ids)
     {
         if (!_workspace.HasWorldOverrides || ids.Count == 0 || ids.Any(IsReadOnly)) return false;
         var candidate = new SettingsDraft(_workspace);
@@ -1132,15 +1162,22 @@ public sealed class SettingsDraft
 
     public bool ResetToDefault(string id) => SetValue(id, _workspace.GetDefaultValue(id));
 
-    public bool ResetAll()
+    public bool ResetAll() => Change(() => ResetCore(null));
+
+    public bool ResetGroup(IReadOnlyList<string> ids) =>
+        ids.Count > 0 && ids.All(id => Workspace.Field(id)?.IsVisible == true && !IsReadOnly(id)) &&
+        Change(() => ResetCore(ids.ToHashSet(StringComparer.OrdinalIgnoreCase)));
+
+    private bool ResetCore(HashSet<string>? group)
     {
-        Inherited.Clear();
         foreach (SettingDescriptor descriptor in _workspace.VisibleDescriptors)
         {
+            if (group != null && !group.Contains(descriptor.EffectiveId)) continue;
             if (_workspace.IsSettingReadOnly(descriptor)) continue;
             if (_workspace.TryNormalizeForDescriptor(descriptor.EffectiveId, descriptor.DefaultRaw, out SettingRawValue normalized) && normalized.Token != null)
             {
                 Values[descriptor.EffectiveId] = normalized.Token;
+                Inherited.Remove(descriptor.EffectiveId);
                 Conflicts.Remove(descriptor.EffectiveId);
             }
         }

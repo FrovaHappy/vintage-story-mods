@@ -71,6 +71,9 @@ public sealed record FuelRequirementResult(
 /// </summary>
 public static class AlloyCalculatorLogic
 {
+    internal static int ItemsNeeded(int deficit, int unitsPerItem) =>
+        (int)Math.Ceiling((double)deficit / Math.Max(1, unitsPerItem));
+
     public const int DefaultUnitsPerIngot = 100;
     public const int MaxTargetUnits = 5000;
 
@@ -201,7 +204,7 @@ public static class AlloyCalculatorLogic
                 }
             }
 
-            int itemsNeeded = deficit == 0 ? 0 : (int)Math.Ceiling((double)deficit / unitsPerItem);
+            int itemsNeeded = ItemsNeeded(deficit, unitsPerItem);
             int itemsToDeposit = Math.Min(totalAvailableItems, itemsNeeded);
             int unitsDeposited = itemsToDeposit * unitsPerItem;
             int missingUnits = Math.Max(0, deficit - unitsDeposited);

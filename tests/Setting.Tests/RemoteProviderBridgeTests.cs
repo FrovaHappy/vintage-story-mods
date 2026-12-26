@@ -37,6 +37,8 @@ public sealed class RemoteProviderBridgeTests
                 Id = "Multiplier", JsonKey = "Multiplier", TabId = "main", SubTabId = "general", SectionId = "general",
                 Default = 1.0, Constraints = SettingConstraints.Range(0.1, 10.0, 0.1),
                 Editor = new("number") { Min = 0.1, Max = 10 },
+                Applies = SettingApplication.Restart, Unit = "x",
+                Example = v => (v * 10).ToString("0"),
                 Primitive = new FloatSettingPrimitive(), Get = c => c.Multiplier, Set = (c, v) => c.Multiplier = v
             });
         }
@@ -69,6 +71,7 @@ public sealed class RemoteProviderBridgeTests
         public FakeRemoteHost(SettingProviderBridge bridge) => _bridge = bridge;
         public string GetProviderMetadataJson() => _bridge.GetMetadataJson();
         public string GetProviderSchemaJson() => _bridge.GetSchemaJson();
+        public string GetSettingExample(string id, double value) => _bridge.GetSettingExample(id, value);
         public string TryNormalizeDescriptorJson(string descriptorId, string? rawJson, bool hasToken) =>
             _bridge.TryNormalizeDescriptorJson(descriptorId, rawJson, hasToken);
         public string NormalizeProviderJson(string fullJson, string? changedKey, bool hasChangedKey, string authorityName, string contextJson) =>
@@ -100,6 +103,14 @@ public sealed class RemoteProviderBridgeTests
         SettingsDraft draft = workspace.CreateDraft();
         Assert.True(draft.SetValue("Preset", SettingRawValue.From("Aggressive")));
         Assert.Equal(2.5, draft.GetValue("Multiplier").Token!.Value<double>());
+        var multiplier = schema.Descriptors.Single(d => d.EffectiveId == "Multiplier");
+        Assert.Equal(SettingApplication.Restart, multiplier.Applies);
+        Assert.Equal("x", multiplier.Unit);
+        Assert.Equal("25", draft.Example(multiplier));
+        Assert.True(draft.Undo());
+        Assert.False(draft.IsDirty);
+        Assert.True(draft.Redo());
+        Assert.Equal("25", draft.Example(multiplier));
         Assert.True(draft.SetValue("Preset", SettingRawValue.From("NotAChoice")));
         Assert.Equal("Balanced", draft.GetValue("Preset").Token!.Value<string>());
         Assert.True(draft.SetValue("Preset", SettingRawValue.From("Aggressive")));

@@ -1,9 +1,9 @@
 # Task: Revisión de cambios, deshacer y rehacer
 
 - **Origen:** Settings compartido · Comerciantes y Seraph QoL.
-- **Estado:** `in-progress` · planificación · P2.
+- **Estado:** `in-progress` · beta 1.7.0 · P2 · pendiente de verificación en juego.
 - **Archivos clave:** `modules/setting/src/Core/SettingManager.cs`, `modules/setting/src/UI/GuiDialogSettings.cs`, `modules/setting/src/UI/Editors/`.
-- **Depende de:** [estado del borrador](settings-state.md) y [editor en árbol](../settings-json-tree-editor.md) para el historial interno.
+- **Depende de:** [estado del borrador](settings-state.md) y [editor JSON](../settings-json-tree-editor.md) para el historial interno.
 
 ## Objetivo y alcance
 
@@ -18,7 +18,11 @@ Revisar opcionalmente los cambios antes de guardar y revertir acciones durante l
 
 ## Checklist
 
-- [ ] Probar diferencias de listas y mapas, eliminación de ramas, edición derivada, límites, reversión individual y pérdida de permisos.
-- [ ] Implementar historial en el núcleo, revisión opcional y controles de teclado con aislamiento entre diálogos.
+- [x] Mostrar la revisión como árbol plegable por pestaña, subpestaña y sección, con rutas JSON bajo el ajuste y reversión por ajuste.
+
+- [x] Corregir el cierre en 1.22.7 al mover el puntero en Revisar cambios: reutilizar los límites de los textos y excluir áreas sin padre.
+
+- [x] Probar diferencias de listas y mapas, eliminación de ramas, edición derivada, límites, reversión individual y pérdida de permisos.
+- [x] Implementar historial en el núcleo, revisión opcional y controles de teclado con aislamiento entre diálogos.
 - [ ] Verificar que rehacer recupera el valor completo, que cancelar la revisión conserva el borrador y que un rechazo del servidor permite corregirlo.
 - [ ] Completar la [verificación común](index.md#settings).

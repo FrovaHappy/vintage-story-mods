@@ -593,6 +593,25 @@ public sealed class SeraphQoLSettingsProvider : ISettingsProvider, ISettingHook
         registry.AddDescriptor(new SettingDescriptor<TConfig, T>
         {
             Id = id, JsonKey = id, TabId = tab, SectionId = section, Authority = authority,
+            Applies = SettingApplication.Save,
+            Unit = id.EndsWith("Ms", StringComparison.Ordinal) ? "ms" : null,
+            Example = id == "AlloyUnitsPerNugget" ? value => Alloy.AlloyCalculatorLogic.ItemsNeeded(100, (int)value).ToString() : null,
+            Requires = id switch
+            {
+                "ToolDurabilityThreshold" => "RefillToolsBeforeBreak",
+                "AlloySearchRadius" => "AlloySearchNearbyContainers",
+                "HandbookSearchRadius" => "HandbookSearchNearbyContainers",
+                "ItemActivityDisplayDurationMs" or "ItemActivityOverlayAnchor" or "ItemActivityOverlayOffsetX"
+                    or "ItemActivityOverlayOffsetY" or "ItemActivityMaxVisibleEntries" => "ItemActivityOverlayEnabled",
+                _ => section switch
+                {
+                    "item-activity" when id != "ItemActivityNotifierEnabled" => "ItemActivityNotifierEnabled",
+                    "refill" when id != "EnableHotbarRefill" => "EnableHotbarRefill",
+                    "alloy-calculator" when id != "EnableAlloyCalculator" => "EnableAlloyCalculator",
+                    "slot-indicators" when id != "EnableSlotIndicators" => "EnableSlotIndicators",
+                    _ => null
+                }
+            },
             SubTabId = _registry.Sections.Single(s => s.TabId == tab && s.Id == section).SubTabId,
             Order = order, LabelKey = labelKey, HelpKey = helpKey, Primitive = primitive, Default = defaultValue,
             Constraints = constraints, Get = get, Set = set

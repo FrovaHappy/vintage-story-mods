@@ -123,6 +123,20 @@ public sealed partial class GuiDialogSettings
 
     public override void OnKeyDown(KeyEvent args)
     {
+        if (_review && (GlKeys)args.KeyCode is GlKeys.Left or GlKeys.Right)
+        {
+            args.Handled = true;
+            ReviewPage(args.KeyCode == (int)GlKeys.Left ? -1 : 1);
+            return;
+        }
+        if (!_searching && !_review && _discard == null && _globalAction == null && _json == null && _grid == null
+            && _draft != null && args.CtrlPressed && (GlKeys)args.KeyCode is GlKeys.Z or GlKeys.Y
+            && SingleComposer.CurrentTabIndexElement is not GuiElementEditableTextBase)
+        {
+            args.Handled = true;
+            Travel(args.KeyCode == (int)GlKeys.Y);
+            return;
+        }
         if (_searching)
         {
             switch ((GlKeys)args.KeyCode)
@@ -144,6 +158,8 @@ public sealed partial class GuiDialogSettings
             }
         }
         base.OnKeyDown(args);
+        if (args.KeyCode is (int)GlKeys.Tab or (int)GlKeys.Enter) _draft?.FinishEdit();
+        if (!_searching) ShowFocusedHelp();
     }
 
     private void FocusSearch(GuiComposer composer)
@@ -157,6 +173,14 @@ public sealed partial class GuiDialogSettings
 
     public override void OnMouseDown(MouseEvent args)
     {
+        _draft?.FinishEdit();
+        if (!_searching && args.Button == EnumMouseButton.Left && HoverAt(args.X, args.Y)?.Requirement is { } parent)
+        {
+            args.Handled = true;
+            OpenMod(SelectedModId, parent);
+            _consumeRelease = true;
+            return;
+        }
         if (!_searching || _popup == null || _popup.OverInput(args.X, args.Y))
         {
             base.OnMouseDown(args);
